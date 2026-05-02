@@ -1,0 +1,25 @@
+rstLViewPass */),
+            checkAlways: !!(flags & 16 /* CheckAlways */),
+            dirty: !!(flags & 64 /* Dirty */),
+            attached: !!(flags & 128 /* Attached */),
+            destroyed: !!(flags & 256 /* Destroyed */),
+            isRoot: !!(flags & 512 /* IsRoot */),
+            indexWithinInitPhase: flags >> 10 /* IndexWithinInitPhaseShift */,
+        };
+    }
+    /**
+     * @return {?}
+     */
+    get parent() { return toDebug(this._raw_lView[PARENT]); }
+    /**
+     * @return {?}
+     */
+    get host() { return toHtml(this._raw_lView[HOST], true); }
+    /**
+     * @return {?}
+     */
+    get html() { return (this.nodes || []).map((/**
+     * @param {?} node
+     * @return {?}
+     */
+    node => toHtml(no

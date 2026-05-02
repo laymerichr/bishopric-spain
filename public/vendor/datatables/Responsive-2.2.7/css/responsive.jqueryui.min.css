@@ -1,0 +1,82 @@
+             }
+            });
+            return targetEvents_1;
+        }
+        return null;
+    };
+    BindingParser.prototype.parseInterpolation = function (value, sourceSpan) {
+        var sourceInfo = sourceSpan.start.toString();
+        try {
+            var ast = this._exprParser.parseInterpolation(value, sourceInfo, sourceSpan.start.offset, this._interpolationConfig);
+            if (ast)
+                this._reportExpressionParserErrors(ast.errors, sourceSpan);
+            this._checkPipes(ast, sourceSpan);
+            return ast;
+        }
+        catch (e) {
+            this._reportError("" + e, sourceSpan);
+            return this._exprParser.wrapLiteralPrimitive('ERROR', sourceInfo, sourceSpan.start.offset);
+        }
+    };
+    /**
+     * Parses an inline template binding, e.g.
+     *    <tag *tplKey="<tplValue>">
+     * @param tplKey template binding name
+     * @param tplValue template binding value
+     * @param sourceSpan span of template binding relative to entire the template
+     * @param absoluteValueOffset start of the tplValue relative to the entire template
+     * @param targetMatchableAttrs potential attributes to match in the template
+     * @param targetProps target property bindings in the template
+     * @param targetVars target variables in the template
+     */
+    BindingParser.prototype.parseInlineTemplateBinding = function (tplKey, tplValue, sourceSpan, absoluteValueOffset, targetMatchableAttrs, targetProps, targetVars) {
+        var bindings = this._parseTemplateBindings(tplKey, tplValue, sourceSpan, absoluteValueOffset);
+        for (var i = 0; i < bindings.length; i++) {
+            var binding = bindings[i];
+            if (binding.keyIsVar) {
+                targetVars.push(new ParsedVariable(binding.key, binding.name, sourceSpan));
+            }
+            else if (binding.expression) {
+                this._parsePropertyAst(binding.key, binding.expression, sourceSpan, undefined, targetMatchableAttrs, targetProps);
+            }
+            else {
+                targetMatchableAttrs.push([binding.key, '']);
+                this.parseLiteralAttr(binding.key, null, sourceSpan, absoluteValueOffset, undefined, targetMatchableAttrs, targetProps);
+            }
+        }
+    };
+    /**
+     * Parses the bindings in an inline template binding, e.g.
+     *    <tag *tplKey="let value1 = prop; let value2 = localVar">
+     * @param tplKey template binding name
+     * @param tplValue template binding value
+     * @param sourceSpan span of template binding relative to entire the template
+     * @param absoluteValueOffset start of the tplValue relative to the entire template
+     */
+    BindingParser.prototype._parseTemplateBindings = function (tplKey, tplValue, sourceSpan, absoluteValueOffset) {
+        var _this = this;
+        var sourceInfo = sourceSpan.start.toString();
+        try {
+            var bindingsResult = this._exprParser.parseTemplateBindings(tplKey, tplValue, sourceInfo, absoluteValueOffset);
+            this._reportExpressionParserErrors(bindingsResult.errors, sourceSpan);
+            bindingsResult.templateBindings.forEach(function (binding) {
+                if (binding.expression) {
+                    _this._checkPipes(binding.expression, sourceSpan);
+                }
+            });
+            bindingsResult.warnings.forEach(function (warning) { _this._reportError(warning, sourceSpan, ParseErrorLevel.WARNING); });
+            return bindingsResult.templateBindings;
+        }
+        catch (e) {
+            this._reportError("" + e, sourceSpan);
+            return [];
+        }
+    };
+    BindingParser.prototype.parseLiteralAttr = function (name, value, sourceSpan, absoluteOffset, valueSpan, targetMatchableAttrs, targetProps) {
+        if (isAnimationLabel(name)) {
+            name = name.substring(1);
+            if (value) {
+                this._reportError("Assigning animation triggers via @prop=\"exp\" attributes with an expression is invalid." +
+                    " Use property bindings (e.g. [@prop]=\"exp\") or use an attribute without a value (e.g. @prop) instead.", sourceSpan, ParseErrorLevel.ERROR);
+            }
+            this._parseAnimation(name, value, sourceSpan, absoluteOffset, valueS

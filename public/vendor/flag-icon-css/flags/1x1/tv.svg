@@ -1,0 +1,51 @@
+ in LView.cleanupInstances
+ * @param {?} tView
+ * @param {?} lView
+ * @param {?} context
+ * @param {?} cleanupFn
+ * @return {?}
+ */
+function storeCleanupWithContext(tView, lView, context, cleanupFn) {
+    /** @type {?} */
+    const lCleanup = getLCleanup(lView);
+    lCleanup.push(context);
+    if (tView.firstCreatePass) {
+        getTViewCleanup(tView).push(cleanupFn, lCleanup.length - 1);
+    }
+}
+/**
+ * Saves the cleanup function itself in LView.cleanupInstances.
+ *
+ * This is necessary for functions that are wrapped with their contexts, like in renderer2
+ * listeners.
+ *
+ * On the first template pass, the index of the cleanup function is saved in TView.
+ * @param {?} tView
+ * @param {?} lView
+ * @param {?} cleanupFn
+ * @return {?}
+ */
+function storeCleanupFn(tView, lView, cleanupFn) {
+    getLCleanup(lView).push(cleanupFn);
+    if (tView.firstCreatePass) {
+        getTViewCleanup(tView).push((/** @type {?} */ (lView[CLEANUP])).length - 1, null);
+    }
+}
+/**
+ * Constructs a TNode object from the arguments.
+ *
+ * @param {?} tView `TView` to which this `TNode` belongs (used only in `ngDevMode`)
+ * @param {?} tParent
+ * @param {?} type The type of the node
+ * @param {?} adjustedIndex The index of the TNode in TView.data, adjusted for HEADER_OFFSET
+ * @param {?} tagName The tag name of the node
+ * @param {?} attrs The attributes defined on this node
+ * @return {?} the TNode object
+ */
+function createTNode(tView, tParent, type, adjustedIndex, tagName, attrs) {
+    ngDevMode && ngDevMode.tNode++;
+    /** @type {?} */
+    let injectorIndex = tParent ? tParent.injectorIndex : -1;
+    return ngDevMode ? new TNodeDebug(tView, // tView_: TView
+    type, // type: TNodeType
+    adjustedIndex, // ind

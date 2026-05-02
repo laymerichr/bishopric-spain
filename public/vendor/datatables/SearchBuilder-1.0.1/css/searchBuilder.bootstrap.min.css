@@ -1,0 +1,126 @@
+          }
+                                    return null;
+                                case 'if':
+                                    var condition = simplify(expression['condition']);
+                                    return condition ? simplify(expression['thenExpression']) :
+                                        simplify(expression['elseExpression']);
+                                case 'pre':
+                                    var operand = simplify(expression['operand']);
+                                    if (shouldIgnore(operand))
+                                        return operand;
+                                    switch (expression['operator']) {
+                                        case '+':
+                                            return operand;
+                                        case '-':
+                                            return -operand;
+                                        case '!':
+                                            return !operand;
+                                        case '~':
+                                            return ~operand;
+                                    }
+                                    return null;
+                                case 'index':
+                                    var indexTarget = simplifyEagerly(expression['expression']);
+                                    var index = simplifyEagerly(expression['index']);
+                                    if (indexTarget && isPrimitive(index))
+                                        return indexTarget[index];
+                                    return null;
+                                case 'select':
+                                    var member = expression['member'];
+                                    var selectContext = context;
+                                    var selectTarget = simplify(expression['expression']);
+                                    if (selectTarget instanceof static_symbol_1.StaticSymbol) {
+                                        var members = selectTarget.members.concat(member);
+                                        selectContext =
+                                            self.getStaticSymbol(selectTarget.filePath, selectTarget.name, members);
+                                        var declarationValue = resolveReferenceValue(selectContext);
+                                        if (declarationValue != null) {
+                                            return simplifyNested(selectContext, declarationValue);
+                                        }
+                                        else {
+                                            return selectContext;
+                                        }
+                                    }
+                                    if (selectTarget && isPrimitive(member))
+                                        return simplifyNested(selectContext, selectTarget[member]);
+                                    return null;
+                                case 'reference':
+                                    // Note: This only has to deal with variable references, as symbol references have
+                                    // been converted into 'resolved'
+                                    // in the StaticSymbolResolver.
+                                    var name_2 = expression['name'];
+                                    var localValue = scope.resolve(name_2);
+                                    if (localValue != BindingScope.missing) {
+                                        return localValue;
+                                    }
+                                    break;
+                                case 'resolved':
+                                    try {
+                                        return simplify(expression.symbol);
+                                    }
+                                    catch (e) {
+                                        // If an error is reported evaluating the symbol record the position of the
+                                        // reference in the error so it can
+                                        // be reported in the error message generated from the exception.
+                                        if (isMetadataError(e) && expression.fileName != null &&
+                                            expression.line != null && expression.character != null) {
+                                            e.position = {
+                                                fileName: expression.fileName,
+                                                line: expression.line,
+                                                column: expression.character
+                                            };
+                                        }
+                                        throw e;
+                                    }
+                                case 'class':
+                                    return context;
+                                case 'function':
+                                    return context;
+                                case 'new':
+                                case 'call':
+                                    // Determine if the function is a built-in conversion
+                                    staticSymbol = simplifyInContext(context, expression['expression'], depth + 1, /* references */ 0);
+                                    if (staticSymbol instanceof static_symbol_1.StaticSymbol) {
+                                        if (staticSymbol === self.injectionToken || staticSymbol === self.opaqueToken) {
+                                            // if somebody calls new InjectionToken, don't create an InjectionToken,
+                                            // but rather return the symbol to which the InjectionToken is assigned to.
+                                            // OpaqueToken is supported too as it is required by the language service to
+                                            // support v4 and prior versions of Angular.
+                                            return context;
+                                        }
+                                        var argExpressions = expression['arguments'] || [];
+                                        var converter = self.conversionMap.get(staticSymbol);
+                                        if (converter) {
+                                            var args = argExpressions.map(function (arg) { return simplifyNested(context, arg); })
+                                                .map(function (arg) { return shouldIgnore(arg) ? undefined : arg; });
+                                            return converter(context, args);
+                                        }
+                                        else {
+                                            // Determine if the function is one we can simplify.
+                                            var targetFunction = resolveReferenceValue(staticSymbol);
+                                            return simplifyCall(staticSymbol, targetFunction, argExpressions, expression['expression']);
+                                        }
+                                    }
+                                    return IGNORE;
+                                case 'error':
+                                    var message = expression.message;
+                                    if (expression['line'] != null) {
+                                        self.error({
+                                            message: message,
+                                            context: expression.context,
+                                            value: expression,
+                                            position: {
+                                                fileName: expression['fileName'],
+                                                line: expression['line'],
+                                                column: expression['character']
+                                            }
+                                        }, context);
+                                    }
+                                    else {
+                                        self.error({ message: message, context: expression.context }, context);
+                                    }
+                                    return IGNORE;
+                                case 'ignore':
+                                    return expression;
+                            }
+             

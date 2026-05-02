@@ -1,0 +1,417 @@
+PTY_ARRAY$4 = [];
+var EMPTY_MAP = {};
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var UNDEFINED_VALUE = {};
+var InjectorRefTokenKey = tokenKey(Injector);
+var INJECTORRefTokenKey = tokenKey(INJECTOR);
+var NgModuleRefTokenKey = tokenKey(NgModuleRef);
+function moduleProvideDef(flags, token, value, deps) {
+    // Need to resolve forwardRefs as e.g. for `useValue` we
+    // lowered the expression and then stopped evaluating it,
+    // i.e. also didn't unwrap it.
+    value = resolveForwardRef(value);
+    var depDefs = splitDepsDsl(deps, stringify(token));
+    return {
+        // will bet set by the module definition
+        index: -1,
+        deps: depDefs, flags: flags, token: token, value: value
+    };
+}
+function moduleDef(providers) {
+    var providersByKey = {};
+    var modules = [];
+    var scope = null;
+    for (var i = 0; i < providers.length; i++) {
+        var provider = providers[i];
+        if (provider.token === INJECTOR_SCOPE) {
+            scope = provider.value;
+        }
+        if (provider.flags & 1073741824 /* TypeNgModule */) {
+            modules.push(provider.token);
+        }
+        provider.index = i;
+        providersByKey[tokenKey(provider.token)] = provider;
+    }
+    return {
+        // Will be filled later...
+        factory: null,
+        providersByKey: providersByKey,
+        providers: providers,
+        modules: modules,
+        scope: scope,
+    };
+}
+function initNgModule(data) {
+    var def = data._def;
+    var providers = data._providers = newArray(def.providers.length);
+    for (var i = 0; i < def.providers.length; i++) {
+        var provDef = def.providers[i];
+        if (!(provDef.flags & 4096 /* LazyProvider */)) {
+            // Make sure the provider has not been already initialized outside this loop.
+            if (providers[i] === undefined) {
+                providers[i] = _createProviderInstance(data, provDef);
+            }
+        }
+    }
+}
+function resolveNgModuleDep(data, depDef, notFoundValue) {
+    if (notFoundValue === void 0) { notFoundValue = Injector.THROW_IF_NOT_FOUND; }
+    var former = setCurrentInjector(data);
+    try {
+        if (depDef.flags & 8 /* Value */) {
+            return depDef.token;
+        }
+        if (depDef.flags & 2 /* Optional */) {
+            notFoundValue = null;
+        }
+        if (depDef.flags & 1 /* SkipSelf */) {
+            return data._parent.get(depDef.token, notFoundValue);
+        }
+        var tokenKey_1 = depDef.tokenKey;
+        switch (tokenKey_1) {
+            case InjectorRefTokenKey:
+            case INJECTORRefTokenKey:
+            case NgModuleRefTokenKey:
+                return data;
+        }
+        var providerDef = data._def.providersByKey[tokenKey_1];
+        var injectableDef = void 0;
+        if (providerDef) {
+            var providerInstance = data._providers[providerDef.index];
+            if (providerInstance === undefined) {
+                providerInstance = data._providers[providerDef.index] =
+                    _createProviderInstance(data, providerDef);
+            }
+            return providerInstance === UNDEFINED_VALUE ? undefined : providerInstance;
+        }
+        else if ((injectableDef = getInjectableDef(depDef.token)) && targetsModule(data, injectableDef)) {
+            var index = data._providers.length;
+            data._def.providers[index] = data._def.providersByKey[depDef.tokenKey] = {
+                flags: 1024 /* TypeFactoryProvider */ | 4096 /* LazyProvider */,
+                value: injectableDef.factory,
+                deps: [], index: index,
+                token: depDef.token,
+            };
+            data._providers[index] = UNDEFINED_VALUE;
+            return (data._providers[index] =
+                _createProviderInstance(data, data._def.providersByKey[depDef.tokenKey]));
+        }
+        else if (depDef.flags & 4 /* Self */) {
+            return notFoundValue;
+        }
+        return data._parent.get(depDef.token, notFoundValue);
+    }
+    finally {
+        setCurrentInjector(former);
+    }
+}
+function moduleTransitivelyPresent(ngModule, scope) {
+    return ngModule._def.modules.indexOf(scope) > -1;
+}
+function targetsModule(ngModule, def) {
+    var providedIn = def.providedIn;
+    return providedIn != null && (providedIn === 'any' || providedIn === ngModule._def.scope ||
+        moduleTransitivelyPresent(ngModule, providedIn));
+}
+function _createProviderInstance(ngModule, providerDef) {
+    var injectable;
+    switch (providerDef.flags & 201347067 /* Types */) {
+        case 512 /* TypeClassProvider */:
+            injectable = _createClass(ngModule, providerDef.value, providerDef.deps);
+            break;
+        case 1024 /* TypeFactoryProvider */:
+            injectable = _callFactory(ngModule, providerDef.value, providerDef.deps);
+            break;
+        case 2048 /* TypeUseExistingProvider */:
+            injectable = resolveNgModuleDep(ngModule, providerDef.deps[0]);
+            break;
+        case 256 /* TypeValueProvider */:
+            injectable = providerDef.value;
+            break;
+    }
+    // The read of `ngOnDestroy` here is slightly expensive as it's megamorphic, so it should be
+    // avoided if possible. The sequence of checks here determines whether ngOnDestroy needs to be
+    // checked. It might not if the `injectable` isn't an object or if NodeFlags.OnDestroy is already
+    // set (ngOnDestroy was detected statically).
+    if (injectable !== UNDEFINED_VALUE && injectable !== null && typeof injectable === 'object' &&
+        !(providerDef.flags & 131072 /* OnDestroy */) && typeof injectable.ngOnDestroy === 'function') {
+        providerDef.flags |= 131072 /* OnDestroy */;
+    }
+    return injectable === undefined ? UNDEFINED_VALUE : injectable;
+}
+function _createClass(ngModule, ctor, deps) {
+    var len = deps.length;
+    switch (len) {
+        case 0:
+            return new ctor();
+        case 1:
+            return new ctor(resolveNgModuleDep(ngModule, deps[0]));
+        case 2:
+            return new ctor(resolveNgModuleDep(ngModule, deps[0]), resolveNgModuleDep(ngModule, deps[1]));
+        case 3:
+            return new ctor(resolveNgModuleDep(ngModule, deps[0]), resolveNgModuleDep(ngModule, deps[1]), resolveNgModuleDep(ngModule, deps[2]));
+        default:
+            var depValues = [];
+            for (var i = 0; i < len; i++) {
+                depValues[i] = resolveNgModuleDep(ngModule, deps[i]);
+            }
+            return new (ctor.bind.apply(ctor, __spread([void 0], depValues)))();
+    }
+}
+function _callFactory(ngModule, factory, deps) {
+    var len = deps.length;
+    switch (len) {
+        case 0:
+            return factory();
+        case 1:
+            return factory(resolveNgModuleDep(ngModule, deps[0]));
+        case 2:
+            return factory(resolveNgModuleDep(ngModule, deps[0]), resolveNgModuleDep(ngModule, deps[1]));
+        case 3:
+            return factory(resolveNgModuleDep(ngModule, deps[0]), resolveNgModuleDep(ngModule, deps[1]), resolveNgModuleDep(ngModule, deps[2]));
+        default:
+            var depValues = [];
+            for (var i = 0; i < len; i++) {
+                depValues[i] = resolveNgModuleDep(ngModule, deps[i]);
+            }
+            return factory.apply(void 0, __spread(depValues));
+    }
+}
+function callNgModuleLifecycle(ngModule, lifecycles) {
+    var def = ngModule._def;
+    var destroyed = new Set();
+    for (var i = 0; i < def.providers.length; i++) {
+        var provDef = def.providers[i];
+        if (provDef.flags & 131072 /* OnDestroy */) {
+            var instance = ngModule._providers[i];
+            if (instance && instance !== UNDEFINED_VALUE) {
+                var onDestroy = instance.ngOnDestroy;
+                if (typeof onDestroy === 'function' && !destroyed.has(instance)) {
+                    onDestroy.apply(instance);
+                    destroyed.add(instance);
+                }
+            }
+        }
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+function attachEmbeddedView(parentView, elementData, viewIndex, view) {
+    var embeddedViews = elementData.viewContainer._embeddedViews;
+    if (viewIndex === null || viewIndex === undefined) {
+        viewIndex = embeddedViews.length;
+    }
+    view.viewContainerParent = parentView;
+    addToArray(embeddedViews, viewIndex, view);
+    attachProjectedView(elementData, view);
+    Services.dirtyParentQueries(view);
+    var prevView = viewIndex > 0 ? embeddedViews[viewIndex - 1] : null;
+    renderAttachEmbeddedView(elementData, prevView, view);
+}
+function attachProjectedView(vcElementData, view) {
+    var dvcElementData = declaredViewContainer(view);
+    if (!dvcElementData || dvcElementData === vcElementData ||
+        view.state & 16 /* IsProjectedView */) {
+        return;
+    }
+    // Note: For performance reasons, we
+    // - add a view to template._projectedViews only 1x throughout its lifetime,
+    //   and remove it not until the view is destroyed.
+    //   (hard, as when a parent view is attached/detached we would need to attach/detach all
+    //    nested projected views as well, even across component boundaries).
+    // - don't track the insertion order of views in the projected views array
+    //   (hard, as when the views of the same template are inserted different view containers)
+    view.state |= 16 /* IsProjectedView */;
+    var projectedViews = dvcElementData.template._projectedViews;
+    if (!projectedViews) {
+        projectedViews = dvcElementData.template._projectedViews = [];
+    }
+    projectedViews.push(view);
+    // Note: we are changing the NodeDef here as we cannot calculate
+    // the fact whether a template is used for projection during compilation.
+    markNodeAsProjectedTemplate(view.parent.def, view.parentNodeDef);
+}
+function markNodeAsProjectedTemplate(viewDef, nodeDef) {
+    if (nodeDef.flags & 4 /* ProjectedTemplate */) {
+        return;
+    }
+    viewDef.nodeFlags |= 4 /* ProjectedTemplate */;
+    nodeDef.flags |= 4 /* ProjectedTemplate */;
+    var parentNodeDef = nodeDef.parent;
+    while (parentNodeDef) {
+        parentNodeDef.childFlags |= 4 /* ProjectedTemplate */;
+        parentNodeDef = parentNodeDef.parent;
+    }
+}
+function detachEmbeddedView(elementData, viewIndex) {
+    var embeddedViews = elementData.viewContainer._embeddedViews;
+    if (viewIndex == null || viewIndex >= embeddedViews.length) {
+        viewIndex = embeddedViews.length - 1;
+    }
+    if (viewIndex < 0) {
+        return null;
+    }
+    var view = embeddedViews[viewIndex];
+    view.viewContainerParent = null;
+    removeFromArray(embeddedViews, viewIndex);
+    // See attachProjectedView for why we don't update projectedViews here.
+    Services.dirtyParentQueries(view);
+    renderDetachView$1(view);
+    return view;
+}
+function detachProjectedView(view) {
+    if (!(view.state & 16 /* IsProjectedView */)) {
+        return;
+    }
+    var dvcElementData = declaredViewContainer(view);
+    if (dvcElementData) {
+        var projectedViews = dvcElementData.template._projectedViews;
+        if (projectedViews) {
+            removeFromArray(projectedViews, projectedViews.indexOf(view));
+            Services.dirtyParentQueries(view);
+        }
+    }
+}
+function moveEmbeddedView(elementData, oldViewIndex, newViewIndex) {
+    var embeddedViews = elementData.viewContainer._embeddedViews;
+    var view = embeddedViews[oldViewIndex];
+    removeFromArray(embeddedViews, oldViewIndex);
+    if (newViewIndex == null) {
+        newViewIndex = embeddedViews.length;
+    }
+    addToArray(embeddedViews, newViewIndex, view);
+    // Note: Don't need to change projectedViews as the order in there
+    // as always invalid...
+    Services.dirtyParentQueries(view);
+    renderDetachView$1(view);
+    var prevView = newViewIndex > 0 ? embeddedViews[newViewIndex - 1] : null;
+    renderAttachEmbeddedView(elementData, prevView, view);
+    return view;
+}
+function renderAttachEmbeddedView(elementData, prevView, view) {
+    var prevRenderNode = prevView ? renderNode(prevView, prevView.def.lastRenderRootNode) :
+        elementData.renderElement;
+    var parentNode = view.renderer.parentNode(prevRenderNode);
+    var nextSibling = view.renderer.nextSibling(prevRenderNode);
+    // Note: We can't check if `nextSibling` is present, as on WebWorkers it will always be!
+    // However, browsers automatically do `appendChild` when there is no `nextSibling`.
+    visitRootRenderNodes(view, 2 /* InsertBefore */, parentNode, nextSibling, undefined);
+}
+function renderDetachView$1(view) {
+    visitRootRenderNodes(view, 3 /* RemoveChild */, null, null, undefined);
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var EMPTY_CONTEXT = {};
+// Attention: this function is called as top level function.
+// Putting any logic in here will destroy closure tree shaking!
+function createComponentFactory(selector, componentType, viewDefFactory, inputs, outputs, ngContentSelectors) {
+    return new ComponentFactory_(selector, componentType, viewDefFactory, inputs, outputs, ngContentSelectors);
+}
+function getComponentViewDefinitionFactory(componentFactory) {
+    return componentFactory.viewDefFactory;
+}
+var ComponentFactory_ = /** @class */ (function (_super) {
+    __extends(ComponentFactory_, _super);
+    function ComponentFactory_(selector, componentType, viewDefFactory, _inputs, _outputs, ngContentSelectors) {
+        var _this = 
+        // Attention: this ctor is called as top level function.
+        // Putting any logic in here will destroy closure tree shaking!
+        _super.call(this) || this;
+        _this.selector = selector;
+        _this.componentType = componentType;
+        _this._inputs = _inputs;
+        _this._outputs = _outputs;
+        _this.ngContentSelectors = ngContentSelectors;
+        _this.viewDefFactory = viewDefFactory;
+        return _this;
+    }
+    Object.defineProperty(ComponentFactory_.prototype, "inputs", {
+        get: function () {
+            var inputsArr = [];
+            var inputs = this._inputs;
+            for (var propName in inputs) {
+                var templateName = inputs[propName];
+                inputsArr.push({ propName: propName, templateName: templateName });
+            }
+            return inputsArr;
+        },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(ComponentFactory_.prototype, "outputs", {
+        get: function () {
+            var outputsArr = [];
+            for (var propName in this._outputs) {
+                var templateName = this._outputs[propName];
+                outputsArr.push({ propName: propName, templateName: templateName });
+            }
+            return outputsArr;
+        },
+        enumerable: true,
+        configurable: true
+    });
+    /**
+     * Creates a new component.
+     */
+    ComponentFactory_.prototype.create = function (injector, projectableNodes, rootSelectorOrNode, ngModule) {
+        if (!ngModule) {
+            throw new Error('ngModule should be provided');
+        }
+        var viewDef = resolveDefinition(this.viewDefFactory);
+        var componentNodeIndex = viewDef.nodes[0].element.componentProvider.nodeIndex;
+        var view = Services.createRootView(injector, projectableNodes || [], rootSelectorOrNode, viewDef, ngModule, EMPTY_CONTEXT);
+        var component = asProviderData(view, componentNodeIndex).instance;
+        if (rootSelectorOrNode) {
+            view.renderer.setAttribute(asElementData(view, 0).renderElement, 'ng-version', VERSION.full);
+        }
+        return new ComponentRef_(view, new ViewRef_(view), component);
+    };
+    return ComponentFactory_;
+}(ComponentFactory));
+var ComponentRef_ = /** @class */ (function (_super) {
+    __extends(ComponentRef_, _super);
+    function ComponentRef_(_view, _viewRef, _component) {
+        var _this = _super.call(this) || this;
+        _this._view = _view;
+        _this._viewRef = _viewRef;
+        _this._component = _component;
+        _this._elDef = _this._view.def.nodes[0];
+        _this.hostView = _viewRef;
+        _this.changeDetectorRef = _viewRef;
+        _this.instance = _component;
+        return _this;
+    }
+    Object.defineProperty(ComponentRef_.prototype, "location", {
+        get: function () {
+            return new ElementRef(asElementData(this._view, this._elDef.nodeIndex).renderElement);
+        },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(ComponentRef_.prototype, "injector", {
+        get: function () { return new Injector_(this._view, this._elDef); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(ComponentRef_.prototype, "componentType", {
+        get: function () { return t

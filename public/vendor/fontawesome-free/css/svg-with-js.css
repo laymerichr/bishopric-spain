@@ -1,0 +1,168 @@
+       return TestBedRender3;
+    };
+    TestBedRender3.overrideTemplate = function (component, template) {
+        _getTestBedRender3().overrideComponent(component, { set: { template: template, templateUrl: null } });
+        return TestBedRender3;
+    };
+    /**
+     * Overrides the template of the given component, compiling the template
+     * in the context of the TestingModule.
+     *
+     * Note: This works for JIT and AOTed components as well.
+     */
+    TestBedRender3.overrideTemplateUsingTestingModule = function (component, template) {
+        _getTestBedRender3().overrideTemplateUsingTestingModule(component, template);
+        return TestBedRender3;
+    };
+    TestBedRender3.overrideProvider = function (token, provider) {
+        _getTestBedRender3().overrideProvider(token, provider);
+        return TestBedRender3;
+    };
+    TestBedRender3.inject = function (token, notFoundValue, flags) {
+        return _getTestBedRender3().inject(token, notFoundValue, flags);
+    };
+    /** @deprecated from v9.0.0 use TestBed.inject */
+    TestBedRender3.get = function (token, notFoundValue, flags) {
+        if (notFoundValue === void 0) { notFoundValue = Injector.THROW_IF_NOT_FOUND; }
+        if (flags === void 0) { flags = InjectFlags.Default; }
+        return _getTestBedRender3().inject(token, notFoundValue, flags);
+    };
+    TestBedRender3.createComponent = function (component) {
+        return _getTestBedRender3().createComponent(component);
+    };
+    TestBedRender3.resetTestingModule = function () {
+        _getTestBedRender3().resetTestingModule();
+        return TestBedRender3;
+    };
+    /**
+     * Initialize the environment for testing with a compiler factory, a PlatformRef, and an
+     * angular module. These are common to every test in the suite.
+     *
+     * This may only be called once, to set up the common providers for the current test
+     * suite on the current platform. If you absolutely need to change the providers,
+     * first use `resetTestEnvironment`.
+     *
+     * Test modules and platforms for individual platforms are available from
+     * '@angular/<platform_name>/testing'.
+     *
+     * @publicApi
+     */
+    TestBedRender3.prototype.initTestEnvironment = function (ngModule, platform, aotSummaries) {
+        if (this.platform || this.ngModule) {
+            throw new Error('Cannot set base providers because it has already been called');
+        }
+        this.platform = platform;
+        this.ngModule = ngModule;
+        this._compiler = new R3TestBedCompiler(this.platform, this.ngModule);
+    };
+    /**
+     * Reset the providers for the test injector.
+     *
+     * @publicApi
+     */
+    TestBedRender3.prototype.resetTestEnvironment = function () {
+        this.resetTestingModule();
+        this._compiler = null;
+        this.platform = null;
+        this.ngModule = null;
+    };
+    TestBedRender3.prototype.resetTestingModule = function () {
+        this.checkGlobalCompilationFinished();
+        resetCompiledComponents();
+        if (this._compiler !== null) {
+            this.compiler.restoreOriginalState();
+        }
+        this._compiler = new R3TestBedCompiler(this.platform, this.ngModule);
+        this._testModuleRef = null;
+        this.destroyActiveFixtures();
+    };
+    TestBedRender3.prototype.configureCompiler = function (config) {
+        if (config.useJit != null) {
+            throw new Error('the Render3 compiler JiT mode is not configurable !');
+        }
+        if (config.providers !== undefined) {
+            this.compiler.setCompilerProviders(config.providers);
+        }
+    };
+    TestBedRender3.prototype.configureTestingModule = function (moduleDef) {
+        this.assertNotInstantiated('R3TestBed.configureTestingModule', 'configure the test module');
+        this.compiler.configureTestingModule(moduleDef);
+    };
+    TestBedRender3.prototype.compileComponents = function () { return this.compiler.compileComponents(); };
+    TestBedRender3.prototype.inject = function (token, notFoundValue, flags) {
+        if (token === TestBedRender3) {
+            return this;
+        }
+        var UNDEFINED = {};
+        var result = this.testModuleRef.injector.get(token, UNDEFINED, flags);
+        return result === UNDEFINED ? this.compiler.injector.get(token, notFoundValue, flags) :
+            result;
+    };
+    /** @deprecated from v9.0.0 use TestBed.inject */
+    TestBedRender3.prototype.get = function (token, notFoundValue, flags) {
+        if (notFoundValue === void 0) { notFoundValue = Injector.THROW_IF_NOT_FOUND; }
+        if (flags === void 0) { flags = InjectFlags.Default; }
+        return this.inject(token, notFoundValue, flags);
+    };
+    TestBedRender3.prototype.execute = function (tokens, fn, context) {
+        var _this = this;
+        var params = tokens.map(function (t) { return _this.inject(t); });
+        return fn.apply(context, params);
+    };
+    TestBedRender3.prototype.overrideModule = function (ngModule, override) {
+        this.assertNotInstantiated('overrideModule', 'override module metadata');
+        this.compiler.overrideModule(ngModule, override);
+    };
+    TestBedRender3.prototype.overrideComponent = function (component, override) {
+        this.assertNotInstantiated('overrideComponent', 'override component metadata');
+        this.compiler.overrideComponent(component, override);
+    };
+    TestBedRender3.prototype.overrideTemplateUsingTestingModule = function (component, template) {
+        this.assertNotInstantiated('R3TestBed.overrideTemplateUsingTestingModule', 'Cannot override template when the test module has already been instantiated');
+        this.compiler.overrideTemplateUsingTestingModule(component, template);
+    };
+    TestBedRender3.prototype.overrideDirective = function (directive, override) {
+        this.assertNotInstantiated('overrideDirective', 'override directive metadata');
+        this.compiler.overrideDirective(directive, override);
+    };
+    TestBedRender3.prototype.overridePipe = function (pipe, override) {
+        this.assertNotInstantiated('overridePipe', 'override pipe metadata');
+        this.compiler.overridePipe(pipe, override);
+    };
+    /**
+     * Overwrites all providers for the given token with the given provider definition.
+     */
+    TestBedRender3.prototype.overrideProvider = function (token, provider) {
+        this.compiler.overrideProvider(token, provider);
+    };
+    TestBedRender3.prototype.createComponent = function (type) {
+        var _this = this;
+        var testComponentRenderer = this.inject(TestComponentRenderer);
+        var rootElId = "root-ng-internal-isolated-" + _nextRootElementId++;
+        testComponentRenderer.insertRootElement(rootElId);
+        var componentDef = type.ɵcmp;
+        if (!componentDef) {
+            throw new Error("It looks like '" + stringify(type) + "' has not been IVY compiled - it has no '\u0275cmp' field");
+        }
+        // TODO: Don't cast as `InjectionToken<boolean>`, proper type is boolean[]
+        var noNgZone = this.inject(ComponentFixtureNoNgZone, false);
+        // TODO: Don't cast as `InjectionToken<boolean>`, proper type is boolean[]
+        var autoDetect = this.inject(ComponentFixtureAutoDetect, false);
+        var ngZone = noNgZone ? null : this.inject(NgZone, null);
+        var componentFactory = new ComponentFactory(componentDef);
+        var initComponent = function () {
+            var componentRef = componentFactory.create(Injector.NULL, [], "#" + rootElId, _this.testModuleRef);
+            return new ComponentFixture(componentRef, ngZone, autoDetect);
+        };
+        var fixture = ngZone ? ngZone.run(initComponent) : initComponent();
+        this._activeFixtures.push(fixture);
+        return fixture;
+    };
+    Object.defineProperty(TestBedRender3.prototype, "compiler", {
+        /**
+         * @internal strip this from published d.ts files due to
+         * https://github.com/microsoft/TypeScript/issues/36216
+         */
+        get: function () {
+            if (this._compiler === null) {
+                throw new Error("Need to call TestBed.

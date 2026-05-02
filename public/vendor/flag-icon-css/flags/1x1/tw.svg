@@ -1,0 +1,30 @@
+Name = inputAliasMap[publicName];
+            if (propStore.hasOwnProperty(publicName)) {
+                propStore[publicName].push(directiveDefIdx, internalName);
+            }
+            else {
+                (propStore[publicName] = [directiveDefIdx, internalName]);
+            }
+        }
+    }
+    return propStore;
+}
+/**
+ * Initializes data structures required to work with directive outputs and outputs.
+ * Initialization is done for all directives matched on a given TNode.
+ * @param {?} tView
+ * @param {?} tNode
+ * @return {?}
+ */
+function initializeInputAndOutputAliases(tView, tNode) {
+    ngDevMode && assertFirstCreatePass(tView);
+    /** @type {?} */
+    const start = tNode.directiveStart;
+    /** @type {?} */
+    const end = tNode.directiveEnd;
+    /** @type {?} */
+    const defs = tView.data;
+    /** @type {?} */
+    const tNodeAttrs = tNode.attrs;
+    /** @type {?} */
+    const inputsFromAttrs = ngDevMode ? new TNodeInitialInp

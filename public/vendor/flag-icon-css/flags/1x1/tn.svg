@@ -1,0 +1,18 @@
+nction' ?
+            directives() :
+            directives, // directiveRegistry: DirectiveDefList|null,
+        typeof pipes === 'function' ? pipes() : pipes, // pipeRegistry: PipeDefList|null,
+        null, // firstChild: TNode|null,
+        schemas, // schemas: SchemaMetadata[]|null,
+        consts) : // consts: TConstants|null
+        {
+            type: type,
+            id: viewIndex,
+            blueprint: blueprint,
+            template: templateFn,
+            queries: null,
+            viewQuery: viewQuery,
+            node: (/** @type {?} */ (null)),
+            data: blueprint.slice().fill(null, bindingStartIndex),
+            bindingStartIndex: bindingStartIndex,
+            expandoStartIndex: initialViewLengt

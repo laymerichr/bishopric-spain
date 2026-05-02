@@ -1,0 +1,13 @@
+977a865), closes [#491](http://github.com/karma-runner/karma/issues/491))
+* **web-server:** serve css files ([4e305545](http://github.com/karma-runner/karma/commit/4e305545ddf2726c1fe65c46efd5e7c1045ac041), closes [#431](http://github.com/karma-runner/karma/issues/431))
+
+<a name="v0.9.4"></a>
+### v0.9.4 (2013-06-28)
+
+
+#### Bug Fixes
+
+* **config:**
+  * make the config changes backwards compatible ([593ad853](https://github.com/karma-runner/karma/commit/593ad853c330a7856f2112db2bfb288f67948fa6))
+  * better errors if file invalid or does not exist ([74b533be](https://github.com/karma-runner/karma/commit/74b533beb34c115f5080d412a03573d269d540aa))
+  * allow parsing the config multiple times ([78a7094e](https://github.com/karma-runner/karma/commit/78a7094

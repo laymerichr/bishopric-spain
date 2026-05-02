@@ -1,0 +1,17 @@
+ErrorLevel) {
+    ParseErrorLevel[ParseErrorLevel["WARNING"] = 0] = "WARNING";
+    ParseErrorLevel[ParseErrorLevel["ERROR"] = 1] = "ERROR";
+})(ParseErrorLevel || (ParseErrorLevel = {}));
+var ParseError = /** @class */ (function () {
+    function ParseError(span, msg, level) {
+        if (level === void 0) { level = ParseErrorLevel.ERROR; }
+        this.span = span;
+        this.msg = msg;
+        this.level = level;
+    }
+    ParseError.prototype.contextualMessage = function () {
+        var ctx = this.span.start.getContext(100, 3);
+        return ctx ? this.msg + " (\"" + ctx.before + "[" + ParseErrorLevel[this.level] + " ->]" + ctx.after + "\")" :
+            this.msg;
+    };
+    ParseError.prototype.toString 

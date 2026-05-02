@@ -1,0 +1,198 @@
+reExpressionData(view, checkIndex).value :
+            undefined;
+    }
+    function prodCheckNoChangesNode(view, checkIndex, argStyle, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9) {
+        var nodeDef = view.def.nodes[checkIndex];
+        checkNoChangesNode(view, nodeDef, argStyle, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9);
+        return (nodeDef.flags & 224 /* CatPureExpression */) ?
+            asPureExpressionData(view, checkIndex).value :
+            undefined;
+    }
+    function debugCheckAndUpdateView(view) {
+        return callWithDebugContext(DebugAction.detectChanges, checkAndUpdateView, null, [view]);
+    }
+    function debugCheckNoChangesView(view) {
+        return callWithDebugContext(DebugAction.checkNoChanges, checkNoChangesView, null, [view]);
+    }
+    function debugDestroyView(view) {
+        return callWithDebugContext(DebugAction.destroy, destroyView, null, [view]);
+    }
+    var DebugAction;
+    (function (DebugAction) {
+        DebugAction[DebugAction["create"] = 0] = "create";
+        DebugAction[DebugAction["detectChanges"] = 1] = "detectChanges";
+        DebugAction[DebugAction["checkNoChanges"] = 2] = "checkNoChanges";
+        DebugAction[DebugAction["destroy"] = 3] = "destroy";
+        DebugAction[DebugAction["handleEvent"] = 4] = "handleEvent";
+    })(DebugAction || (DebugAction = {}));
+    var _currentAction;
+    var _currentView;
+    var _currentNodeIndex;
+    function debugSetCurrentNode(view, nodeIndex) {
+        _currentView = view;
+        _currentNodeIndex = nodeIndex;
+    }
+    function debugHandleEvent(view, nodeIndex, eventName, event) {
+        debugSetCurrentNode(view, nodeIndex);
+        return callWithDebugContext(DebugAction.handleEvent, view.def.handleEvent, null, [view, nodeIndex, eventName, event]);
+    }
+    function debugUpdateDirectives(view, checkType) {
+        if (view.state & 128 /* Destroyed */) {
+            throw viewDestroyedError(DebugAction[_currentAction]);
+        }
+        debugSetCurrentNode(view, nextDirectiveWithBinding(view, 0));
+        return view.def.updateDirectives(debugCheckDirectivesFn, view);
+        function debugCheckDirectivesFn(view, nodeIndex, argStyle) {
+            var values = [];
+            for (var _i = 3; _i < arguments.length; _i++) {
+                values[_i - 3] = arguments[_i];
+            }
+            var nodeDef = view.def.nodes[nodeIndex];
+            if (checkType === 0 /* CheckAndUpdate */) {
+                debugCheckAndUpdateNode(view, nodeDef, argStyle, values);
+            }
+            else {
+                debugCheckNoChangesNode(view, nodeDef, argStyle, values);
+            }
+            if (nodeDef.flags & 16384 /* TypeDirective */) {
+                debugSetCurrentNode(view, nextDirectiveWithBinding(view, nodeIndex));
+            }
+            return (nodeDef.flags & 224 /* CatPureExpression */) ?
+                asPureExpressionData(view, nodeDef.nodeIndex).value :
+                undefined;
+        }
+    }
+    function debugUpdateRenderer(view, checkType) {
+        if (view.state & 128 /* Destroyed */) {
+            throw viewDestroyedError(DebugAction[_currentAction]);
+        }
+        debugSetCurrentNode(view, nextRenderNodeWithBinding(view, 0));
+        return view.def.updateRenderer(debugCheckRenderNodeFn, view);
+        function debugCheckRenderNodeFn(view, nodeIndex, argStyle) {
+            var values = [];
+            for (var _i = 3; _i < arguments.length; _i++) {
+                values[_i - 3] = arguments[_i];
+            }
+            var nodeDef = view.def.nodes[nodeIndex];
+            if (checkType === 0 /* CheckAndUpdate */) {
+                debugCheckAndUpdateNode(view, nodeDef, argStyle, values);
+            }
+            else {
+                debugCheckNoChangesNode(view, nodeDef, argStyle, values);
+            }
+            if (nodeDef.flags & 3 /* CatRenderNode */) {
+                debugSetCurrentNode(view, nextRenderNodeWithBinding(view, nodeIndex));
+            }
+            return (nodeDef.flags & 224 /* CatPureExpression */) ?
+                asPureExpressionData(view, nodeDef.nodeIndex).value :
+                undefined;
+        }
+    }
+    function debugCheckAndUpdateNode(view, nodeDef, argStyle, givenValues) {
+        var changed = checkAndUpdateNode.apply(void 0, __spread([view, nodeDef, argStyle], givenValues));
+        if (changed) {
+            var values = argStyle === 1 /* Dynamic */ ? givenValues[0] : givenValues;
+            if (nodeDef.flags & 16384 /* TypeDirective */) {
+                var bindingValues = {};
+                for (var i = 0; i < nodeDef.bindings.length; i++) {
+                    var binding = nodeDef.bindings[i];
+                    var value = values[i];
+                    if (binding.flags & 8 /* TypeProperty */) {
+                        bindingValues[normalizeDebugBindingName(binding.nonMinifiedName)] =
+                            normalizeDebugBindingValue(value);
+                    }
+                }
+                var elDef = nodeDef.parent;
+                var el = asElementData(view, elDef.nodeIndex).renderElement;
+                if (!elDef.element.name) {
+                    // a comment.
+                    view.renderer.setValue(el, "bindings=" + JSON.stringify(bindingValues, null, 2));
+                }
+                else {
+                    // a regular element.
+                    for (var attr in bindingValues) {
+                        var value = bindingValues[attr];
+                        if (value != null) {
+                            view.renderer.setAttribute(el, attr, value);
+                        }
+                        else {
+                            view.renderer.removeAttribute(el, attr);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    function debugCheckNoChangesNode(view, nodeDef, argStyle, values) {
+        checkNoChangesNode.apply(void 0, __spread([view, nodeDef, argStyle], values));
+    }
+    function nextDirectiveWithBinding(view, nodeIndex) {
+        for (var i = nodeIndex; i < view.def.nodes.length; i++) {
+            var nodeDef = view.def.nodes[i];
+            if (nodeDef.flags & 16384 /* TypeDirective */ && nodeDef.bindings && nodeDef.bindings.length) {
+                return i;
+            }
+        }
+        return null;
+    }
+    function nextRenderNodeWithBinding(view, nodeIndex) {
+        for (var i = nodeIndex; i < view.def.nodes.length; i++) {
+            var nodeDef = view.def.nodes[i];
+            if ((nodeDef.flags & 3 /* CatRenderNode */) && nodeDef.bindings && nodeDef.bindings.length) {
+                return i;
+            }
+        }
+        return null;
+    }
+    var DebugContext_ = /** @class */ (function () {
+        function DebugContext_(view, nodeIndex) {
+            this.view = view;
+            this.nodeIndex = nodeIndex;
+            if (nodeIndex == null) {
+                this.nodeIndex = nodeIndex = 0;
+            }
+            this.nodeDef = view.def.nodes[nodeIndex];
+            var elDef = this.nodeDef;
+            var elView = view;
+            while (elDef && (elDef.flags & 1 /* TypeElement */) === 0) {
+                elDef = elDef.parent;
+            }
+            if (!elDef) {
+                while (!elDef && elView) {
+                    elDef = viewParentEl(elView);
+                    elView = elView.parent;
+                }
+            }
+            this.elDef = elDef;
+            this.elView = elView;
+        }
+        Object.defineProperty(DebugContext_.prototype, "elOrCompView", {
+            get: function () {
+                // Has to be done lazily as we use the DebugContext also during creation of elements...
+                return asElementData(this.elView, this.elDef.nodeIndex).componentView || this.view;
+            },
+            enumerable: true,
+            configurable: true
+        });
+        Object.defineProperty(DebugContext_.prototype, "injector", {
+            get: function () { return createInjector$1(this.elView, this.elDef); },
+            enumerable: true,
+            configurable: true
+        });
+        Object.defineProperty(DebugContext_.prototype, "component", {
+            get: function () { return this.elOrCompView.component; },
+            enumerable: true,
+            configurable: true
+        });
+        Object.defineProperty(DebugContext_.prototype, "context", {
+            get: function () { return this.elOrCompView.context; },
+            enumerable: true,
+            configurable: true
+        });
+        Object.defineProperty(DebugContext_.prototype, "providerTokens", {
+            get: function () {
+                var tokens = [];
+                if (this.elDef) {
+                    for (var i = this.elDef.nodeIndex + 1; i <= this.elDef.nodeIndex + this.elDef.childCount; i++) {
+                        var childDef = this.elView.def.nodes[i];
+                        if (childDef.flags & 202

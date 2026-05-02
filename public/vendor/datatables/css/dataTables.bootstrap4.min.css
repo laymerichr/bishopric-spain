@@ -1,0 +1,103 @@
+   usedEvents.set(elementEventFullName(target, name), [target, name]);
+            });
+        });
+        var hostBindings = [];
+        var hostEvents = [];
+        this._visitComponentFactoryResolverProvider(ast.directives);
+        ast.providers.forEach(function (providerAst) {
+            var dirAst = undefined;
+            ast.directives.forEach(function (localDirAst) {
+                if (localDirAst.directive.type.reference === tokenReference(providerAst.token)) {
+                    dirAst = localDirAst;
+                }
+            });
+            if (dirAst) {
+                var _a = _this._visitDirective(providerAst, dirAst, ast.references, ast.queryMatches, usedEvents), dirHostBindings = _a.hostBindings, dirHostEvents = _a.hostEvents;
+                hostBindings.push.apply(hostBindings, __spread(dirHostBindings));
+                hostEvents.push.apply(hostEvents, __spread(dirHostEvents));
+            }
+            else {
+                _this._visitProvider(providerAst, ast.queryMatches);
+            }
+        });
+        var queryMatchExprs = [];
+        ast.queryMatches.forEach(function (match) {
+            var valueType = undefined;
+            if (tokenReference(match.value) ===
+                _this.reflector.resolveExternalReference(Identifiers.ElementRef)) {
+                valueType = 0 /* ElementRef */;
+            }
+            else if (tokenReference(match.value) ===
+                _this.reflector.resolveExternalReference(Identifiers.ViewContainerRef)) {
+                valueType = 3 /* ViewContainerRef */;
+            }
+            else if (tokenReference(match.value) ===
+                _this.reflector.resolveExternalReference(Identifiers.TemplateRef)) {
+                valueType = 2 /* TemplateRef */;
+            }
+            if (valueType != null) {
+                queryMatchExprs.push(o.literalArr([o.literal(match.queryId), o.literal(valueType)]));
+            }
+        });
+        ast.references.forEach(function (ref) {
+            var valueType = undefined;
+            if (!ref.value) {
+                valueType = 1 /* RenderElement */;
+            }
+            else if (tokenReference(ref.value) ===
+                _this.reflector.resolveExternalReference(Identifiers.TemplateRef)) {
+                valueType = 2 /* TemplateRef */;
+            }
+            if (valueType != null) {
+                _this.refNodeIndices[ref.name] = nodeIndex;
+                queryMatchExprs.push(o.literalArr([o.literal(ref.name), o.literal(valueType)]));
+            }
+        });
+        ast.outputs.forEach(function (outputAst) {
+            hostEvents.push({ context: COMP_VAR, eventAst: outputAst, dirAst: null });
+        });
+        return {
+            flags: flags,
+            usedEvents: Array.from(usedEvents.values()),
+            queryMatchesExpr: queryMatchExprs.length ? o.literalArr(queryMatchExprs) : o.NULL_EXPR,
+            hostBindings: hostBindings,
+            hostEvents: hostEvents
+        };
+    };
+    ViewBuilder.prototype._visitDirective = function (providerAst, dirAst, refs, queryMatches, usedEvents) {
+        var _this = this;
+        var nodeIndex = this.nodes.length;
+        // reserve the space in the nodeDefs array so we can add children
+        this.nodes.push(null);
+        dirAst.directive.queries.forEach(function (query, queryIndex) {
+            var queryId = dirAst.contentQueryStartId + queryIndex;
+            var flags = 67108864 /* TypeContentQuery */ | calcStaticDynamicQueryFlags(query);
+            var bindingType = query.first ? 0 /* First */ : 1 /* All */;
+            _this.nodes.push(function () { return ({
+                sourceSpan: dirAst.sourceSpan,
+                nodeFlags: flags,
+                nodeDef: o.importExpr(Identifiers.queryDef).callFn([
+                    o.literal(flags), o.literal(queryId),
+                    new o.LiteralMapExpr([new o.LiteralMapEntry(query.propertyName, o.literal(bindingType), false)])
+                ]),
+            }); });
+        });
+        // Note: the operation below might also create new nodeDefs,
+        // but we don't want them to be a child of a directive,
+        // as they might be a provider/pipe on their own.
+        // I.e. we only allow queries as children of directives nodes.
+        var childCount = this.nodes.length - nodeIndex - 1;
+        var _a = this._visitProviderOrDirective(providerAst, queryMatches), flags = _a.flags, queryMatchExprs = _a.queryMatchExprs, providerExpr = _a.providerExpr, depsExpr = _a.depsExpr;
+        refs.forEach(function (ref) {
+            if (ref.value && tokenReference(ref.value) === tokenReference(providerAst.token)) {
+                _this.refNodeIndices[ref.name] = nodeIndex;
+                queryMatchExprs.push(o.literalArr([o.literal(ref.name), o.literal(4 /* Provider */)]));
+            }
+        });
+        if (dirAst.directive.isComponent) {
+            flags |= 32768 /* Component */;
+        }
+        var inputDefs = dirAst.inputs.map(function (inputAst, inputIndex) {
+            var mapValue = o.literalArr([o.literal(inputIndex), o.literal(inputAst.directiveName)]);
+            // Note: it's important to not quote the key so that we can capture renames by minifiers!
+            retu

@@ -1,0 +1,425 @@
+print = blueprint;
+        this.template = template;
+        this.queries = queries;
+        this.viewQuery = viewQuery;
+        this.node = node;
+        this.data = data;
+        this.bindingStartIndex = bindingStartIndex;
+        this.expandoStartIndex = expandoStartIndex;
+        this.expandoInstructions = expandoInstructions;
+        this.firstCreatePass = firstCreatePass;
+        this.firstUpdatePass = firstUpdatePass;
+        this.staticViewQueries = staticViewQueries;
+        this.staticContentQueries = staticContentQueries;
+        this.preOrderHooks = preOrderHooks;
+        this.preOrderCheckHooks = preOrderCheckHooks;
+        this.contentHooks = contentHooks;
+        this.contentCheckHooks = contentCheckHooks;
+        this.viewHooks = viewHooks;
+        this.viewCheckHooks = viewCheckHooks;
+        this.destroyHooks = destroyHooks;
+        this.cleanup = cleanup;
+        this.contentQueries = contentQueries;
+        this.components = components;
+        this.directiveRegistry = directiveRegistry;
+        this.pipeRegistry = pipeRegistry;
+        this.firstChild = firstChild;
+        this.schemas = schemas;
+        this.consts = consts;
+    }
+    Object.defineProperty(TView.prototype, "template_", {
+        get: function () {
+            var buf = [];
+            processTNodeChildren(this.firstChild, buf);
+            return buf.join('');
+        },
+        enumerable: true,
+        configurable: true
+    });
+    return TView;
+}());
+var TNode = /** @class */ (function () {
+    function TNode(tView_, //
+    type, //
+    index, //
+    injectorIndex, //
+    directiveStart, //
+    directiveEnd, //
+    directiveStylingLast, //
+    propertyBindings, //
+    flags, //
+    providerIndexes, //
+    tagName, //
+    attrs, //
+    mergedAttrs, //
+    localNames, //
+    initialInputs, //
+    inputs, //
+    outputs, //
+    tViews, //
+    next, //
+    projectionNext, //
+    child, //
+    parent, //
+    projection, //
+    styles, //
+    residualStyles, //
+    classes, //
+    residualClasses, //
+    classBindings, //
+    styleBindings) {
+        this.tView_ = tView_;
+        this.type = type;
+        this.index = index;
+        this.injectorIndex = injectorIndex;
+        this.directiveStart = directiveStart;
+        this.directiveEnd = directiveEnd;
+        this.directiveStylingLast = directiveStylingLast;
+        this.propertyBindings = propertyBindings;
+        this.flags = flags;
+        this.providerIndexes = providerIndexes;
+        this.tagName = tagName;
+        this.attrs = attrs;
+        this.mergedAttrs = mergedAttrs;
+        this.localNames = localNames;
+        this.initialInputs = initialInputs;
+        this.inputs = inputs;
+        this.outputs = outputs;
+        this.tViews = tViews;
+        this.next = next;
+        this.projectionNext = projectionNext;
+        this.child = child;
+        this.parent = parent;
+        this.projection = projection;
+        this.styles = styles;
+        this.residualStyles = residualStyles;
+        this.classes = classes;
+        this.residualClasses = residualClasses;
+        this.classBindings = classBindings;
+        this.styleBindings = styleBindings;
+    }
+    Object.defineProperty(TNode.prototype, "type_", {
+        get: function () {
+            switch (this.type) {
+                case 0 /* Container */:
+                    return 'TNodeType.Container';
+                case 3 /* Element */:
+                    return 'TNodeType.Element';
+                case 4 /* ElementContainer */:
+                    return 'TNodeType.ElementContainer';
+                case 5 /* IcuContainer */:
+                    return 'TNodeType.IcuContainer';
+                case 1 /* Projection */:
+                    return 'TNodeType.Projection';
+                case 2 /* View */:
+                    return 'TNodeType.View';
+                default:
+                    return 'TNodeType.???';
+            }
+        },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(TNode.prototype, "flags_", {
+        get: function () {
+            var flags = [];
+            if (this.flags & 16 /* hasClassInput */)
+                flags.push('TNodeFlags.hasClassInput');
+            if (this.flags & 8 /* hasContentQuery */)
+                flags.push('TNodeFlags.hasContentQuery');
+            if (this.flags & 32 /* hasStyleInput */)
+                flags.push('TNodeFlags.hasStyleInput');
+            if (this.flags & 128 /* hasHostBindings */)
+                flags.push('TNodeFlags.hasHostBindings');
+            if (this.flags & 2 /* isComponentHost */)
+                flags.push('TNodeFlags.isComponentHost');
+            if (this.flags & 1 /* isDirectiveHost */)
+                flags.push('TNodeFlags.isDirectiveHost');
+            if (this.flags & 64 /* isDetached */)
+                flags.push('TNodeFlags.isDetached');
+            if (this.flags & 4 /* isProjected */)
+                flags.push('TNodeFlags.isProjected');
+            return flags.join('|');
+        },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(TNode.prototype, "template_", {
+        get: function () {
+            var buf = [];
+            buf.push('<', this.tagName || this.type_);
+            if (this.attrs) {
+                for (var i = 0; i < this.attrs.length;) {
+                    var attrName = this.attrs[i++];
+                    if (typeof attrName == 'number') {
+                        break;
+                    }
+                    var attrValue = this.attrs[i++];
+                    buf.push(' ', attrName, '="', attrValue, '"');
+                }
+            }
+            buf.push('>');
+            processTNodeChildren(this.child, buf);
+            buf.push('</', this.tagName || this.type_, '>');
+            return buf.join('');
+        },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(TNode.prototype, "styleBindings_", {
+        get: function () { return toDebugStyleBinding(this, false); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(TNode.prototype, "classBindings_", {
+        get: function () { return toDebugStyleBinding(this, true); },
+        enumerable: true,
+        configurable: true
+    });
+    return TNode;
+}());
+var TNodeDebug = TNode;
+function toDebugStyleBinding(tNode, isClassBased) {
+    var tData = tNode.tView_.data;
+    var bindings = [];
+    var range = isClassBased ? tNode.classBindings : tNode.styleBindings;
+    var prev = getTStylingRangePrev(range);
+    var next = getTStylingRangeNext(range);
+    var isTemplate = next !== 0;
+    var cursor = isTemplate ? next : prev;
+    while (cursor !== 0) {
+        var itemKey = tData[cursor];
+        var itemRange = tData[cursor + 1];
+        bindings.unshift({
+            key: itemKey,
+            index: cursor,
+            isTemplate: isTemplate,
+            prevDuplicate: getTStylingRangePrevDuplicate(itemRange),
+            nextDuplicate: getTStylingRangeNextDuplicate(itemRange),
+            nextIndex: getTStylingRangeNext(itemRange),
+            prevIndex: getTStylingRangePrev(itemRange),
+        });
+        if (cursor === prev)
+            isTemplate = false;
+        cursor = getTStylingRangePrev(itemRange);
+    }
+    bindings.push((isClassBased ? tNode.residualClasses : tNode.residualStyles) || null);
+    return bindings;
+}
+function processTNodeChildren(tNode, buf) {
+    while (tNode) {
+        buf.push(tNode.template_);
+        tNode = tNode.next;
+    }
+}
+var TViewData = NG_DEV_MODE && createNamedArrayType('TViewData') || null;
+var TVIEWDATA_EMPTY; // can't initialize here or it will not be tree shaken, because `LView`
+// constructor could have side-effects.
+/**
+ * This function clones a blueprint and creates TData.
+ *
+ * Simple slice will keep the same type, and we need it to be TData
+ */
+function cloneToTViewData(list) {
+    if (TVIEWDATA_EMPTY === undefined)
+        TVIEWDATA_EMPTY = new TViewData();
+    return TVIEWDATA_EMPTY.concat(list);
+}
+var LViewBlueprint = NG_DEV_MODE && createNamedArrayType('LViewBlueprint') || null;
+var MatchesArray = NG_DEV_MODE && createNamedArrayType('MatchesArray') || null;
+var TViewComponents = NG_DEV_MODE && createNamedArrayType('TViewComponents') || null;
+var TNodeLocalNames = NG_DEV_MODE && createNamedArrayType('TNodeLocalNames') || null;
+var TNodeInitialInputs = NG_DEV_MODE && createNamedArrayType('TNodeInitialInputs') || null;
+var TNodeInitialData = NG_DEV_MODE && createNamedArrayType('TNodeInitialData') || null;
+var LCleanup = NG_DEV_MODE && createNamedArrayType('LCleanup') || null;
+var TCleanup = NG_DEV_MODE && createNamedArrayType('TCleanup') || null;
+function attachLViewDebug(lView) {
+    attachDebugObject(lView, new LViewDebug(lView));
+}
+function attachLContainerDebug(lContainer) {
+    attachDebugObject(lContainer, new LContainerDebug(lContainer));
+}
+function toDebug(obj) {
+    if (obj) {
+        var debug = obj.debug;
+        assertDefined(debug, 'Object does not have a debug representation.');
+        return debug;
+    }
+    else {
+        return obj;
+    }
+}
+/**
+ * Use this method to unwrap a native element in `LView` and convert it into HTML for easier
+ * reading.
+ *
+ * @param value possibly wrapped native DOM node.
+ * @param includeChildren If `true` then the serialized HTML form will include child elements
+ * (same
+ * as `outerHTML`). If `false` then the serialized HTML form will only contain the element
+ * itself
+ * (will not serialize child elements).
+ */
+function toHtml(value, includeChildren) {
+    if (includeChildren === void 0) { includeChildren = false; }
+    var node = unwrapRNode(value);
+    if (node) {
+        var isTextNode = node.nodeType === Node.TEXT_NODE;
+        var outerHTML = (isTextNode ? node.textContent : node.outerHTML) || '';
+        if (includeChildren || isTextNode) {
+            return outerHTML;
+        }
+        else {
+            var innerHTML = '>' + node.innerHTML + '<';
+            return (outerHTML.split(innerHTML)[0]) + '>';
+        }
+    }
+    else {
+        return null;
+    }
+}
+var LViewDebug = /** @class */ (function () {
+    function LViewDebug(_raw_lView) {
+        this._raw_lView = _raw_lView;
+    }
+    Object.defineProperty(LViewDebug.prototype, "flags", {
+        /**
+         * Flags associated with the `LView` unpacked into a more readable state.
+         */
+        get: function () {
+            var flags = this._raw_lView[FLAGS];
+            return {
+                __raw__flags__: flags,
+                initPhaseState: flags & 3 /* InitPhaseStateMask */,
+                creationMode: !!(flags & 4 /* CreationMode */),
+                firstViewPass: !!(flags & 8 /* FirstLViewPass */),
+                checkAlways: !!(flags & 16 /* CheckAlways */),
+                dirty: !!(flags & 64 /* Dirty */),
+                attached: !!(flags & 128 /* Attached */),
+                destroyed: !!(flags & 256 /* Destroyed */),
+                isRoot: !!(flags & 512 /* IsRoot */),
+                indexWithinInitPhase: flags >> 10 /* IndexWithinInitPhaseShift */,
+            };
+        },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "parent", {
+        get: function () { return toDebug(this._raw_lView[PARENT]); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "host", {
+        get: function () { return toHtml(this._raw_lView[HOST], true); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "html", {
+        get: function () { return (this.nodes || []).map(function (node) { return toHtml(node.native, true); }).join(''); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "context", {
+        get: function () { return this._raw_lView[CONTEXT]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "nodes", {
+        /**
+         * The tree of nodes associated with the current `LView`. The nodes have been normalized into
+         * a
+         * tree structure with relevant details pulled out for readability.
+         */
+        get: function () {
+            var lView = this._raw_lView;
+            var tNode = lView[TVIEW].firstChild;
+            return toDebugNodes(tNode, lView);
+        },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "tView", {
+        get: function () { return this._raw_lView[TVIEW]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "cleanup", {
+        get: function () { return this._raw_lView[CLEANUP]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "injector", {
+        get: function () { return this._raw_lView[INJECTOR$1]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "rendererFactory", {
+        get: function () { return this._raw_lView[RENDERER_FACTORY]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "renderer", {
+        get: function () { return this._raw_lView[RENDERER]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "sanitizer", {
+        get: function () { return this._raw_lView[SANITIZER]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "childHead", {
+        get: function () { return toDebug(this._raw_lView[CHILD_HEAD]); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "next", {
+        get: function () { return toDebug(this._raw_lView[NEXT]); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "childTail", {
+        get: function () { return toDebug(this._raw_lView[CHILD_TAIL]); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "declarationView", {
+        get: function () { return toDebug(this._raw_lView[DECLARATION_VIEW]); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "queries", {
+        get: function () { return this._raw_lView[QUERIES]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "tHost", {
+        get: function () { return this._raw_lView[T_HOST]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LViewDebug.prototype, "childViews", {
+        /**
+         * Normalized view of child views (and containers) attached at this location.
+         */
+        get: function () {
+            var childViews = [];
+            var child = this.childHead;
+            while (child) {
+                childViews.push(child);
+                child = child.next;
+            }
+            return childViews;
+        },
+        enumerable: true,
+        configurable: true
+    });
+    return LViewDebug;
+}());
+/**
+ * Turns a flat list of nodes into a tree by walking the associated `TNode` tree.
+ *
+ * @param tNode
+ * @param lView
+ */
+function toDebugNodes(tNode, 

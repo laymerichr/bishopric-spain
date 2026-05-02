@@ -1,0 +1,24 @@
+          sourceFile.text = (_a = prologueInfo === null || prologueInfo === void 0 ? void 0 : prologueInfo.text) !== null && _a !== void 0 ? _a : "";
+            ts.setTextRangePosWidth(sourceFile, 0, (_b = prologueInfo === null || prologueInfo === void 0 ? void 0 : prologueInfo.text.length) !== null && _b !== void 0 ? _b : 0);
+            ts.setEachParent(sourceFile.statements, sourceFile);
+            ts.setTextRangePosWidth(eofToken, sourceFile.end, 0);
+            ts.setParent(eofToken, sourceFile);
+            return sourceFile;
+        });
+    }
+    function emitUsingBuildInfo(config, host, getCommandLine, customTransformers) {
+        var _a = getOutputPathsForBundle(config.options, false), buildInfoPath = _a.buildInfoPath, jsFilePath = _a.jsFilePath, sourceMapFilePath = _a.sourceMapFilePath, declarationFilePath = _a.declarationFilePath, declarationMapPath = _a.declarationMapPath;
+        var buildInfoText = host.readFile(ts.Debug.checkDefined(buildInfoPath));
+        if (!buildInfoText)
+            return buildInfoPath;
+        var jsFileText = host.readFile(ts.Debug.checkDefined(jsFilePath));
+        if (!jsFileText)
+            return jsFilePath;
+        var sourceMapText = sourceMapFilePath && host.readFile(sourceMapFilePath);
+        if ((sourceMapFilePath && !sourceMapText) || config.options.inlineSourceMap)
+            return sourceMapFilePath || "inline sourcemap decoding";
+        var declarationText = declarationFilePath && host.readFile(declarationFilePath);
+        if (declarationFilePath && !declarationText)
+            return declarationFilePath;
+        var declarationMapText = declarationMapPath && host.readFile(declarationMapPath);
+    

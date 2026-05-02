@@ -1,0 +1,71 @@
+m by executing an associated template function.
+ * @param {?} lView
+ * @return {?}
+ */
+function refreshDynamicEmbeddedViews(lView) {
+    /** @type {?} */
+    let viewOrContainer = lView[CHILD_HEAD];
+    while (viewOrContainer !== null) {
+        // Note: viewOrContainer can be an LView or an LContainer instance, but here we are only
+        // interested in LContainer
+        /** @type {?} */
+        let activeIndexFlag;
+        if (isLContainer(viewOrContainer) &&
+            (activeIndexFlag = viewOrContainer[ACTIVE_INDEX]) >> 1 /* SHIFT */ ===
+                -1 /* DYNAMIC_EMBEDDED_VIEWS_ONLY */) {
+            for (let i = CONTAINER_HEADER_OFFSET; i < viewOrContainer.length; i++) {
+                /** @type {?} */
+                const embeddedLView = (/** @type {?} */ (viewOrContainer[i]));
+                /** @type {?} */
+                const embeddedTView = embeddedLView[TVIEW];
+                ngDevMode && assertDefined(embeddedTView, 'TView must be allocated');
+                if (viewAttachedToChangeDetector(embeddedLView)) {
+                    refreshView(embeddedTView, embeddedLView, embeddedTView.template, (/** @type {?} */ (embeddedLView[CONTEXT])));
+                }
+            }
+            if ((activeIndexFlag & 1 /* HAS_TRANSPLANTED_VIEWS */) !== 0) {
+                // We should only CD moved views if the component where they were inserted does not match
+                // the component where they were declared and insertion is on-push. Moved views also
+                // contains intra component moves, or check-always which need to be skipped.
+                refreshTransplantedViews(viewOrContainer, (/** @type {?} */ (lView[DECLARATION_COMPONENT_VIEW])));
+            }
+        }
+        viewOrContainer = viewOrContainer[NEXT];
+    }
+}
+/**
+ * Refresh transplanted LViews.
+ *
+ * See: `ActiveIndexFlag.HAS_TRANSPLANTED_VIEWS` and `LView[DECLARATION_COMPONENT_VIEW]` for
+ * explanation of transplanted views.
+ *
+ * @param {?} lContainer The `LContainer` which has transplanted views.
+ * @param {?} declaredComponentLView The `lContainer` parent component `LView`.
+ * @return {?}
+ */
+function refreshTransplantedViews(lContainer, declaredComponentLView) {
+    /** @type {?} */
+    const movedViews = (/** @type {?} */ (lContainer[MOVED_VIEWS]));
+    ngDevMode && assertDefined(movedViews, 'Transplanted View flags set but missing MOVED_VIEWS');
+    for (let i = 0; i < movedViews.length; i++) {
+        /** @type {?} */
+        const movedLView = (/** @type {?} */ (movedViews[i]));
+        /** @type {?} */
+        const insertionLContainer = (/** @type {?} */ (movedLView[PARENT]));
+        ngDevMode && assertLContainer(insertionLContainer);
+        /** @type {?} */
+        const insertedComponentLView = (/** @type {?} */ (insertionLContainer[PARENT][DECLARATION_COMPONENT_VIEW]));
+        ngDevMode && assertDefined(insertedComponentLView, 'Missing LView');
+        // Check if we have a transplanted view by compering declaration and insertion location.
+        if (insertedComponentLView !== declaredComponentLView) {
+            // Yes the `LView` is transplanted.
+            // Here we would like to know if the component is `OnPush`. We don't have
+            // explicit `OnPush` flag instead we set `CheckAlways` to false (which is `OnPush`)
+            // Not to be confused with `ManualOnPush` which is used with wether a DOM event
+            // should automatically mark a view as dirty.
+            /** @type {?} */
+            const insertionComponentIsOnPush = (insertedComponentLView[FLAGS] & 16 /* CheckAlways */) === 0;
+            if (insertionComponentIsOnPush) {
+                // Here we know that the template has been transplanted across components and is
+                // on-push (not just moved within a component). If the insertion is marked dirty, then
+                // there is no need to CD here as we will do it again later when we

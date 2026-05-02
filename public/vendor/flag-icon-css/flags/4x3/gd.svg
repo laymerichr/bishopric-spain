@@ -1,0 +1,41 @@
+annotationCls = ParamDecoratorFactory;
+    return ParamDecoratorFactory;
+}
+function makePropDecorator(name, props, parentClass, additionalProcessing) {
+    var metaCtor = makeMetadataCtor(props);
+    function PropDecoratorFactory() {
+        var _a;
+        var args = [];
+        for (var _i = 0; _i < arguments.length; _i++) {
+            args[_i] = arguments[_i];
+        }
+        if (this instanceof PropDecoratorFactory) {
+            metaCtor.apply(this, args);
+            return this;
+        }
+        var decoratorInstance = new ((_a = PropDecoratorFactory).bind.apply(_a, __spread([void 0], args)))();
+        function PropDecorator(target, name) {
+            var constructor = target.constructor;
+            // Use of Object.defineProperty is important since it creates non-enumerable property which
+            // prevents the property is copied during subclassing.
+            var meta = constructor.hasOwnProperty(PROP_METADATA) ?
+                constructor[PROP_METADATA] :
+                Object.defineProperty(constructor, PROP_METADATA, { value: {} })[PROP_METADATA];
+            meta[name] = meta.hasOwnProperty(name) && meta[name] || [];
+            meta[name].unshift(decoratorInstance);
+            if (additionalProcessing)
+                additionalProcessing.apply(void 0, __spread([target, name], args));
+        }
+        return PropDecorator;
+    }
+    if (parentClass) {
+        PropDecoratorFactory.prototype = Object.create(parentClass.prototype);
+    }
+    PropDecoratorFactory.prototype.ngMetadataName = name;
+    PropDecoratorFactory.annotationCls = PropDecoratorFactory;
+    return PropDecoratorFactory;
+}
+
+/**
+ * @license
+ * Copyright Googl

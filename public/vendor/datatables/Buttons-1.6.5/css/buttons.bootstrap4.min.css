@@ -1,0 +1,77 @@
+   * Used to perform change detection on the whole application.
+     *
+     * This is equivalent to `detectChanges`, but invoked on root component. Additionally, `tick`
+     * executes lifecycle hooks and conditionally checks components based on their
+     * `ChangeDetectionStrategy` and dirtiness.
+     *
+     * The preferred way to trigger change detection is to call `markDirty`. `markDirty` internally
+     * schedules `tick` using a scheduler in order to coalesce multiple `markDirty` calls into a
+     * single change detection run. By default, the scheduler is `requestAnimationFrame`, but can
+     * be changed when calling `renderComponent` and providing the `scheduler` option.
+     */
+    function tick(component) {
+        var rootView = getRootView(component);
+        var rootContext = rootView[CONTEXT];
+        tickRootContext(rootContext);
+    }
+
+    /**
+     * @license
+     * Copyright Google Inc. All Rights Reserved.
+     *
+     * Use of this source code is governed by an MIT-style license that can be
+     * found in the LICENSE file at https://angular.io/license
+     */
+    /**
+     * Creates an LContainer for inline views, e.g.
+     *
+     * % if (showing) {
+     *   <div></div>
+     * % }
+     *
+     * @param index The index of the container in the data array
+     *
+     * @codeGenApi
+     */
+    function ɵɵcontainer(index) {
+        var lView = getLView();
+        var tView = getTView();
+        var tNode = containerInternal(tView, lView, index, null, null);
+        if (tView.firstCreatePass) {
+            tNode.tViews = [];
+        }
+        setIsNotParent();
+    }
+    function templateFirstCreatePass(index, tView, lView, templateFn, decls, vars, tagName, attrsIndex, localRefsIndex) {
+        ngDevMode && assertFirstCreatePass(tView);
+        ngDevMode && ngDevMode.firstCreatePass++;
+        var tViewConsts = tView.consts;
+        // TODO(pk): refactor getOrCreateTNode to have the "create" only version
+        var tNode = getOrCreateTNode(tView, lView[T_HOST], index, 0 /* Container */, tagName || null, getConstant(tViewConsts, attrsIndex));
+        resolveDirectives(tView, lView, tNode, getConstant(tViewConsts, localRefsIndex));
+        registerPostOrderHooks(tView, tNode);
+        var embeddedTView = tNode.tViews = createTView(2 /* Embedded */, -1, templateFn, decls, vars, tView.directiveRegistry, tView.pipeRegistry, null, tView.schemas, tViewConsts);
+        var embeddedTViewNode = createTNode(tView, null, 2 /* View */, -1, null, null);
+        embeddedTViewNode.injectorIndex = tNode.injectorIndex;
+        embeddedTView.node = embeddedTViewNode;
+        if (tView.queries !== null) {
+            tView.queries.template(tView, tNode);
+            embeddedTView.queries = tView.queries.embeddedTView(tNode);
+        }
+        return tNode;
+    }
+    /**
+     * Creates an LContainer for an ng-template (dynamically-inserted view), e.g.
+     *
+     * <ng-template #foo>
+     *    <div></div>
+     * </ng-template>
+     *
+     * @param index The index of the container in the data array
+     * @param templateFn Inline template
+     * @param decls The number of nodes, local refs, and pipes for this template
+     * @param vars The number of bindings for this template
+     * @param tagName The name of the container element, if applicable
+     * @param attrsIndex Index of template attributes in the `consts` array.
+     * @param localRefs Index of the local references in the `consts` array.
+     * @param localRefExtractor A function

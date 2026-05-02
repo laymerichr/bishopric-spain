@@ -1,0 +1,1518 @@
+dule
+     * @param {?} override
+     * @return {?}
+     */
+    static overrideModule(ngModule, override) {
+        _getTestBedRender3().overrideModule(ngModule, override);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedRender3))));
+    }
+    /**
+     * @param {?} component
+     * @param {?} override
+     * @return {?}
+     */
+    static overrideComponent(component, override) {
+        _getTestBedRender3().overrideComponent(component, override);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedRender3))));
+    }
+    /**
+     * @param {?} directive
+     * @param {?} override
+     * @return {?}
+     */
+    static overrideDirective(directive, override) {
+        _getTestBedRender3().overrideDirective(directive, override);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedRender3))));
+    }
+    /**
+     * @param {?} pipe
+     * @param {?} override
+     * @return {?}
+     */
+    static overridePipe(pipe, override) {
+        _getTestBedRender3().overridePipe(pipe, override);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedRender3))));
+    }
+    /**
+     * @param {?} component
+     * @param {?} template
+     * @return {?}
+     */
+    static overrideTemplate(component, template) {
+        _getTestBedRender3().overrideComponent(component, { set: { template, templateUrl: (/** @type {?} */ (null)) } });
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedRender3))));
+    }
+    /**
+     * Overrides the template of the given component, compiling the template
+     * in the context of the TestingModule.
+     *
+     * Note: This works for JIT and AOTed components as well.
+     * @param {?} component
+     * @param {?} template
+     * @return {?}
+     */
+    static overrideTemplateUsingTestingModule(component, template) {
+        _getTestBedRender3().overrideTemplateUsingTestingModule(component, template);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedRender3))));
+    }
+    /**
+     * @param {?} token
+     * @param {?} provider
+     * @return {?}
+     */
+    static overrideProvider(token, provider) {
+        _getTestBedRender3().overrideProvider(token, provider);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedRender3))));
+    }
+    /**
+     * @template T
+     * @param {?} token
+     * @param {?=} notFoundValue
+     * @param {?=} flags
+     * @return {?}
+     */
+    static inject(token, notFoundValue, flags) {
+        return _getTestBedRender3().inject(token, notFoundValue, flags);
+    }
+    /**
+     * @deprecated from v9.0.0 use TestBed.inject
+     * @param {?} token
+     * @param {?=} notFoundValue
+     * @param {?=} flags
+     * @return {?}
+     */
+    static get(token, notFoundValue = Injector.THROW_IF_NOT_FOUND, flags = InjectFlags.Default) {
+        return _getTestBedRender3().inject(token, notFoundValue, flags);
+    }
+    /**
+     * @template T
+     * @param {?} component
+     * @return {?}
+     */
+    static createComponent(component) {
+        return _getTestBedRender3().createComponent(component);
+    }
+    /**
+     * @return {?}
+     */
+    static resetTestingModule() {
+        _getTestBedRender3().resetTestingModule();
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedRender3))));
+    }
+    /**
+     * Initialize the environment for testing with a compiler factory, a PlatformRef, and an
+     * angular module. These are common to every test in the suite.
+     *
+     * This may only be called once, to set up the common providers for the current test
+     * suite on the current platform. If you absolutely need to change the providers,
+     * first use `resetTestEnvironment`.
+     *
+     * Test modules and platforms for individual platforms are available from
+     * '\@angular/<platform_name>/testing'.
+     *
+     * \@publicApi
+     * @param {?} ngModule
+     * @param {?} platform
+     * @param {?=} aotSummaries
+     * @return {?}
+     */
+    initTestEnvironment(ngModule, platform, aotSummaries) {
+        if (this.platform || this.ngModule) {
+            throw new Error('Cannot set base providers because it has already been called');
+        }
+        this.platform = platform;
+        this.ngModule = ngModule;
+        this._compiler = new R3TestBedCompiler(this.platform, this.ngModule);
+    }
+    /**
+     * Reset the providers for the test injector.
+     *
+     * \@publicApi
+     * @return {?}
+     */
+    resetTestEnvironment() {
+        this.resetTestingModule();
+        this._compiler = null;
+        this.platform = (/** @type {?} */ (null));
+        this.ngModule = (/** @type {?} */ (null));
+    }
+    /**
+     * @return {?}
+     */
+    resetTestingModule() {
+        this.checkGlobalCompilationFinished();
+        ɵresetCompiledComponents();
+        if (this._compiler !== null) {
+            this.compiler.restoreOriginalState();
+        }
+        this._compiler = new R3TestBedCompiler(this.platform, this.ngModule);
+        this._testModuleRef = null;
+        this.destroyActiveFixtures();
+    }
+    /**
+     * @param {?} config
+     * @return {?}
+     */
+    configureCompiler(config) {
+        if (config.useJit != null) {
+            throw new Error('the Render3 compiler JiT mode is not configurable !');
+        }
+        if (config.providers !== undefined) {
+            this.compiler.setCompilerProviders(config.providers);
+        }
+    }
+    /**
+     * @param {?} moduleDef
+     * @return {?}
+     */
+    configureTestingModule(moduleDef) {
+        this.assertNotInstantiated('R3TestBed.configureTestingModule', 'configure the test module');
+        this.compiler.configureTestingModule(moduleDef);
+    }
+    /**
+     * @return {?}
+     */
+    compileComponents() { return this.compiler.compileComponents(); }
+    /**
+     * @template T
+     * @param {?} token
+     * @param {?=} notFoundValue
+     * @param {?=} flags
+     * @return {?}
+     */
+    inject(token, notFoundValue, flags) {
+        if ((/** @type {?} */ (token)) === TestBedRender3) {
+            return (/** @type {?} */ (this));
+        }
+        /** @type {?} */
+        const UNDEFINED = {};
+        /** @type {?} */
+        const result = this.testModuleRef.injector.get(token, UNDEFINED, flags);
+        return result === UNDEFINED ? (/** @type {?} */ (this.compiler.injector.get(token, notFoundValue, flags))) :
+            result;
+    }
+    /**
+     * @deprecated from v9.0.0 use TestBed.inject
+     * @param {?} token
+     * @param {?=} notFoundValue
+     * @param {?=} flags
+     * @return {?}
+     */
+    get(token, notFoundValue = Injector.THROW_IF_NOT_FOUND, flags = InjectFlags.Default) {
+        return this.inject(token, notFoundValue, flags);
+    }
+    /**
+     * @param {?} tokens
+     * @param {?} fn
+     * @param {?=} context
+     * @return {?}
+     */
+    execute(tokens, fn, context) {
+        /** @type {?} */
+        const params = tokens.map((/**
+         * @param {?} t
+         * @return {?}
+         */
+        t => this.inject(t)));
+        return fn.apply(context, params);
+    }
+    /**
+     * @param {?} ngModule
+     * @param {?} override
+     * @return {?}
+     */
+    overrideModule(ngModule, override) {
+        this.assertNotInstantiated('overrideModule', 'override module metadata');
+        this.compiler.overrideModule(ngModule, override);
+    }
+    /**
+     * @param {?} component
+     * @param {?} override
+     * @return {?}
+     */
+    overrideComponent(component, override) {
+        this.assertNotInstantiated('overrideComponent', 'override component metadata');
+        this.compiler.overrideComponent(component, override);
+    }
+    /**
+     * @param {?} component
+     * @param {?} template
+     * @return {?}
+     */
+    overrideTemplateUsingTestingModule(component, template) {
+        this.assertNotInstantiated('R3TestBed.overrideTemplateUsingTestingModule', 'Cannot override template when the test module has already been instantiated');
+        this.compiler.overrideTemplateUsingTestingModule(component, template);
+    }
+    /**
+     * @param {?} directive
+     * @param {?} override
+     * @return {?}
+     */
+    overrideDirective(directive, override) {
+        this.assertNotInstantiated('overrideDirective', 'override directive metadata');
+        this.compiler.overrideDirective(directive, override);
+    }
+    /**
+     * @param {?} pipe
+     * @param {?} override
+     * @return {?}
+     */
+    overridePipe(pipe, override) {
+        this.assertNotInstantiated('overridePipe', 'override pipe metadata');
+        this.compiler.overridePipe(pipe, override);
+    }
+    /**
+     * Overwrites all providers for the given token with the given provider definition.
+     * @param {?} token
+     * @param {?} provider
+     * @return {?}
+     */
+    overrideProvider(token, provider) {
+        this.compiler.overrideProvider(token, provider);
+    }
+    /**
+     * @template T
+     * @param {?} type
+     * @return {?}
+     */
+    createComponent(type) {
+        /** @type {?} */
+        const testComponentRenderer = this.inject(TestComponentRenderer);
+        /** @type {?} */
+        const rootElId = `root-ng-internal-isolated-${_nextRootElementId++}`;
+        testComponentRenderer.insertRootElement(rootElId);
+        /** @nocollapse @type {?} */
+        const componentDef = ((/** @type {?} */ (type))).ɵcmp;
+        if (!componentDef) {
+            throw new Error(`It looks like '${ɵstringify(type)}' has not been IVY compiled - it has no 'ɵcmp' field`);
+        }
+        // TODO: Don't cast as `InjectionToken<boolean>`, proper type is boolean[]
+        /** @type {?} */
+        const noNgZone = this.inject((/** @type {?} */ (ComponentFixtureNoNgZone)), false);
+        // TODO: Don't cast as `InjectionToken<boolean>`, proper type is boolean[]
+        /** @type {?} */
+        const autoDetect = this.inject((/** @type {?} */ (ComponentFixtureAutoDetect)), false);
+        /** @type {?} */
+        const ngZone = noNgZone ? null : this.inject(NgZone, null);
+        /** @type {?} */
+        const componentFactory = new ɵRender3ComponentFactory(componentDef);
+        /** @type {?} */
+        const initComponent = (/**
+         * @return {?}
+         */
+        () => {
+            /** @type {?} */
+            const componentRef = componentFactory.create(Injector.NULL, [], `#${rootElId}`, this.testModuleRef);
+            return new ComponentFixture(componentRef, ngZone, autoDetect);
+        });
+        /** @type {?} */
+        const fixture = ngZone ? ngZone.run(initComponent) : initComponent();
+        this._activeFixtures.push(fixture);
+        return fixture;
+    }
+    /**
+     * \@internal strip this from published d.ts files due to
+     * https://github.com/microsoft/TypeScript/issues/36216
+     * @private
+     * @return {?}
+     */
+    get compiler() {
+        if (this._compiler === null) {
+            throw new Error(`Need to call TestBed.initTestEnvironment() first`);
+        }
+        return this._compiler;
+    }
+    /**
+     * \@internal strip this from published d.ts files due to
+     * https://github.com/microsoft/TypeScript/issues/36216
+     * @private
+     * @return {?}
+     */
+    get testModuleRef() {
+        if (this._testModuleRef === null) {
+            this._testModuleRef = this.compiler.finalize();
+        }
+        return this._testModuleRef;
+    }
+    /**
+     * @private
+     * @param {?} methodName
+     * @param {?} methodDescription
+     * @return {?}
+     */
+    assertNotInstantiated(methodName, methodDescription) {
+        if (this._testModuleRef !== null) {
+            throw new Error(`Cannot ${methodDescription} when the test module has already been instantiated. ` +
+                `Make sure you are not using \`inject\` before \`${methodName}\`.`);
+        }
+    }
+    /**
+     * Check whether the module scoping queue should be flushed, and flush it if needed.
+     *
+     * When the TestBed is reset, it clears the JIT module compilation queue, cancelling any
+     * in-progress module compilation. This creates a potential hazard - the very first time the
+     * TestBed is initialized (or if it's reset without being initialized), there may be pending
+     * compilations of modules declared in global scope. These compilations should be finished.
+     *
+     * To ensure that globally declared modules have their components scoped properly, this function
+     * is called whenever TestBed is initialized or reset. The _first_ time that this happens, prior
+     * to any other operations, the scoping queue is flushed.
+     * @private
+     * @return {?}
+     */
+    checkGlobalCompilationFinished() {
+        // Checking _testNgModuleRef is null should not be necessary, but is left in as an additional
+        // guard that compilations queued in tests (after instantiation) are never flushed accidentally.
+        if (!this._globalCompilationChecked && this._testModuleRef === null) {
+            ɵflushModuleScopingQueueAsMuchAsPossible();
+        }
+        this._globalCompilationChecked = true;
+    }
+    /**
+     * @private
+     * @return {?}
+     */
+    destroyActiveFixtures() {
+        this._activeFixtures.forEach((/**
+         * @param {?} fixture
+         * @return {?}
+         */
+        (fixture) => {
+            try {
+                fixture.destroy();
+            }
+            catch (e) {
+                console.error('Error during cleanup of component', {
+                    component: fixture.componentInstance,
+                    stacktrace: e,
+                });
+            }
+        }));
+        this._activeFixtures = [];
+    }
+}
+if (false) {
+    /** @type {?} */
+    TestBedRender3.prototype.platform;
+    /** @type {?} */
+    TestBedRender3.prototype.ngModule;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedRender3.prototype._compiler;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedRender3.prototype._testModuleRef;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedRender3.prototype._activeFixtures;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedRender3.prototype._globalCompilationChecked;
+}
+/** @type {?} */
+let testBed;
+/**
+ * @return {?}
+ */
+function _getTestBedRender3() {
+    return testBed = testBed || new TestBedRender3();
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/testing/src/test_compiler.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * @return {?}
+ */
+function unimplemented() {
+    throw Error('unimplemented');
+}
+/**
+ * Special interface to the compiler only used by testing
+ *
+ * \@publicApi
+ */
+class TestingCompiler extends Compiler {
+    /**
+     * @return {?}
+     */
+    get injector() { throw unimplemented(); }
+    /**
+     * @param {?} module
+     * @param {?} overrides
+     * @return {?}
+     */
+    overrideModule(module, overrides) {
+        throw unimplemented();
+    }
+    /**
+     * @param {?} directive
+     * @param {?} overrides
+     * @return {?}
+     */
+    overrideDirective(directive, overrides) {
+        throw unimplemented();
+    }
+    /**
+     * @param {?} component
+     * @param {?} overrides
+     * @return {?}
+     */
+    overrideComponent(component, overrides) {
+        throw unimplemented();
+    }
+    /**
+     * @param {?} directive
+     * @param {?} overrides
+     * @return {?}
+     */
+    overridePipe(directive, overrides) {
+        throw unimplemented();
+    }
+    /**
+     * Allows to pass the compile summary from AOT compilation to the JIT compiler,
+     * so that it can use the code generated by AOT.
+     * @param {?} summaries
+     * @return {?}
+     */
+    loadAotSummaries(summaries) { throw unimplemented(); }
+    /**
+     * Gets the component factory for the given component.
+     * This assumes that the component has been compiled before calling this call using
+     * `compileModuleAndAllComponents*`.
+     * @template T
+     * @param {?} component
+     * @return {?}
+     */
+    getComponentFactory(component) { throw unimplemented(); }
+    /**
+     * Returns the component type that is stored in the given error.
+     * This can be used for errors created by compileModule...
+     * @param {?} error
+     * @return {?}
+     */
+    getComponentFromError(error) { throw unimplemented(); }
+}
+TestingCompiler.decorators = [
+    { type: Injectable }
+];
+/**
+ * A factory for creating a Compiler
+ *
+ * \@publicApi
+ * @abstract
+ */
+class TestingCompilerFactory {
+}
+if (false) {
+    /**
+     * @abstract
+     * @param {?=} options
+     * @return {?}
+     */
+    TestingCompilerFactory.prototype.createTestingCompiler = function (options) { };
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/testing/src/test_bed.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/** @type {?} */
+let _nextRootElementId$1 = 0;
+// WARNING: interface has both a type and a value, skipping emit
+/**
+ * \@description
+ * Configures and initializes environment for unit testing and provides methods for
+ * creating components and services in unit tests.
+ *
+ * `TestBed` is the primary api for writing unit tests for Angular applications and libraries.
+ *
+ * Note: Use `TestBed` in tests. It will be set to either `TestBedViewEngine` or `TestBedRender3`
+ * according to the compiler used.
+ */
+class TestBedViewEngine {
+    constructor() {
+        this._instantiated = false;
+        this._compiler = (/** @type {?} */ (null));
+        this._moduleRef = (/** @type {?} */ (null));
+        this._moduleFactory = (/** @type {?} */ (null));
+        this._compilerOptions = [];
+        this._moduleOverrides = [];
+        this._componentOverrides = [];
+        this._directiveOverrides = [];
+        this._pipeOverrides = [];
+        this._providers = [];
+        this._declarations = [];
+        this._imports = [];
+        this._schemas = [];
+        this._activeFixtures = [];
+        this._testEnvAotSummaries = (/**
+         * @return {?}
+         */
+        () => []);
+        this._aotSummaries = [];
+        this._templateOverrides = [];
+        this._isRoot = true;
+        this._rootProviderOverrides = [];
+        this.platform = (/** @type {?} */ (null));
+        this.ngModule = (/** @type {?} */ (null));
+    }
+    /**
+     * Initialize the environment for testing with a compiler factory, a PlatformRef, and an
+     * angular module. These are common to every test in the suite.
+     *
+     * This may only be called once, to set up the common providers for the current test
+     * suite on the current platform. If you absolutely need to change the providers,
+     * first use `resetTestEnvironment`.
+     *
+     * Test modules and platforms for individual platforms are available from
+     * '\@angular/<platform_name>/testing'.
+     * @param {?} ngModule
+     * @param {?} platform
+     * @param {?=} aotSummaries
+     * @return {?}
+     */
+    static initTestEnvironment(ngModule, platform, aotSummaries) {
+        /** @type {?} */
+        const testBed = _getTestBedViewEngine();
+        testBed.initTestEnvironment(ngModule, platform, aotSummaries);
+        return testBed;
+    }
+    /**
+     * Reset the providers for the test injector.
+     * @return {?}
+     */
+    static resetTestEnvironment() { _getTestBedViewEngine().resetTestEnvironment(); }
+    /**
+     * @return {?}
+     */
+    static resetTestingModule() {
+        _getTestBedViewEngine().resetTestingModule();
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+    }
+    /**
+     * Allows overriding default compiler providers and settings
+     * which are defined in test_injector.js
+     * @param {?} config
+     * @return {?}
+     */
+    static configureCompiler(config) {
+        _getTestBedViewEngine().configureCompiler(config);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+    }
+    /**
+     * Allows overriding default providers, directives, pipes, modules of the test injector,
+     * which are defined in test_injector.js
+     * @param {?} moduleDef
+     * @return {?}
+     */
+    static configureTestingModule(moduleDef) {
+        _getTestBedViewEngine().configureTestingModule(moduleDef);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+    }
+    /**
+     * Compile components with a `templateUrl` for the test's NgModule.
+     * It is necessary to call this function
+     * as fetching urls is asynchronous.
+     * @return {?}
+     */
+    static compileComponents() { return getTestBed().compileComponents(); }
+    /**
+     * @param {?} ngModule
+     * @param {?} override
+     * @return {?}
+     */
+    static overrideModule(ngModule, override) {
+        _getTestBedViewEngine().overrideModule(ngModule, override);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+    }
+    /**
+     * @param {?} component
+     * @param {?} override
+     * @return {?}
+     */
+    static overrideComponent(component, override) {
+        _getTestBedViewEngine().overrideComponent(component, override);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+    }
+    /**
+     * @param {?} directive
+     * @param {?} override
+     * @return {?}
+     */
+    static overrideDirective(directive, override) {
+        _getTestBedViewEngine().overrideDirective(directive, override);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+    }
+    /**
+     * @param {?} pipe
+     * @param {?} override
+     * @return {?}
+     */
+    static overridePipe(pipe, override) {
+        _getTestBedViewEngine().overridePipe(pipe, override);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+    }
+    /**
+     * @param {?} component
+     * @param {?} template
+     * @return {?}
+     */
+    static overrideTemplate(component, template) {
+        _getTestBedViewEngine().overrideComponent(component, { set: { template, templateUrl: (/** @type {?} */ (null)) } });
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+    }
+    /**
+     * Overrides the template of the given component, compiling the template
+     * in the context of the TestingModule.
+     *
+     * Note: This works for JIT and AOTed components as well.
+     * @param {?} component
+     * @param {?} template
+     * @return {?}
+     */
+    static overrideTemplateUsingTestingModule(component, template) {
+        _getTestBedViewEngine().overrideTemplateUsingTestingModule(component, template);
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+    }
+    /**
+     * @param {?} token
+     * @param {?} provider
+     * @return {?}
+     */
+    static overrideProvider(token, provider) {
+        _getTestBedViewEngine().overrideProvider(token, (/** @type {?} */ (provider)));
+        return (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+    }
+    /**
+     * @template T
+     * @param {?} token
+     * @param {?=} notFoundValue
+     * @param {?=} flags
+     * @return {?}
+     */
+    static inject(token, notFoundValue, flags) {
+        return _getTestBedViewEngine().inject(token, notFoundValue, flags);
+    }
+    /**
+     * @deprecated from v9.0.0 use TestBed.inject
+     * @param {?} token
+     * @param {?=} notFoundValue
+     * @param {?=} flags
+     * @return {?}
+     */
+    static get(token, notFoundValue = Injector.THROW_IF_NOT_FOUND, flags = InjectFlags.Default) {
+        return _getTestBedViewEngine().inject(token, notFoundValue, flags);
+    }
+    /**
+     * @template T
+     * @param {?} component
+     * @return {?}
+     */
+    static createComponent(component) {
+        return _getTestBedViewEngine().createComponent(component);
+    }
+    /**
+     * Initialize the environment for testing with a compiler factory, a PlatformRef, and an
+     * angular module. These are common to every test in the suite.
+     *
+     * This may only be called once, to set up the common providers for the current test
+     * suite on the current platform. If you absolutely need to change the providers,
+     * first use `resetTestEnvironment`.
+     *
+     * Test modules and platforms for individual platforms are available from
+     * '\@angular/<platform_name>/testing'.
+     * @param {?} ngModule
+     * @param {?} platform
+     * @param {?=} aotSummaries
+     * @return {?}
+     */
+    initTestEnvironment(ngModule, platform, aotSummaries) {
+        if (this.platform || this.ngModule) {
+            throw new Error('Cannot set base providers because it has already been called');
+        }
+        this.platform = platform;
+        this.ngModule = ngModule;
+        if (aotSummaries) {
+            this._testEnvAotSummaries = aotSummaries;
+        }
+    }
+    /**
+     * Reset the providers for the test injector.
+     * @return {?}
+     */
+    resetTestEnvironment() {
+        this.resetTestingModule();
+        this.platform = (/** @type {?} */ (null));
+        this.ngModule = (/** @type {?} */ (null));
+        this._testEnvAotSummaries = (/**
+         * @return {?}
+         */
+        () => []);
+    }
+    /**
+     * @return {?}
+     */
+    resetTestingModule() {
+        ɵclearOverrides();
+        this._aotSummaries = [];
+        this._templateOverrides = [];
+        this._compiler = (/** @type {?} */ (null));
+        this._moduleOverrides = [];
+        this._componentOverrides = [];
+        this._directiveOverrides = [];
+        this._pipeOverrides = [];
+        this._isRoot = true;
+        this._rootProviderOverrides = [];
+        this._moduleRef = (/** @type {?} */ (null));
+        this._moduleFactory = (/** @type {?} */ (null));
+        this._compilerOptions = [];
+        this._providers = [];
+        this._declarations = [];
+        this._imports = [];
+        this._schemas = [];
+        this._instantiated = false;
+        this._activeFixtures.forEach((/**
+         * @param {?} fixture
+         * @return {?}
+         */
+        (fixture) => {
+            try {
+                fixture.destroy();
+            }
+            catch (e) {
+                console.error('Error during cleanup of component', {
+                    component: fixture.componentInstance,
+                    stacktrace: e,
+                });
+            }
+        }));
+        this._activeFixtures = [];
+    }
+    /**
+     * @param {?} config
+     * @return {?}
+     */
+    configureCompiler(config) {
+        this._assertNotInstantiated('TestBed.configureCompiler', 'configure the compiler');
+        this._compilerOptions.push(config);
+    }
+    /**
+     * @param {?} moduleDef
+     * @return {?}
+     */
+    configureTestingModule(moduleDef) {
+        this._assertNotInstantiated('TestBed.configureTestingModule', 'configure the test module');
+        if (moduleDef.providers) {
+            this._providers.push(...moduleDef.providers);
+        }
+        if (moduleDef.declarations) {
+            this._declarations.push(...moduleDef.declarations);
+        }
+        if (moduleDef.imports) {
+            this._imports.push(...moduleDef.imports);
+        }
+        if (moduleDef.schemas) {
+            this._schemas.push(...moduleDef.schemas);
+        }
+        if (moduleDef.aotSummaries) {
+            this._aotSummaries.push(moduleDef.aotSummaries);
+        }
+    }
+    /**
+     * @return {?}
+     */
+    compileComponents() {
+        if (this._moduleFactory || this._instantiated) {
+            return Promise.resolve(null);
+        }
+        /** @type {?} */
+        const moduleType = this._createCompilerAndModule();
+        return this._compiler.compileModuleAndAllComponentsAsync(moduleType)
+            .then((/**
+         * @param {?} moduleAndComponentFactories
+         * @return {?}
+         */
+        (moduleAndComponentFactories) => {
+            this._moduleFactory = moduleAndComponentFactories.ngModuleFactory;
+        }));
+    }
+    /**
+     * @private
+     * @return {?}
+     */
+    _initIfNeeded() {
+        if (this._instantiated) {
+            return;
+        }
+        if (!this._moduleFactory) {
+            try {
+                /** @type {?} */
+                const moduleType = this._createCompilerAndModule();
+                this._moduleFactory =
+                    this._compiler.compileModuleAndAllComponentsSync(moduleType).ngModuleFactory;
+            }
+            catch (e) {
+                /** @type {?} */
+                const errorCompType = this._compiler.getComponentFromError(e);
+                if (errorCompType) {
+                    throw new Error(`This test module uses the component ${ɵstringify(errorCompType)} which is using a "templateUrl" or "styleUrls", but they were never compiled. ` +
+                        `Please call "TestBed.compileComponents" before your test.`);
+                }
+                else {
+                    throw e;
+                }
+            }
+        }
+        for (const { component, templateOf } of this._templateOverrides) {
+            /** @type {?} */
+            const compFactory = this._compiler.getComponentFactory(templateOf);
+            ɵoverrideComponentView(component, compFactory);
+        }
+        /** @type {?} */
+        const ngZone = new NgZone({ enableLongStackTrace: true, shouldCoalesceEventChangeDetection: false });
+        /** @type {?} */
+        const providers = [{ provide: NgZone, useValue: ngZone }];
+        /** @type {?} */
+        const ngZoneInjector = Injector.create({
+            providers: providers,
+            parent: this.platform.injector,
+            name: this._moduleFactory.moduleType.name
+        });
+        this._moduleRef = this._moduleFactory.create(ngZoneInjector);
+        // ApplicationInitStatus.runInitializers() is marked @internal to core. So casting to any
+        // before accessing it.
+        ((/** @type {?} */ (this._moduleRef.injector.get(ApplicationInitStatus)))).runInitializers();
+        this._instantiated = true;
+    }
+    /**
+     * @private
+     * @return {?}
+     */
+    _createCompilerAndModule() {
+        /** @type {?} */
+        const providers = this._providers.concat([{ provide: TestBed, useValue: this }]);
+        /** @type {?} */
+        const declarations = [...this._declarations, ...this._templateOverrides.map((/**
+             * @param {?} entry
+             * @return {?}
+             */
+            entry => entry.templateOf))];
+        /** @type {?} */
+        const rootScopeImports = [];
+        /** @type {?} */
+        const rootProviderOverrides = this._rootProviderOverrides;
+        if (this._isRoot) {
+            class RootScopeModule {
+            }
+            RootScopeModule.decorators = [
+                { type: NgModule, args: [{
+                            providers: [
+                                ...rootProviderOverrides,
+                            ],
+                            jit: true,
+                        },] },
+            ];
+            rootScopeImports.push(RootScopeModule);
+        }
+        providers.push({ provide: ɵINJECTOR_SCOPE, useValue: this._isRoot ? 'root' : null });
+        /** @type {?} */
+        const imports = [rootScopeImports, this.ngModule, this._imports];
+        /** @type {?} */
+        const schemas = this._schemas;
+        class DynamicTestModule {
+        }
+        DynamicTestModule.decorators = [
+            { type: NgModule, args: [{ providers, declarations, imports, schemas, jit: true },] },
+        ];
+        /** @type {?} */
+        const compilerFactory = this.platform.injector.get(TestingCompilerFactory);
+        this._compiler = compilerFactory.createTestingCompiler(this._compilerOptions);
+        for (const summary of [this._testEnvAotSummaries, ...this._aotSummaries]) {
+            this._compiler.loadAotSummaries(summary);
+        }
+        this._moduleOverrides.forEach((/**
+         * @param {?} entry
+         * @return {?}
+         */
+        (entry) => this._compiler.overrideModule(entry[0], entry[1])));
+        this._componentOverrides.forEach((/**
+         * @param {?} entry
+         * @return {?}
+         */
+        (entry) => this._compiler.overrideComponent(entry[0], entry[1])));
+        this._directiveOverrides.forEach((/**
+         * @param {?} entry
+         * @return {?}
+         */
+        (entry) => this._compiler.overrideDirective(entry[0], entry[1])));
+        this._pipeOverrides.forEach((/**
+         * @param {?} entry
+         * @return {?}
+         */
+        (entry) => this._compiler.overridePipe(entry[0], entry[1])));
+        return DynamicTestModule;
+    }
+    /**
+     * @private
+     * @param {?} methodName
+     * @param {?} methodDescription
+     * @return {?}
+     */
+    _assertNotInstantiated(methodName, methodDescription) {
+        if (this._instantiated) {
+            throw new Error(`Cannot ${methodDescription} when the test module has already been instantiated. ` +
+                `Make sure you are not using \`inject\` before \`${methodName}\`.`);
+        }
+    }
+    /**
+     * @template T
+     * @param {?} token
+     * @param {?=} notFoundValue
+     * @param {?=} flags
+     * @return {?}
+     */
+    inject(token, notFoundValue, flags) {
+        this._initIfNeeded();
+        if ((/** @type {?} */ (token)) === TestBed) {
+            return (/** @type {?} */ (this));
+        }
+        // Tests can inject things from the ng module and from the compiler,
+        // but the ng module can't inject things from the compiler and vice versa.
+        /** @type {?} */
+        const UNDEFINED = {};
+        /** @type {?} */
+        const result = this._moduleRef.injector.get(token, UNDEFINED, flags);
+        return result === UNDEFINED ? (/** @type {?} */ (this._compiler.injector.get(token, notFoundValue, flags))) :
+            result;
+    }
+    /**
+     * @deprecated from v9.0.0 use TestBed.inject
+     * @param {?} token
+     * @param {?=} notFoundValue
+     * @param {?=} flags
+     * @return {?}
+     */
+    get(token, notFoundValue = Injector.THROW_IF_NOT_FOUND, flags = InjectFlags.Default) {
+        return this.inject(token, notFoundValue, flags);
+    }
+    /**
+     * @param {?} tokens
+     * @param {?} fn
+     * @param {?=} context
+     * @return {?}
+     */
+    execute(tokens, fn, context) {
+        this._initIfNeeded();
+        /** @type {?} */
+        const params = tokens.map((/**
+         * @param {?} t
+         * @return {?}
+         */
+        t => this.inject(t)));
+        return fn.apply(context, params);
+    }
+    /**
+     * @param {?} ngModule
+     * @param {?} override
+     * @return {?}
+     */
+    overrideModule(ngModule, override) {
+        this._assertNotInstantiated('overrideModule', 'override module metadata');
+        this._moduleOverrides.push([ngModule, override]);
+    }
+    /**
+     * @param {?} component
+     * @param {?} override
+     * @return {?}
+     */
+    overrideComponent(component, override) {
+        this._assertNotInstantiated('overrideComponent', 'override component metadata');
+        this._componentOverrides.push([component, override]);
+    }
+    /**
+     * @param {?} directive
+     * @param {?} override
+     * @return {?}
+     */
+    overrideDirective(directive, override) {
+        this._assertNotInstantiated('overrideDirective', 'override directive metadata');
+        this._directiveOverrides.push([directive, override]);
+    }
+    /**
+     * @param {?} pipe
+     * @param {?} override
+     * @return {?}
+     */
+    overridePipe(pipe, override) {
+        this._assertNotInstantiated('overridePipe', 'override pipe metadata');
+        this._pipeOverrides.push([pipe, override]);
+    }
+    /**
+     * @param {?} token
+     * @param {?} provider
+     * @return {?}
+     */
+    overrideProvider(token, provider) {
+        this.overrideProviderImpl(token, provider);
+    }
+    /**
+     * @private
+     * @param {?} token
+     * @param {?} provider
+     * @param {?=} deprecated
+     * @return {?}
+     */
+    overrideProviderImpl(token, provider, deprecated = false) {
+        /** @type {?} */
+        let def = null;
+        if (typeof token !== 'string' && (def = ɵgetInjectableDef(token)) && def.providedIn === 'root') {
+            if (provider.useFactory) {
+                this._rootProviderOverrides.push({ provide: token, useFactory: provider.useFactory, deps: provider.deps || [] });
+            }
+            else {
+                this._rootProviderOverrides.push({ provide: token, useValue: provider.useValue });
+            }
+        }
+        /** @type {?} */
+        let flags = 0;
+        /** @type {?} */
+        let value;
+        if (provider.useFactory) {
+            flags |= 1024 /* TypeFactoryProvider */;
+            value = provider.useFactory;
+        }
+        else {
+            flags |= 256 /* TypeValueProvider */;
+            value = provider.useValue;
+        }
+        /** @type {?} */
+        const deps = (provider.deps || []).map((/**
+         * @param {?} dep
+         * @return {?}
+         */
+        (dep) => {
+            /** @type {?} */
+            let depFlags = 0 /* None */;
+            /** @type {?} */
+            let depToken;
+            if (Array.isArray(dep)) {
+                dep.forEach((/**
+                 * @param {?} entry
+                 * @return {?}
+                 */
+                (entry) => {
+                    if (entry instanceof Optional) {
+                        depFlags |= 2 /* Optional */;
+                    }
+                    else if (entry instanceof SkipSelf) {
+                        depFlags |= 1 /* SkipSelf */;
+                    }
+                    else {
+                        depToken = entry;
+                    }
+                }));
+            }
+            else {
+                depToken = dep;
+            }
+            return [depFlags, depToken];
+        }));
+        ɵoverrideProvider({ token, flags, deps, value, deprecatedBehavior: deprecated });
+    }
+    /**
+     * @param {?} component
+     * @param {?} template
+     * @return {?}
+     */
+    overrideTemplateUsingTestingModule(component, template) {
+        this._assertNotInstantiated('overrideTemplateUsingTestingModule', 'override template');
+        class OverrideComponent {
+        }
+        OverrideComponent.decorators = [
+            { type: Component, args: [{ selector: 'empty', template, jit: true },] },
+        ];
+        this._templateOverrides.push({ component, templateOf: OverrideComponent });
+    }
+    /**
+     * @template T
+     * @param {?} component
+     * @return {?}
+     */
+    createComponent(component) {
+        this._initIfNeeded();
+        /** @type {?} */
+        const componentFactory = this._compiler.getComponentFactory(component);
+        if (!componentFactory) {
+            throw new Error(`Cannot create the component ${ɵstringify(component)} as it was not imported into the testing module!`);
+        }
+        // TODO: Don't cast as `InjectionToken<boolean>`, declared type is boolean[]
+        /** @type {?} */
+        const noNgZone = this.inject((/** @type {?} */ (ComponentFixtureNoNgZone)), false);
+        // TODO: Don't cast as `InjectionToken<boolean>`, declared type is boolean[]
+        /** @type {?} */
+        const autoDetect = this.inject((/** @type {?} */ (ComponentFixtureAutoDetect)), false);
+        /** @type {?} */
+        const ngZone = noNgZone ? null : this.inject(NgZone, null);
+        /** @type {?} */
+        const testComponentRenderer = this.inject(TestComponentRenderer);
+        /** @type {?} */
+        const rootElId = `root${_nextRootElementId$1++}`;
+        testComponentRenderer.insertRootElement(rootElId);
+        /** @type {?} */
+        const initComponent = (/**
+         * @return {?}
+         */
+        () => {
+            /** @type {?} */
+            const componentRef = componentFactory.create(Injector.NULL, [], `#${rootElId}`, this._moduleRef);
+            return new ComponentFixture(componentRef, ngZone, autoDetect);
+        });
+        /** @type {?} */
+        const fixture = !ngZone ? initComponent() : ngZone.run(initComponent);
+        this._activeFixtures.push(fixture);
+        return fixture;
+    }
+}
+if (false) {
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._instantiated;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._compiler;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._moduleRef;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._moduleFactory;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._compilerOptions;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._moduleOverrides;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._componentOverrides;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._directiveOverrides;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._pipeOverrides;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._providers;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._declarations;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._imports;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._schemas;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._activeFixtures;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._testEnvAotSummaries;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._aotSummaries;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._templateOverrides;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._isRoot;
+    /**
+     * @type {?}
+     * @private
+     */
+    TestBedViewEngine.prototype._rootProviderOverrides;
+    /** @type {?} */
+    TestBedViewEngine.prototype.platform;
+    /** @type {?} */
+    TestBedViewEngine.prototype.ngModule;
+}
+/**
+ * \@description
+ * Configures and initializes environment for unit testing and provides methods for
+ * creating components and services in unit tests.
+ *
+ * `TestBed` is the primary api for writing unit tests for Angular applications and libraries.
+ *
+ * Note: Use `TestBed` in tests. It will be set to either `TestBedViewEngine` or `TestBedRender3`
+ * according to the compiler used.
+ *
+ * \@publicApi
+ * @type {?}
+ */
+const TestBed = ɵivyEnabled ? (/** @type {?} */ ((/** @type {?} */ (TestBedRender3)))) : (/** @type {?} */ ((/** @type {?} */ (TestBedViewEngine))));
+/**
+ * Returns a singleton of the applicable `TestBed`.
+ *
+ * It will be either an instance of `TestBedViewEngine` or `TestBedRender3`.
+ *
+ * \@publicApi
+ * @type {?}
+ */
+const getTestBed = ɵivyEnabled ? _getTestBedRender3 : _getTestBedViewEngine;
+/** @type {?} */
+let testBed$1;
+/**
+ * @return {?}
+ */
+function _getTestBedViewEngine() {
+    return testBed$1 = testBed$1 || new TestBedViewEngine();
+}
+/**
+ * Allows injecting dependencies in `beforeEach()` and `it()`.
+ *
+ * Example:
+ *
+ * ```
+ * beforeEach(inject([Dependency, AClass], (dep, object) => {
+ *   // some code that uses `dep` and `object`
+ *   // ...
+ * }));
+ *
+ * it('...', inject([AClass], (object) => {
+ *   object.doSomething();
+ *   expect(...);
+ * })
+ * ```
+ *
+ * Notes:
+ * - inject is currently a function because of some Traceur limitation the syntax should
+ * eventually
+ *   becomes `it('...', \@Inject (object: AClass, async: AsyncTestCompleter) => { ... });`
+ *
+ * \@publicApi
+ * @param {?} tokens
+ * @param {?} fn
+ * @return {?}
+ */
+function inject(tokens, fn) {
+    /** @type {?} */
+    const testBed = getTestBed();
+    if (tokens.indexOf(AsyncTestCompleter) >= 0) {
+        // Not using an arrow function to preserve context passed from call site
+        return (/**
+         * @this {?}
+         * @return {?}
+         */
+        function () {
+            // Return an async test method that returns a Promise if AsyncTestCompleter is one of
+            // the injected tokens.
+            return testBed.compileComponents().then((/**
+             * @return {?}
+             */
+            () => {
+                /** @type {?} */
+                const completer = testBed.inject(AsyncTestCompleter);
+                testBed.execute(tokens, fn, this);
+                return completer.promise;
+            }));
+        });
+    }
+    else {
+        // Not using an arrow function to preserve context passed from call site
+        return (/**
+         * @this {?}
+         * @return {?}
+         */
+        function () { return testBed.execute(tokens, fn, this); });
+    }
+}
+/**
+ * \@publicApi
+ */
+class InjectSetupWrapper {
+    /**
+     * @param {?} _moduleDef
+     */
+    constructor(_moduleDef) {
+        this._moduleDef = _moduleDef;
+    }
+    /**
+     * @private
+     * @return {?}
+     */
+    _addModule() {
+        /** @type {?} */
+        const moduleDef = this._moduleDef();
+        if (moduleDef) {
+            getTestBed().configureTestingModule(moduleDef);
+        }
+    }
+    /**
+     * @param {?} tokens
+     * @param {?} fn
+     * @return {?}
+     */
+    inject(tokens, fn) {
+        /** @type {?} */
+        const self = this;
+        // Not using an arrow function to preserve context passed from call site
+        return (/**
+         * @this {?}
+         * @return {?}
+         */
+        function () {
+            self._addModule();
+            return inject(tokens, fn).call(this);
+        });
+    }
+}
+if (false) {
+    /**
+     * @type {?}
+     * @private
+     */
+    InjectSetupWrapper.prototype._moduleDef;
+}
+/**
+ * @param {?} moduleDef
+ * @param {?=} fn
+ * @return {?}
+ */
+function withModule(moduleDef, fn) {
+    if (fn) {
+        // Not using an arrow function to preserve context passed from call site
+        return (/**
+         * @this {?}
+         * @return {?}
+         */
+        function () {
+            /** @type {?} */
+            const testBed = getTestBed();
+            if (moduleDef) {
+                testBed.configureTestingModule(moduleDef);
+            }
+            return fn.apply(this);
+        });
+    }
+    return new InjectSetupWrapper((/**
+     * @return {?}
+     */
+    () => moduleDef));
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/testing/src/before_each.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/** @type {?} */
+const _global$1 = (/** @type {?} */ ((typeof window === 'undefined' ? global : window)));
+// Reset the test providers and the fake async zone before each test.
+if (_global$1.beforeEach) {
+    _global$1.beforeEach((/**
+     * @return {?}
+     */
+    () => {
+        TestBed.resetTestingModule();
+        resetFakeAsyncZone();
+    }));
+}
+// TODO(juliemr): remove this, only used because we need to export something to have compilation
+// work.
+/** @type {?} */
+const __core_private_testing_placeholder__ = '';
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/testing/src/metadata_override.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/testing/src/private_export_testing.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/testing/src/testing.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/testing/public_api.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/testing/index.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+
+/**
+ * Generated bundle index. Do not edit.
+ */
+
+export { ComponentFixture, ComponentFixtureAutoDetect, ComponentFixtureNoNgZone, InjectSetupWrapper, TestBed, TestComponentRenderer, __core_private_testing_placeholder__, async, discardPeriodicTasks, fakeAsync, flush, flushMicrotasks, getTestBed, inject, resetFakeAsyncZone, tick, withModule, MetadataOverrider as ɵMetadataOverrider, TestingCompiler as ɵTestingCompiler, TestingCompilerFactory as ɵTestingCompilerFactory, TestBedViewEngine as ɵangular_packages_core_testing_testing_a, TestBedRender3 as ɵangular_packages_core_testing_testing_b, _getTestBedRender3 as ɵangular_packages_core_testing_testing_c };
+//# sourceMappingURL=testing.js.map
+                                                                                                                                                                                                                                                                                                                                  {"version":3,"file":"testing.js","sources":["../../../../../../packages/core/testing/src/async_fallback.ts","../../../../../../packages/core/testing/src/async.ts","../../../../../../packages/core/testing/src/component_fixture.ts","../../../../../../packages/core/testing/src/fake_async_fallback.ts","../../../../../../packages/core/testing/src/fake_async.ts","../../../../../../packages/core/testing/src/async_test_completer.ts","../../../../../../packages/core/testing/src/test_bed_common.ts","../../../../../packages/core/src/metadata/resource_loading.ts","../../../../../../packages/core/testing/src/metadata_overrider.ts","../../../../../../packages/core/testing/src/resolvers.ts","../../../../../../packages/core/testing/src/r3_test_bed_compiler.ts","../../../../../../packages/core/testing/src/r3_test_bed.ts","../../../../../../packages/core/testing/src/test_compiler.ts","../../../../../../packages/core/testing/src/test_bed.ts","../../../../../../packages/core/testing/src/before_each.ts","../../../../../../packages/core/testing/src/private_export_testing.ts","../../../../../../packages/core/testing/src/testing.ts","../../../../../../packages/core/testing/public_api.ts","../../../../../../packages/core/testing/index.ts","../../../../../../packages/core/testing/testing.ts"],"sourcesContent":["/**\n * @license\n * Copyright Google Inc. All Rights Reserved.\n *\n * Use of this source code is governed by an MIT-style license that can be\n * found in the LICENSE file at https://angular.io/license\n */\n\n/**\n * async has been moved to zone.js\n * this file is for fallback in case old version of zone.js is used\n */\ndeclare var global: any;\n\nconst _global = <any>(typeof window === 'undefined' ? global : window);\n\n/**\n * Wraps a test function in an asynchronous test zone. The test will automatically\n * complete when all asynchronous calls within this zone are done. Can be used\n * to wrap an {@link inject} call.\n *\n * Example:\n *\n * ```\n * it('...', async(inject([AClass], (object) => {\n *   object.doSomething.then(() => {\n *     expect(...);\n *   })\n * });\n * ```\n *\n *\n */\nexport function asyncFallback(fn: Function): (done: any) => any {\n  // If we're running using the Jasmine test framework, adapt to call the 'done'\n  // function when asynchronous activity is finished.\n  if (_global.jasmine) {\n    // Not using an arrow function to preserve context passed from call site\n    return function(this: unknown, done: any) {\n      if (!done) {\n        // if we run beforeEach in @angular/core/testing/testing_internal then we get no done\n        // fake it here and assume sync.\n        done = function() {};\n        done.fail = function(e: any) { throw e; };\n      }\n      runInTestZone(fn, this, done, (err: any) => {\n        if (typeof err === 'string') {\n          return done.fail(new Error(err));\n        } else {\n          done.fail(err);\n        }\n      });\n    };\n  }\n  // Otherwise, return a promise which will resolve when asynchronous activity\n  // is finished. This will be correctly consumed by the Mocha framework with\n  // it('...', async(myFn)); or can be used in a custom framework.\n  // Not using an arrow function to preserve context passed from call site\n  return function(this: unknown) {\n    return new Promise<void>((finishCallback, failCallback) => {\n      runInTestZone(fn, this, finishCallback, failCallback);\n    });\n  };\n}\n\nfunction runInTestZone(\n    fn: Function, context: any, finishCallback: Function, failCallback: Function) {\n  const currentZone = Zone.current;\n  const AsyncTestZoneSpec = (Zone as any)['AsyncTestZoneSpec'];\n  if (AsyncTestZoneSpec === undefined) {\n    throw new Error(\n        'AsyncTestZoneSpec is needed for the async() test helper but could not be found. ' +\n        'Please make sure that your environment includes zone.js/dist/async-test.js');\n  }\n  const ProxyZoneSpec = (Zone as any)['ProxyZoneSpec'] as {\n    get(): {setDelegate(spec: ZoneSpec): void; getDelegate(): ZoneSpec;};\n    assertPresent: () => void;\n  };\n  if (ProxyZoneSpec === undefined) {\n    throw new Error(\n        'ProxyZoneSpec is needed for the async() test helper but could not be found. ' +\n        'Please make sure that your environment includes zone.js/dist/proxy.js');\n  }\n  const proxyZoneSpec = ProxyZoneSpec.get();\n  ProxyZoneSpec.assertPresent();\n  // We need to create the AsyncTestZoneSpec outside the ProxyZone.\n  // If we do it in ProxyZone then we will get to infinite recursion.\n  const proxyZone = Zone.current.getZoneWith('ProxyZoneSpec');\n  const previousDelegate = proxyZoneSpec.getDelegate();\n  proxyZone !.parent !.run(() => {\n    const testZoneSpec: ZoneSpec = new AsyncTestZoneSpec(\n        () => {\n          // Need to restore the original zone.\n          currentZone.run(() => {\n            if (proxyZoneSpec.getDelegate() == testZoneSpec) {\n              // Only reset the zone spec if it's sill this one. Otherwise, assume it's OK.\n              proxyZoneSpec.setDelegate(previousDelegate);\n            }\n            finishCallback();\n          });\n        },\n        (error: any) => {\n          // Need to restore the original zone.\n          currentZone.run(() => {\n            if (proxyZoneSpec.getDelegate() == testZoneSpec) {\n              // Only reset the zone spec if it's sill this one. Otherwise, assume it's OK.\n              proxyZoneSpec.setDelegate(previousDelegate);\n            }\n            failCallback(error);\n          });\n        },\n        'test');\n    proxyZoneSpec.setDelegate(testZoneSpec);\n  });\n  return Zone.current.runGuarded(fn, context);\n}\n","/**\n * @license\n * Copyright Google Inc. All Rights Reserved.\n *\n * Use of this source code is governed by an MIT-style license that can be\n * found in the LICENSE file at https://angular.io/license\n */\n\nimport {asyncFallback} from './async_fallback';\n\n/**\n * Wraps a test function in an asynchronous test zone. The test will automatically\n * complete when all asynchronous calls within this zone are done. Can be used\n * to wrap an {@link inject} call.\n *\n * Example:\n *\n * ```\n * it('...', async(inject([AClass], (object) => {\n *   object.doSomething.then(() => {\n *     expect(...);\n *   })\n * });\n * ```\n *\n * @publicApi\n */\nexport function async(fn: Function): (done: any) => any {\n  const _Zone: any = typeof Zone !== 'undefined' ? Zone : null;\n  if (!_Zone) {\n    return function() {\n      return Promise.reject(\n          'Zone is needed for the async() test helper but could not be found. ' +\n          'Please make sure that your environment includes zone.js/dist/zone.js');\n    };\n  }\n  const asyncTest = _Zone && _Zone[_Zone.__symbol__('asyncTest')];\n  if (typeof asyncTest === 'function') {\n    return asyncTest(fn);\n  }\n  // not using new version of zone.js\n  // TODO @JiaLiPassion, remove this after all library updated to\n  // newest version of zone.js(0.8.25)\n  return asyncFallback(fn);\n}","/**\n * @license\n * Copyright Google Inc. All Rights Reserved.\n *\n * Use of this source code is governed by an MIT-style license that can be\n * found in the LICENSE file at https://angular.io/license\n */\n\nimport {ChangeDetectorRef, ComponentRef, DebugElement, ElementRef, NgZone, RendererFactory2, getDebugNode} from '@angular/core';\n\n\n/**\n * Fixture for debugging and testing a component.\n *\n * @publicApi\n */\nexport class ComponentFixture<T> {\n  /**\n   * The DebugElement associated with the root element of this component.\n   */\n  debugElement: DebugElement;\n\n  /**\n   * The instance of the root component class.\n   */\n  componentInstance: T;\n\n  /**\n   * The native element at the root of the component.\n   */\n  nativeElement: any;\n\n  /**\n   * The ElementRef for the element at the root of the component.\n   */\n  elementRef: ElementRef;\n\n  /**\n   * The ChangeDetectorRef for the component\n   */\n  changeDetectorRef: ChangeDetectorRef;\n\n  private _renderer: RendererFactory2|null|undefined;\n  private _isStable: boolean = true;\n  private _isDestroyed: boolean = false;\n  private _resolve: ((result: any) => void)|null = null;\n  private _promise: Promise<any>|null = null;\n  private _onUnstableSubscription: any /** TODO #9100 */ = null;\n  private _onStableSubscription: any /** TODO #9100 */ = null;\n  private _onMicrotaskEmptySubscription: any /** TODO #9100 */ = null;\n  private _onErrorSubscription: any /** TODO #9100 */ = null;\n\n  constructor(\n      public componentRef: ComponentRef<T>, public ngZone: NgZone|null,\n      private _autoDetect: boolean) {\n    this.changeDetectorRef = componentRef.changeDetectorRef;\n    this.elementRef = componentRef.location;\n    this.debugElement = <DebugElement>getDebugNode(this.elementRef.nativeElement);\n    this.componentInstance = componentRef.instance;\n    this.nativeElement = this.elementRef.nativeElement;\n    this.componentRef = componentRef;\n    this.ngZone = ngZone;\n\n    if (ngZone) {\n      // Create subscriptions outside the NgZone so that the callbacks run oustide\n      // of NgZone.\n      ngZone.runOutsideAngular(() => {\n        this._onUnstableSubscription =\n            ngZone.onUnstable.subscribe({next: () => { this._isStable = false; }});\n        this._onMicrotaskEmptySubscription = ngZone.onMicrotaskEmpty.subscribe({\n          next: () => {\n            if (this._autoDetect) {\n              // Do a change detection run with checkNoChanges set to true to check\n              // there are no changes on the second run.\n              this.detectChanges(true);\n            }\n          }\n        });\n        this._onStableSubscription = ngZone.onStable.subscribe({\n          next: () => {\n            this._isStable = true;\n            // Check whether there is a pending whenStable() completer to resolve.\n            if (this._promise !== null) {\n              // If so check whether there are no pending macrotasks before resolving.\n              // Do this check in the next tick so that ngZone gets a chance to update the state of\n              // pending macrotasks.\n              scheduleMicroTask(() => {\n                if (!ngZone.hasPendingMacrotasks) {\n                  if (this._promise !== null) {\n                    this._resolve !(true);\n                    this._resolve = null;\n                    this._promise = null;\n                  }\n                }\n              });\n            }\n          }\n        });\n\n        this._onErrorSubscription =\n            ngZone.onError.subscribe({next: (error: any) => { throw error; }});\n      });\n    }\n  }\n\n  private _tick(checkNoChanges: boolean) {\n    this.changeDetectorRef.detectChanges();\n    if (checkNoChanges) {\n      this.checkNoChanges();\n    }\n  }\n\n  /**\n   * Trigger a change detection cycle for the component.\n   */\n  detectChanges(checkNoChanges: boolean = true): void {\n    if (this.ngZone != null) {\n      // Run the change detection inside the NgZone so that any async tasks as part of the change\n      // detection are captured by the zone and can be waited for in isStable.\n      this.ngZone.run(() => { this._tick(checkNoChanges); });\n    } else {\n      // Running without zone. Just do the change detection.\n      this._tick(checkNoChanges);\n    }\n  }\n\n  /**\n   * Do a change detection run to make sure there were no changes.\n   */\n  checkNoChanges(): void { this.changeDetectorRef.checkNoChanges(); }\n\n  /**\n   * Set whether the fixture should autodetect changes.\n   *\n   * Also runs detectChanges once so that any existing change is detected.\n   */\n  autoDetectChanges(autoDetect: boolean = true) {\n    if (this.ngZone == null) {\n      throw new Error('Cannot call autoDetectChanges when ComponentFixtureNoNgZone is set');\n    }\n    this._autoDetect = autoDetect;\n    this.detectChanges();\n  }\n\n  /**\n   * Return whether the fixture is currently stable or has async tasks that have not been completed\n   * yet.\n   */\n  isStable(): boolean { return this._isStable && !this.ngZone !.hasPendingMacrotasks; }\n\n  /**\n   * Get a promise that resolves when the fixture is stable.\n   *\n   * This can be used to resume testing after events have triggered asynchronous activity or\n   * asynchronous change detection.\n   */\n  whenStable(): Promise<any> {\n    if (this.isStable()) {\n      return Promise.resolve(false);\n    } else if (this._promise !== null) {\n      return this._promise;\n    } else {\n      this._promise = new Promise(res => { this._resolve = res; });\n      return this._promise;\n    }\n  }\n\n\n  private _getRenderer() {\n    if (this._renderer === undefined) {\n      this._renderer = this.componentRef.injector.get(RendererFactory2, null);\n    }\n    return this._renderer as RendererFactory2 | null;\n  }\n\n  /**\n    * Get a promise that resolves when the ui state is stable following animations.\n    */\n  whenRenderingDone(): Promise<any> {\n    const renderer = this._getRenderer();\n    if (renderer && renderer.whenRenderingDone) {\n      return renderer.whenRenderingDone();\n    }\n    return this.whenStable();\n  }\n\n  /**\n   * Trigger component destruction.\n   */\n  destroy(): void {\n    if (!this._isDestroyed) {\n      this.componentRef.destroy();\n      if (this._onUnstableSubscription != null) {\n        this._onUnstableSubscription.unsubscribe();\n        this._onUnstableSubscription = null;\n      }\n      if (this._onStableSubscription != null) {\n        this._onStableSubscription.unsubscribe();\n        this._onStableSubscription = null;\n      }\n      if (this._onMicrotaskEmptySubscription != null) {\n        this._onMicrotaskEmptySubscription.unsubscribe();\n        this._onMicrotaskEmptySubscription = null;\n      }\n      if (this._onErrorSubscription != null) {\n        this._onErrorSubscription.unsubscribe();\n        this._onErrorSubscription = null;\n      }\n      this._isDestroyed = true;\n    }\n  }\n}\n\nfunction scheduleMicroTask(fn: Function) {\n  Zone.current.scheduleMicroTask('scheduleMicrotask', fn);\n}\n","/**\n * @license\n * Copyright Google Inc. All Rights Reserved.\n *\n * Use of this source code is governed by an MIT-style license that can be\n * found in the LICENSE file at https://angular.io/license\n */\n\n/**\n * fakeAsync has been moved to zone.js\n * this file is for fallback in case old version of zone.js is used\n */\nconst _Zone: any = typeof Zone !== 'undefined' ? Zone : null;\nconst FakeAsyncTestZoneSpec = _Zone && _Zone['FakeAsyncTestZoneSpec'];\ntype ProxyZoneSpec = {\n  setDelegate(delegateSpec: ZoneSpec): void; getDelegate(): ZoneSpec; resetDelegate(): void;\n};\nconst ProxyZoneSpec: {get(): ProxyZoneSpec; assertPresent: () => ProxyZoneSpec} =\n    _Zone && _Zone['ProxyZoneSpec'];\n\nlet _fakeAsyncTestZoneSpec: any = null;\n\n/**\n * Clears out the shared fake async zone for a test.\n * To be called in a global `beforeEach`.\n *\n * @publicApi\n */\nexport function resetFakeAsyncZoneFallback() {\n  _fakeAsyncTestZoneSpec = null;\n  // in node.js testing we may not have ProxyZoneSpec in which case there is nothing to reset.\n  ProxyZoneSpec && ProxyZoneSpec.assertPresent().resetDelegate();\n}\n\nlet _inFakeAsyncCall = false;\n\n/**\n * Wraps a function to be executed in the fakeAsync zone:\n * - microtasks are manually executed by calling `flushMicrotasks()`,\n * - timers are synchronous, `tick()` simulates the asynchronous passage of time.\n *\n * If there are any pending timers at the end of the function, an exception will be thrown.\n *\n * Can be used to wrap inject() calls.\n *\n * @usageNotes\n * ### Example\n *\n * {@example core/testing/ts/fake_async.ts region='basic'}\n *\n * @param fn\n * @returns The function wrapped to be executed in the fakeAsync zone\n *\n * @publicApi\n */\nexport function fakeAsyncFallback(fn: Function): (...args: any[]) => any {\n  // Not using an arrow function to preserve context passed from call site\n  return function(this: unknown, ...args: any[]) {\n    const proxyZoneSpec = ProxyZoneSpec.assertPresent();\n    if (_inFakeAsyncCall) {\n      throw new Error('fakeAsync() calls can not be nested');\n    }\n    _inFakeAsyncCall = true;\n    try {\n      if (!_fakeAsyncTestZoneSpec) {\n        if (proxyZoneSpec.getDelegate() instanceof FakeAsyncTestZoneSpec) {\n          throw new Error('fakeAsync() calls can not be nested');\n        }\n\n        _fakeAsyncTestZoneSpec = new FakeAsyncTestZoneSpec();\n      }\n\n      let res: any;\n      const lastProxyZoneSpec = proxyZoneSpec.getDelegate();\n      proxyZoneSpec.setDelegate(_fakeAsyncTestZoneSpec);\n      try {\n        res = fn.apply(this, args);\n        flushMicrotasksFallback();\n      } finally {\n        proxyZoneSpec.setDelegate(lastProxyZoneSpec);\n      }\n\n      if (_fakeAsyncTestZoneSpec.pendingPeriodicTimers.length > 0) {\n        throw new Error(\n            `${_fakeAsyncTestZoneSpec.pendingPeriodicTimers.length} ` +\n            `periodic timer(s) still in the queue.`);\n      }\n\n      if (_fakeAsyncTestZoneSpec.pendingTimers.length > 0) {\n        throw new Error(\n            `${_fakeAsyncTestZoneSpec.pendingTimers.length} timer(s) still in the queue.`);\n      }\n      return res;\n    } finally {\n      _inFakeAsyncCall = false;\n      resetFakeAsyncZoneFallback();\n    }\n  };\n}\n\nfunction _getFakeAsyncZoneSpec(): any {\n  if (_fakeAsyncTestZoneSpec == null) {\n    throw new Error('The code should be running in the fakeAsync zone to call this function');\n  }\n  return _fakeAsyncTestZoneSpec;\n}\n\n/**\n * Simulates the asynchronous passage of time for the timers in the fakeAsync zone.\n *\n * The microtasks queue is drained at the very start of this function and after any timer callback\n * has been executed.\n *\n * @usageNotes\n * ### Example\n *\n * {@example core/testing/ts/fake_async.ts region='basic'}\n *\n * @publicApi\n */\nexport function tickFallback(millis: number = 0): void {\n  _getFakeAsyncZoneSpec().tick(millis);\n}\n\n/**\n * Simulates the asynchronous passage of time for the timers in the fakeAsync zone by\n * draining the macrotask queue until it is empty. The returned value is the milliseconds\n * of time that would have been elapsed.\n *\n * @param maxTurns\n * @returns The simulated time elapsed, in millis.\n *\n * @publicApi\n */\nexport function flushFallback(maxTurns?: number): number {\n  return _getFakeAsyncZoneSpec().flush(maxTurns);\n}\n\n/**\n * Discard all remaining periodic tasks.\n *\n * @publicApi\n */\nexport function discardPeriodicTasksFallback(): void {\n  const zoneSpec = _getFakeAsyncZoneSpec();\n  zoneSpec.pendingPeriodicTimers.length = 0;\n}\n\n/**\n * Flush any pending microtasks.\n *\n * @publicApi\n */\nexport function flushMicrotasksFallback(): void {\n  _getFakeAsyncZoneSpec().flushMicrotasks();\n}\n","/**\n * @license\n * Copyright Google Inc. All Rights Reserved.\n *\n * Use of this source code is governed by an MIT-style license that can be\n * found in the LICENSE file at https://angular.io/license\n */\nimport {discardPeriodicTasksFallback, fakeAsyncFallback, flushFallback, flushMicrotasksFallback, resetFakeAsyncZoneFallback, tickFallback} from './fake_async_fallback';\n\nconst _Zone: any = typeof Zone !== 'undefined' ? Zone : null;\nconst fakeAsyncTestModule = _Zone && _Zone[_Zone.__symbol__('fakeAsyncTest')];\n\n/**\n * Clears out the shared fake async zone for a test.\n * To be called in a global `beforeEach`.\n *\n * @publicApi\n */\nexport function resetFakeAsyncZone(): void {\n  if (fakeAsyncTestModule) {\n    return fakeAsyncTestModule.resetFakeAsyncZone();\n  } else {\n    return resetFakeAsyncZoneFallback();\n  }\n}\n\n/**\n * Wraps a function to be executed in the fakeAsync zone:\n * - microtasks are manually executed by calling `flushMicrotasks()`,\n * - timers are synchronous, `tick()` simulates the asynchronous passage of time.\n *\n * If there are any pending timers at the end of the function, an exception will be thrown.\n *\n * Can be used to wrap inject() calls.\n *\n * @usageNotes\n * ### Example\n *\n * {@example core/testing/ts/fake_async.ts region='basic'}\n *\n * @param fn\n * @returns The function wrapped to be executed in the fakeAsync zone\n *\n * @publicApi\n */\nexport function fakeAsync(fn: Function): (...args: any[]) => any {\n  if (fakeAsyncTestModule) {\n    return fakeAsyncTestModule.fakeAsync(fn);\n  } else {\n    return fakeAsyncFallback(fn);\n  }\n}\n\n/**\n * Simulates the asynchronous passage of time for the timers in the fakeAsync zone.\n *\n * The microtasks queue is drained at the very start of this function and after any timer callback\n * has been executed.\n *\n * @usageNotes\n * ### Example\n *\n * {@example core/testing/ts/fake_async.ts region='basic'}\n *\n * @publicApi\n */\nexport function tick(millis: number = 0): void {\n  if (fakeAsyncTestModule) {\n    return fakeAsyncTestModule.tick(millis);\n  } else {\n    return tickFallback(millis);\n  }\n}\n\n/**\n * Simulates the asynchronous passage of time for the timers in the fakeAsync zone by\n * draining the macrotask queue until it is empty. The returned value is the milliseconds\n * of time that would have been elapsed.\n *\n * @param maxTurns\n * @returns The simulated time elapsed, in millis.\n *\n * @publicApi\n */\nexport function flush(maxTurns?: number): number {\n  if (fakeAsyncTestModule) {\n    return fakeAsyncTestModule.flush(maxTurns);\n  } else {\n    return flushFallback(maxTurns);\n  }\n}\n\n/**\n * Discard all remaining periodic tasks.\n *\n * @publicApi\n */\nexport function discardPeriodicTasks(): void {\n  if (fakeAsyncTestModule) {\n    return fakeAsyncTestModule.discardPeriodicTasks();\n  } else {\n    discardPeriodicTasksFallback();\n  }\n}\n\n/**\n * Flush any pending microtasks.\n *\n * @publicApi\n */\nexport function flushMicrotasks(): void {\n  if (fakeAsyncTestModule) {\n    return fakeAsyncTestModule.flushMicrotasks();\n  } else {\n    return flushMicrotasksFallback();\n  }\n}\n","/**\n * @license\n * Copyright Google Inc. All Rights Reserved.\n *\n * Use of this source code is governed by an MIT-style license that can be\n * found in the LICENSE file at https://angular.io/license\n */\n\n/**\n * Injectable completer that allows signaling completion of an asynchronous test. Used internally.\n */\nexport class AsyncTestCompleter {\n  // TODO(issue/24571): remove '!'.\n  private _resolve !: (result: any) => void;\n  // TODO(issue/24571): remove '!'.\n  private _reject !: (err: any) => void;\n  private _promise: Promise<any> = new Promise((res, rej) => {\n    this._resolve = res;\n    this._reject = rej;\n  });\n  done(value?: any) { this._resolve(value); }\n\n  fail(error?: any, stackTrace?: string) { this._reject(error); }\n\n  get promise(): Promise<any> { return this._promise; }\n}\n","/**\n * @license\n * Copyright Google Inc. All Rights Reserved.\n *\n * Use of this source code is governed by an MIT-style license that can be\n * found in the LICENSE file at https://angular.io/license\n */\n\nimport {AbstractType, Component, Directive, InjectFlags, InjectionToken, NgModule, Pipe, PlatformRef, SchemaMetadata, Type} from '@angular/core';\n\nimport {ComponentFixture} from './component_fixture';\nimport {MetadataOverride} from './metadata_override';\nimport {TestBed} from './test_bed';\n\n/**\n * An abstract class for inserting the root test component element in a platform independent way.\n *\n * @publicApi\n */\nexport class TestComponentRenderer {\n  insertRootElement(rootElementId: string) {}\n}\n\n/**\n * @publicApi\n */\nexport const ComponentFixtureAutoDetect =\n    new InjectionToken<boolean[]>('ComponentFixtureAutoDetect');\n\n/**\n * @publicApi\n */\nexport const ComponentFixtureNoNgZone = new InjectionToken<boolean[]>('ComponentFixtureNoNgZone');\n\n/**\n * @publicApi\n */\nexport type TestModuleMetadata = {\n  providers?: any[],\n  declarations?: any[],\n  imports?: any[],\n  schemas?: Array<SchemaMetadata|any[]>,\n  aotSummaries?: () => any[],\n};\n\n/**\n * Static methods implemented by the `TestBedViewEngine` and `TestBedRender3`\n *\n * @publicApi\n */\nexport interface TestBedStatic {\n  new (...args: any[]): TestBed;\n\n  initTestEnvironment(\n      ngModule: Type<any>|Type<any>[], platform: PlatformRef, aotSummaries?: () => any[]): TestBed;\n\n  /**\n   * Reset the providers for the test injector.\n   */\n  resetTestEnvironment(): void;\n\n  r

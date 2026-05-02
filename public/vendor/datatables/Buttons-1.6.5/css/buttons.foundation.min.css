@@ -1,0 +1,54 @@
+ // first and jump another 2 elements if we detect listeners cleanup (4 elements). Also check
+                // documentation of TView.cleanup for more details of this data structure layout.
+                if (typeof cleanupEventName === 'string') {
+                    i += 2;
+                }
+            }
+        }
+        return null;
+    }
+    function listenerInternal(tView, lView, renderer, tNode, eventName, listenerFn, useCapture, eventTargetResolver) {
+        if (useCapture === void 0) { useCapture = false; }
+        var isTNodeDirectiveHost = isDirectiveHost(tNode);
+        var firstCreatePass = tView.firstCreatePass;
+        var tCleanup = firstCreatePass && (tView.cleanup || (tView.cleanup = []));
+        // When the ɵɵlistener instruction was generated and is executed we know that there is either a
+        // native listener or a directive output on this element. As such we we know that we will have to
+        // register a listener and store its cleanup function on LView.
+        var lCleanup = getLCleanup(lView);
+        ngDevMode && assertNodeOfPossibleTypes(tNode, 3 /* Element */, 0 /* Container */, 4 /* ElementContainer */);
+        var processOutputs = true;
+        // add native event listener - applicable to elements only
+        if (tNode.type === 3 /* Element */) {
+            var native = getNativeByTNode(tNode, lView);
+            var resolved = eventTargetResolver ? eventTargetResolver(native) : EMPTY_OBJ;
+            var target = resolved.target || native;
+            var lCleanupIndex = lCleanup.length;
+            var idxOrTargetGetter = eventTargetResolver ?
+                function (_lView) { return eventTargetResolver(unwrapRNode(_lView[tNode.index])).target; } :
+                tNode.index;
+            // In order to match current behavior, native DOM event listeners must be added for all
+            // events (including outputs).
+            if (isProceduralRenderer(renderer)) {
+                // There might be cases where multiple directives on the same element try to register an event
+                // handler function for the same event. In this situation we want to avoid registration of
+                // several native listeners as each registration would be intercepted by NgZone and
+                // trigger change detection. This would mean that a single user action would result in several
+                // change detections being invoked. To avoid this situation we want to have only one call to
+                // native handler registration (for the same element and same type of event).
+                //
+                // In order to have just one native event handler in presence of multiple handler functions,
+                // we just register a first handler function as a native event listener and then chain
+                // (coalesce) other handler functions on top of the first native handler function.
+                var existingListener = null;
+                // Please note that the coalescing described here doesn't happen for events specifying an
+                // alternative target (ex. (document:click)) - this is to keep backward compatibility with the
+                // view engine.
+                // Also, we don't have to search for existing listeners is there are no directives
+                // matching on a given node as we can't register multiple event handlers for the same event in
+                // a template (this would mean having duplicate attributes).
+                if (!eventTargetResolver && isTNodeDirectiveHost) {
+                    existingListener = findExistingListener(tView, lView, eventName, tNode.index);
+                }
+                if (existingListener !== null) {
+                    // Attach a new listener to coal

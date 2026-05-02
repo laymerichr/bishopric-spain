@@ -1,0 +1,65 @@
+me() { return "Script" /* Script */; }
+}
+class SafeUrlImpl extends SafeValueImpl {
+    /**
+     * @return {?}
+     */
+    getTypeName() { return "URL" /* Url */; }
+}
+class SafeResourceUrlImpl extends SafeValueImpl {
+    /**
+     * @return {?}
+     */
+    getTypeName() { return "ResourceURL" /* ResourceUrl */; }
+}
+/**
+ * @template T
+ * @param {?} value
+ * @return {?}
+ */
+function unwrapSafeValue(value) {
+    return value instanceof SafeValueImpl ? (/** @type {?} */ ((/** @type {?} */ (value.changingThisBreaksApplicationSecurity)))) :
+        (/** @type {?} */ ((/** @type {?} */ (value))));
+}
+/**
+ * @param {?} value
+ * @param {?} type
+ * @return {?}
+ */
+function allowSanitizationBypassAndThrow(value, type) {
+    /** @type {?} */
+    const actualType = getSanitizationBypassType(value);
+    if (actualType != null && actualType !== type) {
+        // Allow ResourceURLs in URL contexts, they are strictly more trusted.
+        if (actualType === "ResourceURL" /* ResourceUrl */ && type === "URL" /* Url */)
+            return true;
+        throw new Error(`Required a safe ${type}, got a ${actualType} (see http://g.co/ng/security#xss)`);
+    }
+    return actualType === type;
+}
+/**
+ * @param {?} value
+ * @return {?}
+ */
+function getSanitizationBypassType(value) {
+    return value instanceof SafeValueImpl && (/** @type {?} */ (value.getTypeName())) || null;
+}
+/**
+ * Mark `html` string as trusted.
+ *
+ * This function wraps the trusted string in `String` and brands it in a way which makes it
+ * recognizable to {\@link htmlSanitizer} to be trusted implicitly.
+ *
+ * @param {?} trustedHtml `html` string which needs to be implicitly trusted.
+ * @return {?} a `html` which has been branded to be implicitly trusted.
+ */
+function bypassSanitizationTrustHtml(trustedHtml) {
+    return new SafeHtmlImpl(trustedHtml);
+}
+/**
+ * Mark `style` string as trusted.
+ *
+ * This function wraps the trusted string in `String` and brands it in a way which makes it
+ * recognizable to {\@link styleSanitizer} to be trusted implicitly.
+ *
+ * @param {?} trustedStyle `style`

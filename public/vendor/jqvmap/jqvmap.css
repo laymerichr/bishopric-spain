@@ -1,0 +1,30 @@
+
+  ],
+  "core-js/features/string/virtual/match-all": [
+    "es.string.match-all",
+    "esnext.string.match-all"
+  ],
+  "core-js/features/string/virtual/pad-end": [
+    "es.string.pad-end"
+  ],
+  "core-js/features/string/virtual/pad-start": [
+    "es.string.pad-start"
+  ],
+  "core-js/features/string/virtual/repeat": [
+    "es.string.repeat"
+  ],
+  "core-js/features/string/virtual/replace-all": [
+    "es.string.replace-all",
+    "esnext.string.replace-all"
+  ],
+  "core-js/features/string/virtual/small": [
+    "es.string.small"
+  ],
+  "core-js/features/string/virtual/starts-with": [
+    "es.string.starts-with"
+  ],
+  "core-js/features/string/virtual/strike": [
+    "es.string.strike"
+  ],
+  "core-js/features/string/virtual/sub": [
+    "es.s

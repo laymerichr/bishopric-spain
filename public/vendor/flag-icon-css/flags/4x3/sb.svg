@@ -1,0 +1,28 @@
+ (__assign({ changeDetection: ChangeDetectionStrategy.Default }, c));
+}, ɵ3$1 = function (type, meta) { return SWITCH_COMPILE_COMPONENT(type, meta); };
+/**
+ * Component decorator and metadata.
+ *
+ * @Annotation
+ * @publicApi
+ */
+var Component = makeDecorator('Component', ɵ2$1, Directive, undefined, ɵ3$1);
+var ɵ4 = function (p) { return (__assign({ pure: true }, p)); }, ɵ5 = function (type, meta) { return SWITCH_COMPILE_PIPE(type, meta); };
+/**
+ * @Annotation
+ * @publicApi
+ */
+var Pipe = makeDecorator('Pipe', ɵ4, undefined, undefined, ɵ5);
+var ɵ6 = function (bindingPropertyName) { return ({ bindingPropertyName: bindingPropertyName }); };
+/**
+ * @Annotation
+ * @publicApi
+ */
+var Input = makePropDecorator('Input', ɵ6);
+var ɵ7 = function (bindingPropertyName) { return ({ bindingPropertyName: bindingPropertyName }); };
+/**
+ * @Annotation
+ * @publicApi
+ */
+var Output = makePropDecorator('Output', ɵ7);
+var ɵ8 = function (hostPropertyN

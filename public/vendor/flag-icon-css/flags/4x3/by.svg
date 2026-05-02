@@ -1,0 +1,211 @@
+             record._next = null;
+            }
+        }
+        // Make sure tails have no next records from previous runs
+        if (this._changesTail)
+            this._changesTail._nextChanged = null;
+        if (this._additionsTail)
+            this._additionsTail._nextAdded = null;
+        return this.isDirty;
+    }
+    /**
+     * Inserts a record before `before` or append at the end of the list when `before` is null.
+     *
+     * Notes:
+     * - This method appends at `this._appendAfter`,
+     * - This method updates `this._appendAfter`,
+     * - The return value is the new value for the insertion pointer.
+     * @private
+     * @param {?} before
+     * @param {?} record
+     * @return {?}
+     */
+    _insertBeforeOrAppend(before, record) {
+        if (before) {
+            /** @type {?} */
+            const prev = before._prev;
+            record._next = before;
+            record._prev = prev;
+            before._prev = record;
+            if (prev) {
+                prev._next = record;
+            }
+            if (before === this._mapHead) {
+                this._mapHead = record;
+            }
+            this._appendAfter = before;
+            return before;
+        }
+        if (this._appendAfter) {
+            this._appendAfter._next = record;
+            record._prev = this._appendAfter;
+        }
+        else {
+            this._mapHead = record;
+        }
+        this._appendAfter = record;
+        return null;
+    }
+    /**
+     * @private
+     * @param {?} key
+     * @param {?} value
+     * @return {?}
+     */
+    _getOrCreateRecordForKey(key, value) {
+        if (this._records.has(key)) {
+            /** @type {?} */
+            const record = (/** @type {?} */ (this._records.get(key)));
+            this._maybeAddToChanges(record, value);
+            /** @type {?} */
+            const prev = record._prev;
+            /** @type {?} */
+            const next = record._next;
+            if (prev) {
+                prev._next = next;
+            }
+            if (next) {
+                next._prev = prev;
+            }
+            record._next = null;
+            record._prev = null;
+            return record;
+        }
+        /** @type {?} */
+        const record = new KeyValueChangeRecord_(key);
+        this._records.set(key, record);
+        record.currentValue = value;
+        this._addToAdditions(record);
+        return record;
+    }
+    /**
+     * \@internal
+     * @return {?}
+     */
+    _reset() {
+        if (this.isDirty) {
+            /** @type {?} */
+            let record;
+            // let `_previousMapHead` contain the state of the map before the changes
+            this._previousMapHead = this._mapHead;
+            for (record = this._previousMapHead; record !== null; record = record._next) {
+                record._nextPrevious = record._next;
+            }
+            // Update `record.previousValue` with the value of the item before the changes
+            // We need to update all changed items (that's those which have been added and changed)
+            for (record = this._changesHead; record !== null; record = record._nextChanged) {
+                record.previousValue = record.currentValue;
+            }
+            for (record = this._additionsHead; record != null; record = record._nextAdded) {
+                record.previousValue = record.currentValue;
+            }
+            this._changesHead = this._changesTail = null;
+            this._additionsHead = this._additionsTail = null;
+            this._removalsHead = null;
+        }
+    }
+    // Add the record or a given key to the list of changes only when the value has actually changed
+    /**
+     * @private
+     * @param {?} record
+     * @param {?} newValue
+     * @return {?}
+     */
+    _maybeAddToChanges(record, newValue) {
+        if (!looseIdentical(newValue, record.currentValue)) {
+            record.previousValue = record.currentValue;
+            record.currentValue = newValue;
+            this._addToChanges(record);
+        }
+    }
+    /**
+     * @private
+     * @param {?} record
+     * @return {?}
+     */
+    _addToAdditions(record) {
+        if (this._additionsHead === null) {
+            this._additionsHead = this._additionsTail = record;
+        }
+        else {
+            (/** @type {?} */ (this._additionsTail))._nextAdded = record;
+            this._additionsTail = record;
+        }
+    }
+    /**
+     * @private
+     * @param {?} record
+     * @return {?}
+     */
+    _addToChanges(record) {
+        if (this._changesHead === null) {
+            this._changesHead = this._changesTail = record;
+        }
+        else {
+            (/** @type {?} */ (this._changesTail))._nextChanged = record;
+            this._changesTail = record;
+        }
+    }
+    /**
+     * \@internal
+     * @private
+     * @template K, V
+     * @param {?} obj
+     * @param {?} fn
+     * @return {?}
+     */
+    _forEach(obj, fn) {
+        if (obj instanceof Map) {
+            obj.forEach(fn);
+        }
+        else {
+            Object.keys(obj).forEach((/**
+             * @param {?} k
+             * @return {?}
+             */
+            k => fn(obj[k], k)));
+        }
+    }
+}
+if (false) {
+    /**
+     * @type {?}
+     * @private
+     */
+    DefaultKeyValueDiffer.prototype._records;
+    /**
+     * @type {?}
+     * @private
+     */
+    DefaultKeyValueDiffer.prototype._mapHead;
+    /**
+     * @type {?}
+     * @private
+     */
+    DefaultKeyValueDiffer.prototype._appendAfter;
+    /**
+     * @type {?}
+     * @private
+     */
+    DefaultKeyValueDiffer.prototype._previousMapHead;
+    /**
+     * @type {?}
+     * @private
+     */
+    DefaultKeyValueDiffer.prototype._changesHead;
+    /**
+     * @type {?}
+     * @private
+     */
+    DefaultKeyValueDiffer.prototype._changesTail;
+    /**
+     * @type {?}
+     * @private
+     */
+    DefaultKeyValueDiffer.prototype._additionsHead;
+    /**
+     * @type {?}
+     * @private
+     */
+    DefaultKeyValueDiffer.prototype._additionsTail;
+ 

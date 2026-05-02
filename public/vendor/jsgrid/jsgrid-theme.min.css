@@ -1,0 +1,670 @@
+snext.async-iterator.drop",
+    "esnext.async-iterator.every",
+    "esnext.async-iterator.filter",
+    "esnext.async-iterator.find",
+    "esnext.async-iterator.flat-map",
+    "esnext.async-iterator.for-each",
+    "esnext.async-iterator.from",
+    "esnext.async-iterator.map",
+    "esnext.async-iterator.reduce",
+    "esnext.async-iterator.some",
+    "esnext.async-iterator.take",
+    "esnext.async-iterator.to-array",
+    "esnext.bigint.range",
+    "esnext.composite-key",
+    "esnext.composite-symbol",
+    "esnext.global-this",
+    "esnext.iterator.constructor",
+    "esnext.iterator.as-indexed-pairs",
+    "esnext.iterator.drop",
+    "esnext.iterator.every",
+    "esnext.iterator.filter",
+    "esnext.iterator.find",
+    "esnext.iterator.flat-map",
+    "esnext.iterator.for-each",
+    "esnext.iterator.from",
+    "esnext.iterator.map",
+    "esnext.iterator.reduce",
+    "esnext.iterator.some",
+    "esnext.iterator.take",
+    "esnext.iterator.to-array",
+    "esnext.map.delete-all",
+    "esnext.map.emplace",
+    "esnext.map.every",
+    "esnext.map.filter",
+    "esnext.map.find",
+    "esnext.map.find-key",
+    "esnext.map.from",
+    "esnext.map.group-by",
+    "esnext.map.includes",
+    "esnext.map.key-by",
+    "esnext.map.key-of",
+    "esnext.map.map-keys",
+    "esnext.map.map-values",
+    "esnext.map.merge",
+    "esnext.map.of",
+    "esnext.map.reduce",
+    "esnext.map.some",
+    "esnext.map.update",
+    "esnext.map.update-or-insert",
+    "esnext.map.upsert",
+    "esnext.math.clamp",
+    "esnext.math.deg-per-rad",
+    "esnext.math.degrees",
+    "esnext.math.fscale",
+    "esnext.math.rad-per-deg",
+    "esnext.math.radians",
+    "esnext.math.scale",
+    "esnext.math.seeded-prng",
+    "esnext.math.signbit",
+    "esnext.number.from-string",
+    "esnext.number.range",
+    "esnext.object.iterate-entries",
+    "esnext.object.iterate-keys",
+    "esnext.object.iterate-values",
+    "esnext.observable",
+    "esnext.promise.all-settled",
+    "esnext.promise.any",
+    "esnext.promise.try",
+    "esnext.set.add-all",
+    "esnext.set.delete-all",
+    "esnext.set.difference",
+    "esnext.set.every",
+    "esnext.set.filter",
+    "esnext.set.find",
+    "esnext.set.from",
+    "esnext.set.intersection",
+    "esnext.set.is-disjoint-from",
+    "esnext.set.is-subset-of",
+    "esnext.set.is-superset-of",
+    "esnext.set.join",
+    "esnext.set.map",
+    "esnext.set.of",
+    "esnext.set.reduce",
+    "esnext.set.some",
+    "esnext.set.symmetric-difference",
+    "esnext.set.union",
+    "esnext.string.code-points",
+    "esnext.string.match-all",
+    "esnext.string.replace-all",
+    "esnext.symbol.async-dispose",
+    "esnext.symbol.dispose",
+    "esnext.symbol.observable",
+    "esnext.symbol.pattern-match",
+    "esnext.symbol.replace-all",
+    "esnext.typed-array.at",
+    "esnext.typed-array.filter-out",
+    "esnext.weak-map.delete-all",
+    "esnext.weak-map.from",
+    "esnext.weak-map.of",
+    "esnext.weak-map.emplace",
+    "esnext.weak-map.upsert",
+    "esnext.weak-set.add-all",
+    "esnext.weak-set.delete-all",
+    "esnext.weak-set.from",
+    "esnext.weak-set.of"
+  ],
+  "core-js/stage/2": [
+    "esnext.aggregate-error",
+    "esnext.array.at",
+    "esnext.array.is-template-object",
+    "esnext.async-iterator.constructor",
+    "esnext.async-iterator.as-indexed-pairs",
+    "esnext.async-iterator.drop",
+    "esnext.async-iterator.every",
+    "esnext.async-iterator.filter",
+    "esnext.async-iterator.find",
+    "esnext.async-iterator.flat-map",
+    "esnext.async-iterator.for-each",
+    "esnext.async-iterator.from",
+    "esnext.async-iterator.map",
+    "esnext.async-iterator.reduce",
+    "esnext.async-iterator.some",
+    "esnext.async-iterator.take",
+    "esnext.async-iterator.to-array",
+    "esnext.global-this",
+    "esnext.iterator.constructor",
+    "esnext.iterator.as-indexed-pairs",
+    "esnext.iterator.drop",
+    "esnext.iterator.every",
+    "esnext.iterator.filter",
+    "esnext.iterator.find",
+    "esnext.iterator.flat-map",
+    "esnext.iterator.for-each",
+    "esnext.iterator.from",
+    "esnext.iterator.map",
+    "esnext.iterator.reduce",
+    "esnext.iterator.some",
+    "esnext.iterator.take",
+    "esnext.iterator.to-array",
+    "esnext.map.emplace",
+    "esnext.map.update-or-insert",
+    "esnext.map.upsert",
+    "esnext.promise.all-settled",
+    "esnext.promise.any",
+    "esnext.set.difference",
+    "esnext.set.intersection",
+    "esnext.set.is-disjoint-from",
+    "esnext.set.is-subset-of",
+    "esnext.set.is-superset-of",
+    "esnext.set.symmetric-difference",
+    "esnext.set.union",
+    "esnext.string.match-all",
+    "esnext.string.replace-all",
+    "esnext.symbol.async-dispose",
+    "esnext.symbol.dispose",
+    "esnext.symbol.replace-all",
+    "esnext.typed-array.at",
+    "esnext.weak-map.emplace",
+    "esnext.weak-map.upsert"
+  ],
+  "core-js/stage/3": [
+    "esnext.aggregate-error",
+    "esnext.array.at",
+    "esnext.global-this",
+    "esnext.promise.all-settled",
+    "esnext.promise.any",
+    "esnext.string.match-all",
+    "esnext.string.replace-all",
+    "esnext.symbol.replace-all",
+    "esnext.typed-array.at"
+  ],
+  "core-js/stage/4": [
+    "esnext.aggregate-error",
+    "esnext.global-this",
+    "esnext.promise.all-settled",
+    "esnext.promise.any",
+    "esnext.string.match-all",
+    "esnext.string.replace-all",
+    "esnext.symbol.replace-all"
+  ],
+  "core-js/stage/pre": [
+    "es.map",
+    "esnext.aggregate-error",
+    "esnext.array.at",
+    "esnext.array.filter-out",
+    "esnext.array.is-template-object",
+    "esnext.array.last-index",
+    "esnext.array.last-item",
+    "esnext.array.unique-by",
+    "esnext.async-iterator.constructor",
+    "esnext.async-iterator.as-indexed-pairs",
+    "esnext.async-iterator.drop",
+    "esnext.async-iterator.every",
+    "esnext.async-iterator.filter",
+    "esnext.async-iterator.find",
+    "esnext.async-iterator.flat-map",
+    "esnext.async-iterator.for-each",
+    "esnext.async-iterator.from",
+    "esnext.async-iterator.map",
+    "esnext.async-iterator.reduce",
+    "esnext.async-iterator.some",
+    "esnext.async-iterator.take",
+    "esnext.async-iterator.to-array",
+    "esnext.bigint.range",
+    "esnext.composite-key",
+    "esnext.composite-symbol",
+    "esnext.global-this",
+    "esnext.iterator.constructor",
+    "esnext.iterator.as-indexed-pairs",
+    "esnext.iterator.drop",
+    "esnext.iterator.every",
+    "esnext.iterator.filter",
+    "esnext.iterator.find",
+    "esnext.iterator.flat-map",
+    "esnext.iterator.for-each",
+    "esnext.iterator.from",
+    "esnext.iterator.map",
+    "esnext.iterator.reduce",
+    "esnext.iterator.some",
+    "esnext.iterator.take",
+    "esnext.iterator.to-array",
+    "esnext.map.delete-all",
+    "esnext.map.emplace",
+    "esnext.map.every",
+    "esnext.map.filter",
+    "esnext.map.find",
+    "esnext.map.find-key",
+    "esnext.map.from",
+    "esnext.map.group-by",
+    "esnext.map.includes",
+    "esnext.map.key-by",
+    "esnext.map.key-of",
+    "esnext.map.map-keys",
+    "esnext.map.map-values",
+    "esnext.map.merge",
+    "esnext.map.of",
+    "esnext.map.reduce",
+    "esnext.map.some",
+    "esnext.map.update",
+    "esnext.map.update-or-insert",
+    "esnext.map.upsert",
+    "esnext.math.clamp",
+    "esnext.math.deg-per-rad",
+    "esnext.math.degrees",
+    "esnext.math.fscale",
+    "esnext.math.iaddh",
+    "esnext.math.imulh",
+    "esnext.math.isubh",
+    "esnext.math.rad-per-deg",
+    "esnext.math.radians",
+    "esnext.math.scale",
+    "esnext.math.seeded-prng",
+    "esnext.math.signbit",
+    "esnext.math.umulh",
+    "esnext.number.from-string",
+    "esnext.number.range",
+    "esnext.object.iterate-entries",
+    "esnext.object.iterate-keys",
+    "esnext.object.iterate-values",
+    "esnext.observable",
+    "esnext.promise.all-settled",
+    "esnext.promise.any",
+    "esnext.promise.try",
+    "esnext.reflect.define-metadata",
+    "esnext.reflect.delete-metadata",
+    "esnext.reflect.get-metadata",
+    "esnext.reflect.get-metadata-keys",
+    "esnext.reflect.get-own-metadata",
+    "esnext.reflect.get-own-metadata-keys",
+    "esnext.reflect.has-metadata",
+    "esnext.reflect.has-own-metadata",
+    "esnext.reflect.metadata",
+    "esnext.set.add-all",
+    "esnext.set.delete-all",
+    "esnext.set.difference",
+    "esnext.set.every",
+    "esnext.set.filter",
+    "esnext.set.find",
+    "esnext.set.from",
+    "esnext.set.intersection",
+    "esnext.set.is-disjoint-from",
+    "esnext.set.is-subset-of",
+    "esnext.set.is-superset-of",
+    "esnext.set.join",
+    "esnext.set.map",
+    "esnext.set.of",
+    "esnext.set.reduce",
+    "esnext.set.some",
+    "esnext.set.symmetric-difference",
+    "esnext.set.union",
+    "esnext.string.at",
+    "esnext.string.code-points",
+    "esnext.string.match-all",
+    "esnext.string.replace-all",
+    "esnext.symbol.async-dispose",
+    "esnext.symbol.dispose",
+    "esnext.symbol.observable",
+    "esnext.symbol.pattern-match",
+    "esnext.symbol.replace-all",
+    "esnext.typed-array.at",
+    "esnext.typed-array.filter-out",
+    "esnext.weak-map.delete-all",
+    "esnext.weak-map.from",
+    "esnext.weak-map.of",
+    "esnext.weak-map.emplace",
+    "esnext.weak-map.upsert",
+    "esnext.weak-set.add-all",
+    "esnext.weak-set.delete-all",
+    "esnext.weak-set.from",
+    "esnext.weak-set.of",
+    "web.url",
+    "web.url.to-json",
+    "web.url-search-params"
+  ],
+  "core-js/web": [
+    "web.dom-collections.for-each",
+    "web.dom-collections.iterator",
+    "web.immediate",
+    "web.queue-microtask",
+    "web.timers",
+    "web.url",
+    "web.url.to-json",
+    "web.url-search-params"
+  ],
+  "core-js/web/dom-collections": [
+    "web.dom-collections.for-each",
+    "web.dom-collections.iterator"
+  ],
+  "core-js/web/immediate": [
+    "web.immediate"
+  ],
+  "core-js/web/queue-microtask": [
+    "web.queue-microtask"
+  ],
+  "core-js/web/timers": [
+    "web.timers"
+  ],
+  "core-js/web/url": [
+    "web.url",
+    "web.url.to-json",
+    "web.url-search-params"
+  ],
+  "core-js/web/url-search-params": [
+    "web.url-search-params"
+  ]
+}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 'use strict';
+const { compare, has, intersection } = require('./helpers');
+const data = require('./data');
+const getModulesListForTargetVersion = require('./get-modules-list-for-target-version');
+const modules = require('./modules');
+const targetsParser = require('./targets-parser');
+
+function checkModule(name, targets) {
+  if (!has(data, name)) throw new TypeError(`Incorrect module: ${ name }`);
+
+  const requirements = data[name];
+  const result = {
+    required: false,
+    targets: {},
+  };
+
+  for (const [engine, version] of targets) {
+    if (!has(requirements, engine) || compare(version, '<', requirements[engine])) {
+      result.required = true;
+      result.targets[engine] = version;
+    }
+  }
+
+  return result;
+}
+
+module.exports = function ({ targets, filter, version }) {
+  const parsedTargets = targetsParser(targets);
+
+  const result = {
+    list: [],
+    targets: {},
+  };
+
+  let $modules = Array.isArray(filter) ? filter : modules;
+
+  if (filter instanceof RegExp) {
+    $modules = $modules.filter(it => filter.test(it));
+  } else if (typeof filter == 'string') {
+    $modules = $modules.filter(it => it.startsWith(filter));
+  }
+
+  if (version) {
+    $modules = intersection($modules, getModulesListForTargetVersion(version));
+  }
+
+  for (const key of $modules) {
+    const check = checkModule(key, parsedTargets);
+    if (check.required) {
+      result.list.push(key);
+      result.targets[key] = check.targets;
+    }
+  }
+
+  return result;
+};
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       /* crc32.js (C) 2014-present SheetJS -- http://sheetjs.com */
+/* vim: set ts=2: */
+/*exported CRC32 */
+var CRC32;
+(function (factory) {
+	/*jshint ignore:start */
+	/*eslint-disable */
+	if(typeof DO_NOT_EXPORT_CRC === 'undefined') {
+		if('object' === typeof exports) {
+			factory(exports);
+		} else if ('function' === typeof define && define.amd) {
+			define(function () {
+				var module = {};
+				factory(module);
+				return module;
+			});
+		} else {
+			factory(CRC32 = {});
+		}
+	} else {
+		factory(CRC32 = {});
+	}
+	/*eslint-enable */
+	/*jshint ignore:end */
+}(function(CRC32) {
+CRC32.version = '1.2.0';
+/* see perf/crc32table.js */
+/*global Int32Array */
+function signed_crc_table() {
+	var c = 0, table = new Array(256);
+
+	for(var n =0; n != 256; ++n){
+		c = n;
+		c = ((c&1) ? (-306674912 ^ (c >>> 1)) : (c >>> 1));
+		c = ((c&1) ? (-306674912 ^ (c >>> 1)) : (c >>> 1));
+		c = ((c&1) ? (-306674912 ^ (c >>> 1)) : (c >>> 1));
+		c = ((c&1) ? (-306674912 ^ (c >>> 1)) : (c >>> 1));
+		c = ((c&1) ? (-306674912 ^ (c >>> 1)) : (c >>> 1));
+		c = ((c&1) ? (-306674912 ^ (c >>> 1)) : (c >>> 1));
+		c = ((c&1) ? (-306674912 ^ (c >>> 1)) : (c >>> 1));
+		c = ((c&1) ? (-306674912 ^ (c >>> 1)) : (c >>> 1));
+		table[n] = c;
+	}
+
+	return typeof Int32Array !== 'undefined' ? new Int32Array(table) : table;
+}
+
+var T = signed_crc_table();
+function crc32_bstr(bstr, seed) {
+	var C = seed ^ -1, L = bstr.length - 1;
+	for(var i = 0; i < L;) {
+		C = (C>>>8) ^ T[(C^bstr.charCodeAt(i++))&0xFF];
+		C = (C>>>8) ^ T[(C^bstr.charCodeAt(i++))&0xFF];
+	}
+	if(i === L) C = (C>>>8) ^ T[(C ^ bstr.charCodeAt(i))&0xFF];
+	return C ^ -1;
+}
+
+function crc32_buf(buf, seed) {
+	if(buf.length > 10000) return crc32_buf_8(buf, seed);
+	var C = seed ^ -1, L = buf.length - 3;
+	for(var i = 0; i < L;) {
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+	}
+	while(i < L+3) C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+	return C ^ -1;
+}
+
+function crc32_buf_8(buf, seed) {
+	var C = seed ^ -1, L = buf.length - 7;
+	for(var i = 0; i < L;) {
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+		C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+	}
+	while(i < L+7) C = (C>>>8) ^ T[(C^buf[i++])&0xFF];
+	return C ^ -1;
+}
+
+function crc32_str(str, seed) {
+	var C = seed ^ -1;
+	for(var i = 0, L=str.length, c, d; i < L;) {
+		c = str.charCodeAt(i++);
+		if(c < 0x80) {
+			C = (C>>>8) ^ T[(C ^ c)&0xFF];
+		} else if(c < 0x800) {
+			C = (C>>>8) ^ T[(C ^ (192|((c>>6)&31)))&0xFF];
+			C = (C>>>8) ^ T[(C ^ (128|(c&63)))&0xFF];
+		} else if(c >= 0xD800 && c < 0xE000) {
+			c = (c&1023)+64; d = str.charCodeAt(i++)&1023;
+			C = (C>>>8) ^ T[(C ^ (240|((c>>8)&7)))&0xFF];
+			C = (C>>>8) ^ T[(C ^ (128|((c>>2)&63)))&0xFF];
+			C = (C>>>8) ^ T[(C ^ (128|((d>>6)&15)|((c&3)<<4)))&0xFF];
+			C = (C>>>8) ^ T[(C ^ (128|(d&63)))&0xFF];
+		} else {
+			C = (C>>>8) ^ T[(C ^ (224|((c>>12)&15)))&0xFF];
+			C = (C>>>8) ^ T[(C ^ (128|((c>>6)&63)))&0xFF];
+			C = (C>>>8) ^ T[(C ^ (128|(c&63)))&0xFF];
+		}
+	}
+	return C ^ -1;
+}
+CRC32.table = T;
+// $FlowIgnore
+CRC32.bstr = crc32_bstr;
+// $FlowIgnore
+CRC32.buf = crc32_buf;
+// $FlowIgnore
+CRC32.str = crc32_str;
+}));
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   INDX( 	 ç/            (   Ë  Ë                            ¨     p `     Î´     <ë@YÓÿ ö8∫mØç+7;À‹L`D˜ª“⁄P      I              c a c h e W r a p p e r . j s ¨     h X     Î´     <ë@YÓÿ ö8∫mØç+7;À‹L`D˜ª“⁄P      I              C A C H E W ~ 1 . J S ¨     x d     Î´     †"@YÓÿ ö8∫mØç+7;À‹hÜ§¿%…€ 0      é%              c r e a t e E x p l o r e r . j s    ¨     h X     Î´     †"@YÓÿ ö8∫mØç+7;À‹hÜ§¿%…€ 0      é%              C R E A T E ~ 1 . J S Ï´     p `     Î´     =¬"@YÓÿ ö8∫mØ‹§-;À‹fP˜ª“⁄X      W              g e t D i r e c t o r y . j s Ï´     h X     Î´     =¬"@YÓÿ ö8∫mØ‹§-;À‹fP˜ª“⁄X      W              G E T D I R ~ 1 . J S Ì´     Ä j     Î´     k…(@YÓÿ ö8∫mØ0;À‹[˚§¿%…€                     g e t P r o p e r t y B y P a t h . j s       Ì´     h X     Î´     k…(@YÓÿ ö8∫mØ0;À‹[˚§¿%…€                     G E T P R O ~ 1 . J S ¨     h R     Î´     }¥)@YÓÿ ö8∫mØç+7;À‹Â•¿%…€       ∂             i n d e x . j s j s   Ò´     h V     Î´     Ùú*@YÓÿ ö8∫mØØf2;À‹á‡\˜ª“⁄Ä      y              
+l o a d e r s . j s   ¨     h X     Î´     nâ1@YÓÿ ö8∫mØô”4;À‹˜2¶¿%…€       î              r e a d F i l e . j s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         //      
+'use strict';
+
+const os = require('os');
+const createExplorer = require('./createExplorer');
+const loaders = require('./loaders');
+
+module.exports = cosmiconfig;
+
+function cosmiconfig(
+  moduleName        ,
+  options   
+                         
+                     
+                                 
+                                      
+                     
+                    
+                                                       
+   
+) {
+  options = options || {};
+  const defaults = {
+    packageProp: moduleName,
+    searchPlaces: [
+      'package.json',
+      `.${moduleName}rc`,
+      `.${moduleName}rc.json`,
+      `.${moduleName}rc.yaml`,
+      `.${moduleName}rc.yml`,
+      `.${moduleName}rc.js`,
+      `${moduleName}.config.js`,
+    ],
+    ignoreEmptySearchPlaces: true,
+    stopDir: os.homedir(),
+    cache: true,
+    transform: identity,
+  };
+  const normalizedOptions                  = Object.assign(
+    {},
+    defaults,
+    options,
+    {
+      loaders: normalizeLoaders(options.loaders),
+    }
+  );
+
+  return createExplorer(normalizedOptions);
+}
+
+cosmiconfig.loadJs = loaders.loadJs;
+cosmiconfig.loadJson = loaders.loadJson;
+cosmiconfig.loadYaml = loaders.loadYaml;
+
+function normalizeLoaders(rawLoaders         )          {
+  const defaults = {
+    '.js': { sync: loaders.loadJs, async: loaders.loadJs },
+    '.json': { sync: loaders.loadJson, async: loaders.loadJson },
+    '.yaml': { sync: loaders.loadYaml, async: loaders.loadYaml },
+    '.yml': { sync: loaders.loadYaml, async: loaders.loadYaml },
+    noExt: { sync: loaders.loadYaml, async: loaders.loadYaml },
+  };
+
+  if (!rawLoaders) {
+    return defaults;
+  }
+
+  return Object.keys(rawLoaders).reduce((result, ext) => {
+    const entry = rawLoaders && rawLoaders[ext];
+    if (typeof entry === 'function') {
+      result[ext] = { sync: entry, async: entry };
+    } else {
+      result[ext] = entry;
+    }
+    return result;
+  }, defaults);
+}
+
+function identity(x) {
+  return x;
+}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          var assert = require('tap');
+
+var t = require('./lib/util');
+
+assert.equal(t.isArray([]), true);
+assert.equal(t.isArray({}), false);
+
+assert.equal(t.isBoolean(null), false);
+assert.equal(t.isBoolean(true), true);
+assert.equal(t.isBoolean(false), true);
+
+assert.equal(t.isNull(null), true);
+assert.equal(t.isNull(undefined), false);
+assert.equal(t.isNull(false), false);
+assert.equal(t.isNull(), false);
+
+assert.equal(t.isNullOrUndefined(null), true);
+assert.equal(t.isNullOrUndefined(undefined), true);
+assert.equal(t.isNullOrUndefined(false), false);
+assert.equal(t.isNullOrUndefined(), true);
+
+assert.equal(t.isNumber(null), false);
+assert.equal(t.isNumber('1'), false);
+assert.equal(t.isNumber(1), true);
+
+assert.equal(t.isString(null), false);
+assert.equal(t.isString('1'), true);
+assert.equal(t.isString(1), false);
+
+assert.equal(t.isSymbol(null), false);
+assert.equal(t.isSymbol('1'), false);
+assert.equal(t.isSymbol(1), false);
+assert.equal(t.isSymbol(Symbol()), true);
+
+assert.equal(t.isUndefined(null), false);
+assert.equal(t.isUndefined(undefined), true);
+assert.equal(t.isUndefined(false), false);
+assert.equal(t.isUndefined(), true);
+
+assert.equal(t.isRegExp(null), false);
+assert.equal(t.isRegExp('1'), false);
+assert.equal(t.isRegExp(new RegExp()), true);
+
+assert.equal(t.isObject({}), true);
+assert.equal(t.isObject([]), true);
+assert.equal(t.isObject(new RegExp()), true);
+assert.equal(t.isObject(new Date()), true);
+
+assert.equal(t.isDate(null), false);
+assert.equal(t.isDate('1'), false);
+assert.equal(t.isDate(new Date()), true);
+
+assert.equal(t.isError(null), false);
+assert.equal(t.isError({ err: true }), false);
+assert.equal(t.isError(new Error()), true);
+
+assert.equal(t.isFunction(null), false);
+assert.equal(t.isFunction({ }), false);
+assert.equal(t.isFunction(function() {}), true);
+
+assert.equal(t.isPrimitive(null), true);
+assert.equal(t.isPrimitive(''), true);
+assert.equal(t.isPrimitive(0), true);
+assert.equal(t.isPrimitive(new Date()), false);
+
+assert.equal(t.isBuffer(null), false);
+assert.equal(t.isBuffer({}), false);
+assert.equal(t.isBuffer(new Buffer(0)), true);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           INDX( 	 ∫§/            (   h  Ë       €                    &¨     h X     Ë´     fª@YÓÿÄ5®)#—ç+7;À‹‹2ü¿%…€ @      ñ?              f l o a t . p a t c h &¨     h X     Ë´     fª@YÓÿÄ5®)#—ç+7;À‹‹2ü¿%…€ @      ñ?              F L O A T ~ 1 . P A T  ¨     X H     Ë´     ô”4;À‹ô”4;À‹ô”4;À‹ô”4;À‹                       l i b ¨     ` P     Ë´     bÇ@YÓÿ ∆%—)#—ô”4;À‹+Iû¿%…€       5              L I C E N S E È´     p Z     Ë´     p@@YÓÿmµ†–,ÿ‹§-;À‹‘Yü¿%…        >              p a c k a g e . j s o n       È´     p Z     Ë´     p@@YÓÿmµ†–,ÿ‹§-;À‹‘Yü¿%…€       >              P A C K A G ~ 1 . J S O       ¨

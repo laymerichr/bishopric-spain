@@ -1,0 +1,108 @@
+tEventProperties(propName);
+            if (!validateProperty(tView, lView, element, propName, tNode)) {
+                // Return here since we only log warnings for unknown properties.
+                warnAboutUnknownProperty(propName, tNode);
+                return;
+            }
+            ngDevMode.rendererSetProperty++;
+        }
+        /** @type {?} */
+        const renderer = loadRendererFn ? loadRendererFn(tNode, lView) : lView[RENDERER];
+        // It is assumed that the sanitizer is only added when the compiler determines that the
+        // property is risky, so sanitization can be done without further checks.
+        value = sanitizer != null ? ((/** @type {?} */ (sanitizer(value, tNode.tagName || '', propName)))) : value;
+        if (isProceduralRenderer(renderer)) {
+            renderer.setProperty((/** @type {?} */ (element)), propName, value);
+        }
+        else if (!isAnimationProp(propName)) {
+            ((/** @type {?} */ (element))).setProperty ? ((/** @type {?} */ (element))).setProperty(propName, value) :
+                ((/** @type {?} */ (element)))[propName] = value;
+        }
+    }
+    else if (tNode.type === 0 /* Container */) {
+        // If the node is a container and the property didn't
+        // match any of the inputs or schemas we should throw.
+        if (ngDevMode && !matchingSchemas(tView, lView, tNode.tagName)) {
+            warnAboutUnknownProperty(propName, tNode);
+        }
+    }
+}
+/**
+ * If node is an OnPush component, marks its LView dirty.
+ * @param {?} lView
+ * @param {?} viewIndex
+ * @return {?}
+ */
+function markDirtyIfOnPush(lView, viewIndex) {
+    ngDevMode && assertLView(lView);
+    /** @type {?} */
+    const childComponentLView = getComponentLViewByIndex(viewIndex, lView);
+    if (!(childComponentLView[FLAGS] & 16 /* CheckAlways */)) {
+        childComponentLView[FLAGS] |= 64 /* Dirty */;
+    }
+}
+/**
+ * @param {?} lView
+ * @param {?} element
+ * @param {?} type
+ * @param {?} attrName
+ * @param {?} value
+ * @return {?}
+ */
+function setNgReflectProperty(lView, element, type, attrName, value) {
+    /** @type {?} */
+    const renderer = lView[RENDERER];
+    attrName = normalizeDebugBindingName(attrName);
+    /** @type {?} */
+    const debugValue = normalizeDebugBindingValue(value);
+    if (type === 3 /* Element */) {
+        if (value == null) {
+            isProceduralRenderer(renderer) ? renderer.removeAttribute(((/** @type {?} */ (element))), attrName) :
+                ((/** @type {?} */ (element))).removeAttribute(attrName);
+        }
+        else {
+            isProceduralRenderer(renderer) ?
+                renderer.setAttribute(((/** @type {?} */ (element))), attrName, debugValue) :
+                ((/** @type {?} */ (element))).setAttribute(attrName, debugValue);
+        }
+    }
+    else {
+        /** @type {?} */
+        const textContent = `bindings=${JSON.stringify({ [attrName]: debugValue }, null, 2)}`;
+        if (isProceduralRenderer(renderer)) {
+            renderer.setValue(((/** @type {?} */ (element))), textContent);
+        }
+        else {
+            ((/** @type {?} */ (element))).textContent = textContent;
+        }
+    }
+}
+/**
+ * @param {?} lView
+ * @param {?} element
+ * @param {?} type
+ * @param {?} dataValue
+ * @param {?} value
+ * @return {?}
+ */
+function setNgReflectProperties(lView, element, type, dataValue, value) {
+    if (type === 3 /* Element */ || type === 0 /* Container */) {
+        /**
+         * dataValue is an array containing runtime input or output names for the directives:
+         * i+0: directive instance index
+         * i+1: privateName
+         *
+         * e.g. [0, 'change', 'change-minified']
+         * we want to set the reflected property with the privateName: dataValue[i+1]
+         */
+        for (let i = 0; i < dataValue.length; i += 2) {
+            setNgReflectProperty(lView, element, type, (/** @type {?} */ (dataValue[i + 1])), value);
+        }
+    }
+}
+/**
+ * @param {?} tView
+ * @param {?} lView
+ * @param {?} element
+ * @param {?} propName
+ *

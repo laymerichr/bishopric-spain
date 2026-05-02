@@ -1,0 +1,30 @@
+ror(text, String.fromCharCode(separator), startIndex);
+        }
+        startIndex++;
+    }
+    return startIndex;
+}
+/**
+ * Consumes style value honoring `url()` and `""` text.
+ *
+ * @param text Text to scan
+ * @param startIndex Starting index of character where the scan should start.
+ * @param endIndex Ending index of character where the scan should end.
+ * @returns Index after last style value character.
+*/
+function consumeStyleValue(text, startIndex, endIndex) {
+    var ch1 = -1; // 1st previous character
+    var ch2 = -1; // 2nd previous character
+    var ch3 = -1; // 3rd previous character
+    var i = startIndex;
+    var lastChIndex = i;
+    while (i < endIndex) {
+        var ch = text.charCodeAt(i++);
+        if (ch === 59 /* SEMI_COLON */) {
+            return lastChIndex;
+        }
+        else if (ch === 34 /* DOUBLE_QUOTE */ || ch === 39 /* SINGLE_QUOTE */) {
+            lastChIndex = i = consumeQuotedText(text, ch, i, endIndex);
+        }
+        else if (startIndex ===
+        

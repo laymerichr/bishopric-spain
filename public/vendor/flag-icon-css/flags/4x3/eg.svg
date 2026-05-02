@@ -1,0 +1,264 @@
+} */
+    const handleEvent = (/**
+     * @param {?} view
+     * @param {?} nodeIndex
+     * @param {?} eventName
+     * @param {?} event
+     * @return {?}
+     */
+    (view, nodeIndex, eventName, event) => (/** @type {?} */ ((/** @type {?} */ (nodes[nodeIndex].element)).handleEvent))(view, eventName, event));
+    return {
+        // Will be filled later...
+        factory: null,
+        nodeFlags: viewNodeFlags,
+        rootNodeFlags: viewRootNodeFlags,
+        nodeMatchedQueries: viewMatchedQueries, flags,
+        nodes: nodes,
+        updateDirectives: updateDirectives || NOOP,
+        updateRenderer: updateRenderer || NOOP, handleEvent,
+        bindingCount: viewBindingCount,
+        outputCount: viewDisposableCount, lastRenderRootNode
+    };
+}
+/**
+ * @param {?} node
+ * @return {?}
+ */
+function isNgContainer(node) {
+    return (node.flags & 1 /* TypeElement */) !== 0 && (/** @type {?} */ (node.element)).name === null;
+}
+/**
+ * @param {?} parent
+ * @param {?} node
+ * @param {?} nodeCount
+ * @return {?}
+ */
+function validateNode(parent, node, nodeCount) {
+    /** @type {?} */
+    const template = node.element && node.element.template;
+    if (template) {
+        if (!template.lastRenderRootNode) {
+            throw new Error(`Illegal State: Embedded templates without nodes are not allowed!`);
+        }
+        if (template.lastRenderRootNode &&
+            template.lastRenderRootNode.flags & 16777216 /* EmbeddedViews */) {
+            throw new Error(`Illegal State: Last root node of a template can't have embedded views, at index ${node.nodeIndex}!`);
+        }
+    }
+    if (node.flags & 20224 /* CatProvider */) {
+        /** @type {?} */
+        const parentFlags = parent ? parent.flags : 0;
+        if ((parentFlags & 1 /* TypeElement */) === 0) {
+            throw new Error(`Illegal State: StaticProvider/Directive nodes need to be children of elements or anchors, at index ${node.nodeIndex}!`);
+        }
+    }
+    if (node.query) {
+        if (node.flags & 67108864 /* TypeContentQuery */ &&
+            (!parent || (parent.flags & 16384 /* TypeDirective */) === 0)) {
+            throw new Error(`Illegal State: Content Query nodes need to be children of directives, at index ${node.nodeIndex}!`);
+        }
+        if (node.flags & 134217728 /* TypeViewQuery */ && parent) {
+            throw new Error(`Illegal State: View Query nodes have to be top level nodes, at index ${node.nodeIndex}!`);
+        }
+    }
+    if (node.childCount) {
+        /** @type {?} */
+        const parentEnd = parent ? parent.nodeIndex + parent.childCount : nodeCount - 1;
+        if (node.nodeIndex <= parentEnd && node.nodeIndex + node.childCount > parentEnd) {
+            throw new Error(`Illegal State: childCount of node leads outside of parent, at index ${node.nodeIndex}!`);
+        }
+    }
+}
+/**
+ * @param {?} parent
+ * @param {?} anchorDef
+ * @param {?} viewDef
+ * @param {?=} context
+ * @return {?}
+ */
+function createEmbeddedView(parent, anchorDef, viewDef, context) {
+    // embedded views are seen as siblings to the anchor, so we need
+    // to get the parent of the anchor and use it as parentIndex.
+    /** @type {?} */
+    const view = createView(parent.root, parent.renderer, parent, anchorDef, viewDef);
+    initView(view, parent.component, context);
+    createViewNodes(view);
+    return view;
+}
+/**
+ * @param {?} root
+ * @param {?} def
+ * @param {?=} context
+ * @return {?}
+ */
+function createRootView(root, def, context) {
+    /** @type {?} */
+    const view = createView(root, root.renderer, null, null, def);
+    initView(view, context, context);
+    createViewNodes(view);
+    return view;
+}
+/**
+ * @param {?} parentView
+ * @param {?} nodeDef
+ * @param {?} viewDef
+ * @param {?} hostElement
+ * @return {?}
+ */
+function createComponentView(parentView, nodeDef, viewDef, hostElement) {
+    /** @type {?} */
+    const rendererType = (/** @type {?} */ (nodeDef.element)).componentRendererType;
+    /** @type {?} */
+    let compRenderer;
+    if (!rendererType) {
+        compRenderer = parentView.root.renderer;
+    }
+    else {
+        compRenderer = parentView.root.rendererFactory.createRenderer(hostElement, rendererType);
+    }
+    return createView(parentView.root, compRenderer, parentView, (/** @type {?} */ (nodeDef.element)).componentProvider, viewDef);
+}
+/**
+ * @param {?} root
+ * @param {?} renderer
+ * @param {?} parent
+ * @param {?} parentNodeDef
+ * @param {?} def
+ * @return {?}
+ */
+function createView(root, renderer, parent, parentNodeDef, def) {
+    /** @type {?} */
+    const nodes = new Array(def.nodes.length);
+    /** @type {?} */
+    const disposables = def.outputCount ? new Array(def.outputCount) : null;
+    /** @type {?} */
+    const view = {
+        def,
+        parent,
+        viewContainerParent: null, parentNodeDef,
+        context: null,
+        component: null, nodes,
+        state: 13 /* CatInit */, root, renderer,
+        oldValues: new Array(def.bindingCount), disposables,
+        initIndex: -1
+    };
+    return view;
+}
+/**
+ * @param {?} view
+ * @param {?} component
+ * @param {?} context
+ * @return {?}
+ */
+function initView(view, component, context) {
+    view.component = component;
+    view.context = context;
+}
+/**
+ * @param {?} view
+ * @return {?}
+ */
+function createViewNodes(view) {
+    /** @type {?} */
+    let renderHost;
+    if (isComponentView(view)) {
+        /** @type {?} */
+        const hostDef = view.parentNodeDef;
+        renderHost = asElementData((/** @type {?} */ (view.parent)), (/** @type {?} */ ((/** @type {?} */ (hostDef)).parent)).nodeIndex).renderElement;
+    }
+    /** @type {?} */
+    const def = view.def;
+    /** @type {?} */
+    const nodes = view.nodes;
+    for (let i = 0; i < def.nodes.length; i++) {
+        /** @type {?} */
+        const nodeDef = def.nodes[i];
+        Services.setCurrentNode(view, i);
+        /** @type {?} */
+        let nodeData;
+        switch (nodeDef.flags & 201347067 /* Types */) {
+            case 1 /* TypeElement */:
+                /** @type {?} */
+                const el = (/** @type {?} */ (createElement(view, renderHost, nodeDef)));
+                /** @type {?} */
+                let componentView = (/** @type {?} */ (undefined));
+                if (nodeDef.flags & 33554432 /* ComponentView */) {
+                    /** @type {?} */
+                    const compViewDef = resolveDefinition((/** @type {?} */ ((/** @type {?} */ (nodeDef.element)).componentView)));
+                    componentView = Services.createComponentView(view, nodeDef, compViewDef, el);
+                }
+                listenToElementOutputs(view, componentView, nodeDef, el);
+                nodeData = (/** @type {?} */ ({
+                    renderElement: el,
+                    componentView,
+                    viewContainer: null,
+                    template: (/** @type {?} */ (nodeDef.element)).template ? createTemplateData(view, nodeDef) : undefined
+                }));
+                if (nodeDef.flags & 16777216 /* EmbeddedViews */) {
+                    nodeData.viewContainer = createViewContainerData(view, nodeDef, nodeData);
+                }
+                break;
+            case 2 /* TypeText */:
+                nodeData = (/** @type {?} */ (createText(view, renderHost, nodeDef)));
+                break;
+            case 512 /* TypeClassProvider */:
+            case 1024 /* TypeFactoryProvider */:
+            case 2048 /* TypeUseExistingProvider */:
+            case 256 /* TypeValueProvider */: {
+                nodeData = nodes[i];
+                if (!nodeData && !(nodeDef.flags & 4096 /* LazyProvider */)) {
+                    /** @type {?} */
+                    const instance = createProviderInstance(view, nodeDef);
+                    nodeData = (/** @type {?} */ ({ instance }));
+                }
+                break;
+            }
+            case 16 /* TypePipe */: {
+                /** @type {?} */
+                const instance = createPipeInstance(view, nodeDef);
+                nodeData = (/** @type {?} */ ({ instance }));
+                break;
+            }
+            case 16384 /* TypeDirective */: {
+                nodeData = nodes[i];
+                if (!nodeData) {
+                    /** @type {?} */
+                    const instance = createDirectiveInstance(view, nodeDef);
+                    nodeData = (/** @type {?} */ ({ instance }));
+                }
+                if (nodeDef.flags & 32768 /* Component */) {
+                    /** @type {?} */
+                    const compView = asElementData(view, (/** @type {?} */ (nodeDef.parent)).nodeIndex).componentView;
+                    initView(compView, nodeData.instance, nodeData.instance);
+                }
+                break;
+            }
+            case 32 /* TypePureArray */:
+            case 64 /* TypePureObject */:
+            case 128 /* TypePurePipe */:
+                nodeData = (/** @type {?} */ (createPureExpression(view, nodeDef)));
+                break;
+            case 67108864 /* TypeContentQuery */:
+            case 134217728 /* TypeViewQuery */:
+                nodeData = (/** @type {?} */ (createQuery()));
+                break;
+            case 8 /* TypeNgContent */:
+                appendNgContent(view, renderHost, nodeDef);
+                // no runtime data needed for NgContent...
+                nodeData = undefined;
+                break;
+        }
+        nodes[i] = nodeData;
+    }
+    // Create the ViewData.nodes of component views after we created everything else,
+    // so that e.g. ng-content works
+    execComponentViewsAction(view, ViewAction.CreateViewNodes);
+    // fill static content and view queries
+    execQueriesAction(view, 67108864 /* TypeContentQuery */ | 134217728 /* TypeViewQuery */, 268435456 /* StaticQuery */, 0 /* CheckAndUpdate */);
+}
+/**
+ * @param {?} view
+ * @return {?}
+ */
+function checkNoChangesView(view) {
+    markProjectedViewsForCheck(view);

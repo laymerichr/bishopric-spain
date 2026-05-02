@@ -1,0 +1,987 @@
+mmit/cd6f060))
+* **time:** report correct time since Jasmine v2.9.0 ([#197](https://github.com/karma-runner/karma-jasmine/issues/197)) ([022ee04](https://github.com/karma-runner/karma-jasmine/commit/022ee04)), closes [#196](https://github.com/karma-runner/karma-jasmine/issues/196)
+* **travis:** use new syntax for xenial and pin to it. ([#236](https://github.com/karma-runner/karma-jasmine/issues/236)) ([cb99ef8](https://github.com/karma-runner/karma-jasmine/commit/cb99ef8))
+* return false for every entry is irrelevant ([#206](https://github.com/karma-runner/karma-jasmine/issues/206)) ([d7523d0](https://github.com/karma-runner/karma-jasmine/commit/d7523d0)), closes [/github.com/karma-runner/karma-jasmine/pull/206#discussion_r186142116](https://github.com//github.com/karma-runner/karma-jasmine/pull/206/issues/discussion_r186142116)
+
+
+### Chores
+
+* **deps:** Drop node v4 support. ([#214](https://github.com/karma-runner/karma-jasmine/issues/214)) ([e604132](https://github.com/karma-runner/karma-jasmine/commit/e604132))
+
+
+### Features
+
+* **adapter:** log when Jasmine fails because no expect() were run ([#238](https://github.com/karma-runner/karma-jasmine/issues/238)) ([646796e](https://github.com/karma-runner/karma-jasmine/commit/646796e))
+* **reporter:** On no-single-run and failure, emit a debug URL ([#235](https://github.com/karma-runner/karma-jasmine/issues/235)) ([76f092a](https://github.com/karma-runner/karma-jasmine/commit/76f092a))
+* Propagate errors thrown in afterAll blocks ([f3fa264](https://github.com/karma-runner/karma-jasmine/commit/f3fa264)), closes [#161](https://github.com/karma-runner/karma-jasmine/issues/161)
+* update the version to 2.0.0 and restrict node version available to 4.0 ([c84316e](https://github.com/karma-runner/karma-jasmine/commit/c84316e))
+
+
+* Update deps and drop node v6 to match karma v4.0 (#233) ([097eed4](https://github.com/karma-runner/karma-jasmine/commit/097eed4)), closes [#233](https://github.com/karma-runner/karma-jasmine/issues/233)
+* feat (adapter): Use jasmine's new configure method (#224) ([6663e47](https://github.com/karma-runner/karma-jasmine/commit/6663e47)), closes [#224](https://github.com/karma-runner/karma-jasmine/issues/224) [#221](https://github.com/karma-runner/karma-jasmine/issues/221)
+
+
+### BREAKING CHANGES
+
+* drop support for node v6
+
+* Also update travis config to drop v6 andd v10
+* `stopOnFailure`, which was previously documented in karma-jasmine's README, is
+not configuration option for jasmine. Use `oneFailurePerSpec` instead.
+
+Requires peerDependency Jasmine@^3.3.0
+* **deps:** Drop support for node 4.x
+
+
+
+<a name="3.0.0"></a>
+# [3.0.0](https://github.com/karma-runner/karma-jasmine/compare/v2.0.1...v3.0.0) (2020-01-04)
+
+
+* Update deps and drop node v6 to match karma v4.0 (#233) ([097eed4](https://github.com/karma-runner/karma-jasmine/commit/097eed4)), closes [#233](https://github.com/karma-runner/karma-jasmine/issues/233)
+
+
+### Bug Fixes
+
+* **build:** run eslint on npm test ([#237](https://github.com/karma-runner/karma-jasmine/issues/237)) ([a12024d](https://github.com/karma-runner/karma-jasmine/commit/a12024d))
+* **stack:** On error in beforeAll/afterAll relevant information to debug are miss… ([#232](https://github.com/karma-runner/karma-jasmine/issues/232)) ([cd6f060](https://github.com/karma-runner/karma-jasmine/commit/cd6f060))
+* **travis:** use new syntax for xenial and pin to it. ([#236](https://github.com/karma-runner/karma-jasmine/issues/236)) ([cb99ef8](https://github.com/karma-runner/karma-jasmine/commit/cb99ef8))
+
+
+### Features
+
+* **adapter:** log when Jasmine fails because no expect() were run ([#238](https://github.com/karma-runner/karma-jasmine/issues/238)) ([646796e](https://github.com/karma-runner/karma-jasmine/commit/646796e))
+* **reporter:** On no-single-run and failure, emit a debug URL ([#235](https://github.com/karma-runner/karma-jasmine/issues/235)) ([76f092a](https://github.com/karma-runner/karma-jasmine/commit/76f092a))
+
+
+### BREAKING CHANGES
+
+* drop support for node v6
+
+* Also update travis config to drop v6 andd v10
+
+
+
+<a name="2.0.1"></a>
+## [2.0.1](https://github.com/karma-runner/karma-jasmine/compare/v2.0.0...v2.0.1) (2018-11-17)
+
+
+### Bug Fixes
+
+* **dep:** Depend upon the jasmine-core version we test ([#229](https://github.com/karma-runner/karma-jasmine/issues/229)) ([c4dfef5](https://github.com/karma-runner/karma-jasmine/commit/c4dfef5))
+
+
+
+<a name="2.0.0"></a>
+# [2.0.0](https://github.com/karma-runner/karma-jasmine/compare/v1.1.0...v2.0.0) (2018-11-15)
+
+
+* feat (adapter): Use jasmine's new configure method (#224) ([6663e47](https://github.com/karma-runner/karma-jasmine/commit/6663e47)), closes [#224](https://github.com/karma-runner/karma-jasmine/issues/224) [#221](https://github.com/karma-runner/karma-jasmine/issues/221)
+
+
+### Bug Fixes
+
+* **adapter:** Remove incorrect function and its call. ([#183](https://github.com/karma-runner/karma-jasmine/issues/183)) ([cada4a9](https://github.com/karma-runner/karma-jasmine/commit/cada4a9))
+* return false for every entry is irrelevant ([#206](https://github.com/karma-runner/karma-jasmine/issues/206)) ([d7523d0](https://github.com/karma-runner/karma-jasmine/commit/d7523d0)), closes [/github.com/karma-runner/karma-jasmine/pull/206#discussion_r186142116](https://github.com//github.com/karma-runner/karma-jasmine/pull/206/issues/discussion_r186142116)
+* **console:** Re-add Error: to the stack ([#228](https://github.com/karma-runner/karma-jasmine/issues/228)) ([d0b980d](https://github.com/karma-runner/karma-jasmine/commit/d0b980d))
+* **time:** report correct time since Jasmine v2.9.0 ([#197](https://github.com/karma-runner/karma-jasmine/issues/197)) ([022ee04](https://github.com/karma-runner/karma-jasmine/commit/022ee04)), closes [#196](https://github.com/karma-runner/karma-jasmine/issues/196)
+
+
+### Chores
+
+* **deps:** Drop node v4 support. ([#214](https://github.com/karma-runner/karma-jasmine/issues/214)) ([e604132](https://github.com/karma-runner/karma-jasmine/commit/e604132))
+
+
+### Features
+
+* Propagate errors thrown in afterAll blocks ([f3fa264](https://github.com/karma-runner/karma-jasmine/commit/f3fa264)), closes [#161](https://github.com/karma-runner/karma-jasmine/issues/161)
+* update the version to 2.0.0 and restrict node version available to 4.0 ([c84316e](https://github.com/karma-runner/karma-jasmine/commit/c84316e))
+
+
+### BREAKING CHANGES
+
+* `stopOnFailure`, which was previously documented in karma-jasmine's README, is
+not configuration option for jasmine. Use `oneFailurePerSpec` instead.
+
+Requires peerDependency Jasmine@^3.3.0
+* **deps:** Drop support for node 4.x
+
+
+
+<a name="1.1.2"></a>
+## [1.1.2](https://github.com/karma-runner/karma-jasmine/compare/v1.1.0...v1.1.2) (2018-05-02)
+
+
+### Bug Fixes
+
+* **adapter:** Remove incorrect function and its call. ([#183](https://github.com/karma-runner/karma-jasmine/issues/183)) ([cada4a9](https://github.com/karma-runner/karma-jasmine/commit/cada4a9))
+* **time:** report correct time since Jasmine v2.9.0 ([#197](https://github.com/karma-runner/karma-jasmine/issues/197)) ([022ee04](https://github.com/karma-runner/karma-jasmine/commit/022ee04)), closes [#196](https://github.com/karma-runner/karma-jasmine/issues/196)
+
+
+### Features
+
+* Propagate errors thrown in afterAll blocks ([f3fa264](https://github.com/karma-runner/karma-jasmine/commit/f3fa264)), closes [#161](https://github.com/karma-runner/karma-jasmine/issues/161)
+* update the version to 2.0.0 and restrict node version available to 4.0 ([c84316e](https://github.com/karma-runner/karma-jasmine/commit/c84316e))
+
+
+
+<a name="1.1.1"></a>
+## [1.1.1](https://github.com/karma-runner/karma-jasmine/compare/v1.1.0...v1.1.1) (2017-12-01)
+
+
+### Features
+
+* Propagate errors thrown in afterAll blocks ([f3fa264](https://github.com/karma-runner/karma-jasmine/commit/f3fa264)), closes [#161](https://github.com/karma-runner/karma-jasmine/issues/161)
+
+
+
+<a name="1.1.0"></a>
+# [1.1.0](https://github.com/karma-runner/karma-jasmine/compare/v1.0.2...v1.1.0) (2016-12-09)
+
+
+### Bug Fixes
+
+* Karma reported test duration is negative fix [#143](https://github.com/karma-runner/karma-jasmine/issues/143) ([93452bb](https://github.com/karma-runner/karma-jasmine/commit/93452bb)), closes [#143](https://github.com/karma-runner/karma-jasmine/issues/143)
+
+
+### Features
+
+* report status of the spec closes [#129](https://github.com/karma-runner/karma-jasmine/issues/129) ([5b224e2](https://github.com/karma-runner/karma-jasmine/commit/5b224e2)), closes [#129](https://github.com/karma-runner/karma-jasmine/issues/129)
+* Support --random and --seed flags ([0b59d69](https://github.com/karma-runner/karma-jasmine/commit/0b59d69)), closes [#145](https://github.com/karma-runner/karma-jasmine/issues/145) [#137](https://github.com/karma-runner/karma-jasmine/issues/137)
+
+
+
+<a name="1.0.2"></a>
+## [1.0.2](https://github.com/karma-runner/karma-jasmine/compare/v1.0.1...v1.0.2) (2016-05-04)
+
+
+### Bug Fixes
+
+* **version:** argh, make 'build' a prereq for test and fix gruntfile for eslint([f2a6109](https://github.com/karma-runner/karma-jasmine/commit/f2a6109))
+
+
+
+<a name="1.0.1"></a>
+## [1.0.1](https://github.com/karma-runner/karma-jasmine/compare/v1.0.0...v1.0.1) (2016-05-04)
+
+
+### Bug Fixes
+
+* **grunt:** load 'build' grunt task and make a pre-req for releasing([1861ae0](https://github.com/karma-runner/karma-jasmine/commit/1861ae0))
+
+
+
+<a name="1.0.0"></a>
+# [1.0.0](https://github.com/karma-runner/karma-jasmine/compare/v0.3.8...v1.0.0) (2016-05-03)
+
+
+
+<a name="0.3.8"></a>
+## [0.3.8](https://github.com/karma-runner/karma-jasmine/compare/v0.3.7...v0.3.8) (2016-03-16)
+
+
+### Bug Fixes
+
+* v0.3.7 does not work in ie8 fix #105 ([d44b489](https://github.com/karma-runner/karma-jasmine/commit/d44b489)), closes [#105](https://github.com/karma-runner/karma-jasmine/issues/105)
+
+### Features
+
+* **adapter:** add executedExpectationsCount to result ([666c207](https://github.com/karma-runner/karma-jasmine/commit/666c207))
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    The MIT License
+
+Copyright (C) 2011-2013 Google, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           (function(){function r(e,n,t){function o(i,f){if(!n[i]){if(!e[i]){var c="function"==typeof require&&require;if(!f&&c)return c(i,!0);if(u)return u(i,!0);var a=new Error("Cannot find module '"+i+"'");throw a.code="MODULE_NOT_FOUND",a}var p=n[i]={exports:{}};e[i][0].call(p.exports,function(r){var n=e[i][1][r];return o(n||r)},p,p.exports,r,e,n,t)}return n[i].exports}for(var u="function"==typeof require&&require,i=0;i<t.length;i++)o(t[i]);return o}return r})()({1:[function(require,module,exports){
+var serialize = null
+try {
+  serialize = require('dom-serialize')
+} catch (e) {
+  // Ignore failure on IE8
+}
+
+var instanceOf = require('./util').instanceOf
+
+function isNode (obj) {
+  return (obj.tagName || obj.nodeName) && obj.nodeType
+}
+
+function stringify (obj, depth) {
+  if (depth === 0) {
+    return '...'
+  }
+
+  if (obj === null) {
+    return 'null'
+  }
+
+  switch (typeof obj) {
+    case 'symbol':
+      return obj.toString()
+    case 'string':
+      return "'" + obj + "'"
+    case 'undefined':
+      return 'undefined'
+    case 'function':
+      try {
+        // function abc(a, b, c) { /* code goes here */ }
+        //   -> function abc(a, b, c) { ... }
+        return obj.toString().replace(/\{[\s\S]*\}/, '{ ... }')
+      } catch (err) {
+        if (err instanceof TypeError) {
+          // Support older browsers
+          return 'function ' + (obj.name || '') + '() { ... }'
+        } else {
+          throw err
+        }
+      }
+    case 'boolean':
+      return obj ? 'true' : 'false'
+    case 'object':
+      var strs = []
+      if (instanceOf(obj, 'Array')) {
+        strs.push('[')
+        for (var i = 0, ii = obj.length; i < ii; i++) {
+          if (i) {
+            strs.push(', ')
+          }
+          strs.push(stringify(obj[i], depth - 1))
+        }
+        strs.push(']')
+      } else if (instanceOf(obj, 'Date')) {
+        return obj.toString()
+      } else if (instanceOf(obj, 'Text')) {
+        return obj.nodeValue
+      } else if (instanceOf(obj, 'Comment')) {
+        return '<!--' + obj.nodeValue + '-->'
+      } else if (obj.outerHTML) {
+        return obj.outerHTML
+      } else if (isNode(obj)) {
+        if (serialize) {
+          return serialize(obj)
+        } else {
+          return 'Skipping stringify, no support for dom-serialize'
+        }
+      } else if (instanceOf(obj, 'Error')) {
+        return obj.toString() + '\n' + obj.stack
+      } else {
+        var constructor = 'Object'
+        if (obj.constructor && typeof obj.constructor === 'function') {
+          constructor = obj.constructor.name
+        }
+
+        strs.push(constructor)
+        strs.push('{')
+        var first = true
+        for (var key in obj) {
+          if (Object.prototype.hasOwnProperty.call(obj, key)) {
+            if (first) {
+              first = false
+            } else {
+              strs.push(', ')
+            }
+
+            strs.push(key + ': ' + stringify(obj[key], depth - 1))
+          }
+        }
+        strs.push('}')
+      }
+      return strs.join('')
+    default:
+      return obj
+  }
+}
+
+module.exports = stringify
+
+},{"./util":2,"dom-serialize":6}],2:[function(require,module,exports){
+exports.instanceOf = function (value, constructorName) {
+  return Object.prototype.toString.apply(value) === '[object ' + constructorName + ']'
+}
+
+exports.elm = function (id) {
+  return document.getElementById(id)
+}
+
+exports.generateId = function (prefix) {
+  return prefix + Math.floor(Math.random() * 10000)
+}
+
+exports.isUndefined = function (value) {
+  return typeof value === 'undefined'
+}
+
+exports.isDefined = function (value) {
+  return !exports.isUndefined(value)
+}
+
+exports.parseQueryParams = function (locationSearch) {
+  var params = {}
+  var pairs = locationSearch.substr(1).split('&')
+  var keyValue
+
+  for (var i = 0; i < pairs.length; i++) {
+    keyValue = pairs[i].split('=')
+    params[decodeURIComponent(keyValue[0])] = decodeURIComponent(keyValue[1])
+  }
+
+  return params
+}
+
+},{}],3:[function(require,module,exports){
+// Load our dependencies
+var stringify = require('../common/stringify')
+
+// Define our context Karma constructor
+function ContextKarma (callParentKarmaMethod) {
+  // Define local variables
+  var hasError = false
+  var self = this
+  var isLoaded = false
+
+  // Define our loggers
+  // DEV: These are intentionally repeated in client and context
+  this.log = function (type, args) {
+    var values = []
+
+    for (var i = 0; i < args.length; i++) {
+      values.push(this.stringify(args[i], 3))
+    }
+
+    this.info({ log: values.join(', '), type: type })
+  }
+
+  this.stringify = stringify
+
+  // Define our proxy error handler
+  // DEV: We require one in our context to track `hasError`
+  this.error = function () {
+    hasError = true
+    callParentKarmaMethod('error', [].slice.call(arguments))
+    return false
+  }
+
+  // Define our start handler
+  function UNIMPLEMENTED_START () {
+    this.error('You need to include some adapter that implements __karma__.start method!')
+  }
+  // all files loaded, let's start the execution
+  this.loaded = function () {
+    // has error -> cancel
+    if (!hasError && !isLoaded) {
+      isLoaded = true
+      try {
+        this.start(this.config)
+      } catch (error) {
+        this.error(error.stack || error.toString())
+      }
+    }
+
+    // remove reference to child iframe
+    this.start = UNIMPLEMENTED_START
+  }
+  // supposed to be overridden by the context
+  // TODO(vojta): support multiple callbacks (queue)
+  this.start = UNIMPLEMENTED_START
+
+  // Define proxy methods
+  // DEV: This is a closured `for` loop (same as a `forEach`) for IE support
+  var proxyMethods = ['complete', 'info', 'result']
+  for (var i = 0; i < proxyMethods.length; i++) {
+    (function bindProxyMethod (methodName) {
+      self[methodName] = function boundProxyMethod () {
+        callParentKarmaMethod(methodName, [].slice.call(arguments))
+      }
+    }(proxyMethods[i]))
+  }
+
+  // Define bindings for context window
+  this.setupContext = function (contextWindow) {
+    // If we clear the context after every run and we already had an error
+    //   then stop now. Otherwise, carry on.
+    if (self.config.clearContext && hasError) {
+      return
+    }
+
+    // Perform window level bindings
+    // DEV: We return `self.error` since we want to `return false` to ignore errors
+    contextWindow.onerror = function () {
+      return self.error.apply(self, arguments)
+    }
+    // DEV: We must defined a function since we don't want to pass the event object
+    contextWindow.onbeforeunload = function (e, b) {
+      callParentKarmaMethod('onbeforeunload', [])
+    }
+
+    contextWindow.dump = function () {
+      self.log('dump', arguments)
+    }
+
+    var _confirm = contextWindow.confirm
+    var _prompt = contextWindow.prompt
+
+    contextWindow.alert = function (msg) {
+      self.log('alert', [msg])
+    }
+
+    contextWindow.confirm = function (msg) {
+      self.log('confirm', [msg])
+      return _confirm(msg)
+    }
+
+    contextWindow.prompt = function (msg, defaultVal) {
+      self.log('prompt', [msg, defaultVal])
+      return _prompt(msg, defaultVal)
+    }
+
+    // If we want to overload our console, then do it
+    function getConsole (currentWindow) {
+      return currentWindow.console || {
+        log: function () {},
+        info: function () {},
+        warn: function () {},
+        error: function () {},
+        debug: function () {}
+      }
+    }
+    if (self.config.captureConsole) {
+      // patch the console
+      var localConsole = contextWindow.console = getConsole(contextWindow)
+      var logMethods = ['log', 'info', 'warn', 'error', 'debug']
+      var patchConsoleMethod = function (method) {
+        var orig = localConsole[method]
+        if (!orig) {
+          return
+        }
+        localConsole[method] = function () {
+          self.log(method, arguments)
+          try {
+            return Function.prototype.apply.call(orig, localConsole, arguments)
+          } catch (error) {
+            self.log('warn', ['Console method ' + method + ' threw: ' + error])
+          }
+        }
+      }
+      for (var i = 0; i < logMethods.length; i++) {
+        patchConsoleMethod(logMethods[i])
+      }
+    }
+  }
+}
+
+// Define call/proxy methods
+ContextKarma.getDirectCallParentKarmaMethod = function (parentWindow) {
+  return function directCallParentKarmaMethod (method, args) {
+    // If the method doesn't exist, then error out
+    if (!parentWindow.karma[method]) {
+      parentWindow.karma.error('Expected Karma method "' + method + '" to exist but it doesn\'t')
+      return
+    }
+
+    // Otherwise, run our method
+    parentWindow.karma[method].apply(parentWindow.karma, args)
+  }
+}
+ContextKarma.getPostMessageCallParentKarmaMethod = function (parentWindow) {
+  return function postMessageCallParentKarmaMethod (method, args) {
+    parentWindow.postMessage({ __karmaMethod: method, __karmaArguments: args }, window.location.origin)
+  }
+}
+
+// Export our module
+module.exports = ContextKarma
+
+},{"../common/stringify":1}],4:[function(require,module,exports){
+// Load in our dependencies
+var ContextKarma = require('./karma')
+
+// Resolve our parent window
+var parentWindow = window.opener || window.parent
+
+// Define a remote call method for Karma
+var callParentKarmaMethod = ContextKarma.getDirectCallParentKarmaMethod(parentWindow)
+
+// If we don't have access to the window, then use `postMessage`
+// DEV: In Electron, we don't have access to the parent window due to it being in a separate process
+// DEV: We avoid using this in Internet Explorer as they only support strings
+//   http://caniuse.com/#search=postmessage
+var haveParentAccess = false
+try { haveParentAccess = !!parentWindow.window } catch (err) { /* Ignore errors (likely permisison errors) */ }
+if (!haveParentAccess) {
+  callParentKarmaMethod = ContextKarma.getPostMessageCallParentKarmaMethod(parentWindow)
+}
+
+// Define a window-scoped Karma
+window.__karma__ = new ContextKarma(callParentKarmaMethod)
+
+},{"./karma":3}],5:[function(require,module,exports){
+(function (global){
+
+var NativeCustomEvent = global.CustomEvent;
+
+function useNative () {
+  try {
+    var p = new NativeCustomEvent('cat', { detail: { foo: 'bar' } });
+    return  'cat' === p.type && 'bar' === p.detail.foo;
+  } catch (e) {
+  }
+  return false;
+}
+
+/**
+ * Cross-browser `CustomEvent` constructor.
+ *
+ * https://developer.mozilla.org/en-US/docs/Web/API/CustomEvent.CustomEvent
+ *
+ * @public
+ */
+
+module.exports = useNative() ? NativeCustomEvent :
+
+// IE >= 9
+'undefined' !== typeof document && 'function' === typeof document.createEvent ? function CustomEvent (type, params) {
+  var e = document.createEvent('CustomEvent');
+  if (params) {
+    e.initCustomEvent(type, params.bubbles, params.cancelable, params.detail);
+  } else {
+    e.initCustomEvent(type, false, false, void 0);
+  }
+  return e;
+} :
+
+// IE <= 8
+function CustomEvent (type, params) {
+  var e = document.createEventObject();
+  e.type = type;
+  if (params) {
+    e.bubbles = Boolean(params.bubbles);
+    e.cancelable = Boolean(params.cancelable);
+    e.detail = params.detail;
+  } else {
+    e.bubbles = false;
+    e.cancelable = false;
+    e.detail = void 0;
+  }
+  return e;
+}
+
+}).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
+},{}],6:[function(require,module,exports){
+
+/**
+ * Module dependencies.
+ */
+
+var extend = require('extend');
+var encode = require('ent/encode');
+var CustomEvent = require('custom-event');
+var voidElements = require('void-elements');
+
+/**
+ * Module exports.
+ */
+
+exports = module.exports = serialize;
+exports.serializeElement = serializeElement;
+exports.serializeAttribute = serializeAttribute;
+exports.serializeText = serializeText;
+exports.serializeComment = serializeComment;
+exports.serializeDocument = serializeDocument;
+exports.serializeDoctype = serializeDoctype;
+exports.serializeDocumentFragment = serializeDocumentFragment;
+exports.serializeNodeList = serializeNodeList;
+
+/**
+ * Serializes any DOM node. Returns a string.
+ *
+ * @param {Node} node - DOM Node to serialize
+ * @param {String} [context] - optional arbitrary "context" string to use (useful for event listeners)
+ * @param {Function} [fn] - optional callback function to use in the "serialize" event for this call
+ * @param {EventTarget} [eventTarget] - optional EventTarget instance to emit the "serialize" event on (defaults to `node`)
+ * return {String}
+ * @public
+ */
+
+function serialize (node, context, fn, eventTarget) {
+  if (!node) return '';
+  if ('function' === typeof context) {
+    fn = context;
+    context = null;
+  }
+  if (!context) context = null;
+
+  var rtn;
+  var nodeType = node.nodeType;
+
+  if (!nodeType && 'number' === typeof node.length) {
+    // assume it's a NodeList or Array of Nodes
+    rtn = exports.serializeNodeList(node, context, fn);
+  } else {
+
+    if ('function' === typeof fn) {
+      // one-time "serialize" event listener
+      node.addEventListener('serialize', fn, false);
+    }
+
+    // emit a custom "serialize" event on `node`, in case there
+    // are event listeners for custom serialization of this node
+    var e = new CustomEvent('serialize', {
+      bubbles: true,
+      cancelable: true,
+      detail: {
+        serialize: null,
+        context: context
+      }
+    });
+
+    e.serializeTarget = node;
+
+    var target = eventTarget || node;
+    var cancelled = !target.dispatchEvent(e);
+
+    // `e.detail.serialize` can be set to a:
+    //   String - returned directly
+    //   Node   - goes through serializer logic instead of `node`
+    //   Anything else - get Stringified first, and then returned directly
+    var s = e.detail.serialize;
+    if (s != null) {
+      if ('string' === typeof s) {
+        rtn = s;
+      } else if ('number' === typeof s.nodeType) {
+        // make it go through the serialization logic
+        rtn = serialize(s, context, null, target);
+      } else {
+        rtn = String(s);
+      }
+    } else if (!cancelled) {
+      // default serialization logic
+      switch (nodeType) {
+        case 1 /* element */:
+          rtn = exports.serializeElement(node, context, eventTarget);
+          break;
+        case 2 /* attribute */:
+          rtn = exports.serializeAttribute(node);
+          break;
+        case 3 /* text */:
+          rtn = exports.serializeText(node);
+          break;
+        case 8 /* comment */:
+          rtn = exports.serializeComment(node);
+          break;
+        case 9 /* document */:
+          rtn = exports.serializeDocument(node, context, eventTarget);
+          break;
+        case 10 /* doctype */:
+          rtn = exports.serializeDoctype(node);
+          break;
+        case 11 /* document fragment */:
+          rtn = exports.serializeDocumentFragment(node, context, eventTarget);
+          break;
+      }
+    }
+
+    if ('function' === typeof fn) {
+      node.removeEventListener('serialize', fn, false);
+    }
+  }
+
+  return rtn || '';
+}
+
+/**
+ * Serialize an Attribute node.
+ */
+
+function serializeAttribute (node, opts) {
+  return node.name + '="' + encode(node.value, extend({
+    named: true
+  }, opts)) + '"';
+}
+
+/**
+ * Serialize a DOM element.
+ */
+
+function serializeElement (node, context, eventTarget) {
+  var c, i, l;
+  var name = node.nodeName.toLowerCase();
+
+  // opening tag
+  var r = '<' + name;
+
+  // attributes
+  for (i = 0, c = node.attributes, l = c.length; i < l; i++) {
+    r += ' ' + exports.serializeAttribute(c[i]);
+  }
+
+  r += '>';
+
+  // child nodes
+  r += exports.serializeNodeList(node.childNodes, context, null, eventTarget);
+
+  // closing tag, only for non-void elements
+  if (!voidElements[name]) {
+    r += '</' + name + '>';
+  }
+
+  return r;
+}
+
+/**
+ * Serialize a text node.
+ */
+
+function serializeText (node, opts) {
+  return encode(node.nodeValue, extend({
+    named: true,
+    special: { '<': true, '>': true, '&': true }
+  }, opts));
+}
+
+/**
+ * Serialize a comment node.
+ */
+
+function serializeComment (node) {
+  return '<!--' + node.nodeValue + '-->';
+}
+
+/**
+ * Serialize a Document node.
+ */
+
+function serializeDocument (node, context, eventTarget) {
+  return exports.serializeNodeList(node.childNodes, context, null, eventTarget);
+}
+
+/**
+ * Serialize a DOCTYPE node.
+ * See: http://stackoverflow.com/a/10162353
+ */
+
+function serializeDoctype (node) {
+  var r = '<!DOCTYPE ' + node.name;
+
+  if (node.publicId) {
+    r += ' PUBLIC "' + node.publicId + '"';
+  }
+
+  if (!node.publicId && node.systemId) {
+    r += ' SYSTEM';
+  }
+
+  if (node.systemId) {
+    r += ' "' + node.systemId + '"';
+  }
+
+  r += '>';
+  return r;
+}
+
+/**
+ * Serialize a DocumentFragment instance.
+ */
+
+function serializeDocumentFragment (node, context, eventTarget) {
+  return exports.serializeNodeList(node.childNodes, context, null, eventTarget);
+}
+
+/**
+ * Serialize a NodeList/Array of nodes.
+ */
+
+function serializeNodeList (list, context, fn, eventTarget) {
+  var r = '';
+  for (var i = 0, l = list.length; i < l; i++) {
+    r += serialize(list[i], context, fn, eventTarget);
+  }
+  return r;
+}
+
+},{"custom-event":5,"ent/encode":7,"extend":9,"void-elements":11}],7:[function(require,module,exports){
+var punycode = require('punycode');
+var revEntities = require('./reversed.json');
+
+module.exports = encode;
+
+function encode (str, opts) {
+    if (typeof str !== 'string') {
+        throw new TypeError('Expected a String');
+    }
+    if (!opts) opts = {};
+
+    var numeric = true;
+    if (opts.named) numeric = false;
+    if (opts.numeric !== undefined) numeric = opts.numeric;
+
+    var special = opts.special || {
+        '"': true, "'": true,
+        '<': true, '>': true,
+        '&': true
+    };
+
+    var codePoints = punycode.ucs2.decode(str);
+    var chars = [];
+    for (var i = 0; i < codePoints.length; i++) {
+        var cc = codePoints[i];
+        var c = punycode.ucs2.encode([ cc ]);
+        var e = revEntities[cc];
+        if (e && (cc >= 127 || special[c]) && !numeric) {
+            chars.push('&' + (/;$/.test(e) ? e : e + ';'));
+        }
+        else if (cc < 32 || cc >= 127 || special[c]) {
+            chars.push('&#' + cc + ';');
+        }
+        else {
+            chars.push(c);
+        }
+    }
+    return chars.join('');
+}
+
+},{"./reversed.json":8,"punycode":10}],8:[function(require,module,exports){
+module.exports={
+    "9": "Tab;",
+    "10": "NewLine;",
+    "33": "excl;",
+    "34": "quot;",
+    "35": "num;",
+    "36": "dollar;",
+    "37": "percnt;",
+    "38": "amp;",
+    "39": "apos;",
+    "40": "lpar;",
+    "41": "rpar;",
+    "42": "midast;",
+    "43": "plus;",
+    "44": "comma;",
+    "46": "period;",
+    "47": "sol;",
+    "58": "colon;",
+    "59": "semi;",
+    "60": "lt;",
+    "61": "equals;",
+    "62": "gt;",
+    "63": "quest;",
+    "64": "commat;",
+    "91": "lsqb;",
+    "92": "bsol;",
+    "93": "rsqb;",
+    "94": "Hat;",
+    "95": "UnderBar;",
+    "96": "grave;",
+    "123": "lcub;",
+    "124": "VerticalLine;",
+    "125": "rcub;",
+    "160": "NonBreakingSpace;",
+    "161": "iexcl;",
+    "162": "cent;",
+    "163": "pound;",
+    "164": "curren;",
+    "165": "yen;",
+    "166": "brvbar;",
+    "167": "sect;",
+    "168": "uml;",
+    "169": "copy;",
+    "170": "ordf;",
+    "171": "laquo;",
+    "172": "not;",
+    "173": "shy;",
+    "174": "reg;",
+    "175": "strns;",
+    "176": "deg;",
+    "177": "pm;",
+    "178": "sup2;",
+    "179": "sup3;",
+    "180": "DiacriticalAcute;",
+    "181": "micro;",
+    "182": "para;",
+    "183": "middot;",
+    "184": "Cedilla;",
+    "185": "sup1;",
+    "186": "ordm;",
+    "187": "raquo;",
+    "188": "frac14;",
+    "189": "half;",
+    "190": "frac34;",
+    "191": "iquest;",
+    "192": "Agrave;",
+    "193": "Aacute;",
+    "194": "Acirc;",
+    "195": "Atilde;",
+    "196": "Auml;",
+    "197": "Aring;",
+    "198": "AElig;",
+    "199": "Ccedil;",
+    "200": "Egrave;",
+    "201": "Eacute;",
+    "202": "Ecirc;",
+    "203": "Euml;",
+    "204": "Igrave;",
+    "205": "Iacute;",
+    "206": "Icirc;",
+    "207": "Iuml;",
+    "208": "ETH;",
+    "209": "Ntilde;",
+    "210": "Ograve;",
+    "211": "Oacute;",
+    "212": "Ocirc;",
+    "213": "Otilde;",
+    "214": "Ouml;",
+    "215": "times;",
+    "216": "Oslash;",
+    "217": "Ugrave;",
+    "218": "Uacute;",
+    "219": "Ucirc;",
+    "220": "Uuml;",
+    "221": "Yacute;",
+    "222": "THORN;",
+    "223": "szlig;",
+    "224": "agrave;",
+    "225": "aacute;",
+    "226": "acirc;",
+    "227": "atilde;",
+    "228": "auml;",
+    "229": "aring;",
+    "230": "aelig;",
+    "231": "ccedil;",
+    "232": "egrave;",
+    "233": "eacute;",
+    "234": "ecirc;",
+    "235": "euml;",
+    "236": "igrave;",
+    "237": "iacute;",
+    "238": "icirc;",
+    "239": "iuml;",
+    "240": "eth;",
+    "241": "ntilde;",
+    "242": "ograve;",
+    "243": "oacute;",
+    "244": "ocirc;",
+    "245": "otilde;",
+    "246": "ouml;",
+    "247": "divide;",
+    "248": "oslash;",
+    "249": "ugrave;",
+    "250": "uacute;",
+    "251": "ucirc;",
+    "252": "uuml;",
+    "253": "yacute;",
+    "254": "thorn;",
+    "255": "yuml;",
+    "256": "Amacr;",
+    "257

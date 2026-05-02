@@ -1,0 +1,462 @@
+= function (staticSymbol, useSummaries) {
+            if (useSummaries === void 0) { useSummaries = true; }
+            if (staticSymbol.members.length) {
+                var baseSymbol = this.getStaticSymbol(staticSymbol.filePath, staticSymbol.name);
+                var baseImportAs = this.getImportAs(baseSymbol, useSummaries);
+                return baseImportAs ?
+                    this.getStaticSymbol(baseImportAs.filePath, baseImportAs.name, staticSymbol.members) :
+                    null;
+            }
+            var summarizedFileName = util_2.stripSummaryForJitFileSuffix(staticSymbol.filePath);
+            if (summarizedFileName !== staticSymbol.filePath) {
+                var summarizedName = util_2.stripSummaryForJitNameSuffix(staticSymbol.name);
+                var baseSymbol = this.getStaticSymbol(summarizedFileName, summarizedName, staticSymbol.members);
+                var baseImportAs = this.getImportAs(baseSymbol, useSummaries);
+                return baseImportAs ?
+                    this.getStaticSymbol(util_2.summaryForJitFileName(baseImportAs.filePath), util_2.summaryForJitName(baseImportAs.name), baseSymbol.members) :
+                    null;
+            }
+            var result = (useSummaries && this.summaryResolver.getImportAs(staticSymbol)) || null;
+            if (!result) {
+                result = this.importAs.get(staticSymbol);
+            }
+            return result;
+        };
+        /**
+         * getResourcePath produces the path to the original location of the symbol and should
+         * be used to determine the relative location of resource references recorded in
+         * symbol metadata.
+         */
+        StaticSymbolResolver.prototype.getResourcePath = function (staticSymbol) {
+            return this.symbolResourcePaths.get(staticSymbol) || staticSymbol.filePath;
+        };
+        /**
+         * getTypeArity returns the number of generic type parameters the given symbol
+         * has. If the symbol is not a type the result is null.
+         */
+        StaticSymbolResolver.prototype.getTypeArity = function (staticSymbol) {
+            // If the file is a factory/ngsummary file, don't resolve the symbol as doing so would
+            // cause the metadata for an factory/ngsummary file to be loaded which doesn't exist.
+            // All references to generated classes must include the correct arity whenever
+            // generating code.
+            if (util_2.isGeneratedFile(staticSymbol.filePath)) {
+                return null;
+            }
+            var resolvedSymbol = unwrapResolvedMetadata(this.resolveSymbol(staticSymbol));
+            while (resolvedSymbol && resolvedSymbol.metadata instanceof static_symbol_1.StaticSymbol) {
+                resolvedSymbol = unwrapResolvedMetadata(this.resolveSymbol(resolvedSymbol.metadata));
+            }
+            return (resolvedSymbol && resolvedSymbol.metadata && resolvedSymbol.metadata.arity) || null;
+        };
+        StaticSymbolResolver.prototype.getKnownModuleName = function (filePath) {
+            return this.knownFileNameToModuleNames.get(filePath) || null;
+        };
+        StaticSymbolResolver.prototype.recordImportAs = function (sourceSymbol, targetSymbol) {
+            sourceSymbol.assertNoMembers();
+            targetSymbol.assertNoMembers();
+            this.importAs.set(sourceSymbol, targetSymbol);
+        };
+        StaticSymbolResolver.prototype.recordModuleNameForFileName = function (fileName, moduleName) {
+            this.knownFileNameToModuleNames.set(fileName, moduleName);
+        };
+        /**
+         * Invalidate all information derived from the given file and return the
+         * static symbols contained in the file.
+         *
+         * @param fileName the file to invalidate
+         */
+        StaticSymbolResolver.prototype.invalidateFile = function (fileName) {
+            var e_1, _a;
+            this.metadataCache.delete(fileName);
+            var symbols = this.symbolFromFile.get(fileName);
+            if (!symbols) {
+                return [];
+            }
+            this.symbolFromFile.delete(fileName);
+            try {
+                for (var symbols_1 = tslib_1.__values(symbols), symbols_1_1 = symbols_1.next(); !symbols_1_1.done; symbols_1_1 = symbols_1.next()) {
+                    var symbol = symbols_1_1.value;
+                    this.resolvedSymbols.delete(symbol);
+                    this.importAs.delete(symbol);
+                    this.symbolResourcePaths.delete(symbol);
+                }
+            }
+            catch (e_1_1) { e_1 = { error: e_1_1 }; }
+            finally {
+                try {
+                    if (symbols_1_1 && !symbols_1_1.done && (_a = symbols_1.return)) _a.call(symbols_1);
+                }
+                finally { if (e_1) throw e_1.error; }
+            }
+            return symbols;
+        };
+        /** @internal */
+        StaticSymbolResolver.prototype.ignoreErrorsFor = function (cb) {
+            var recorder = this.errorRecorder;
+            this.errorRecorder = function () { };
+            try {
+                return cb();
+            }
+            finally {
+                this.errorRecorder = recorder;
+            }
+        };
+        StaticSymbolResolver.prototype._resolveSymbolMembers = function (staticSymbol) {
+            var members = staticSymbol.members;
+            var baseResolvedSymbol = this.resolveSymbol(this.getStaticSymbol(staticSymbol.filePath, staticSymbol.name));
+            if (!baseResolvedSymbol) {
+                return null;
+            }
+            var baseMetadata = unwrapResolvedMetadata(baseResolvedSymbol.metadata);
+            if (baseMetadata instanceof static_symbol_1.StaticSymbol) {
+                return new ResolvedStaticSymbol(staticSymbol, this.getStaticSymbol(baseMetadata.filePath, baseMetadata.name, members));
+            }
+            else if (baseMetadata && baseMetadata.__symbolic === 'class') {
+                if (baseMetadata.statics && members.length === 1) {
+                    return new ResolvedStaticSymbol(staticSymbol, baseMetadata.statics[members[0]]);
+                }
+            }
+            else {
+                var value = baseMetadata;
+                for (var i = 0; i < members.length && value; i++) {
+                    value = value[members[i]];
+                }
+                return new ResolvedStaticSymbol(staticSymbol, value);
+            }
+            return null;
+        };
+        StaticSymbolResolver.prototype._resolveSymbolFromSummary = function (staticSymbol) {
+            var summary = this.summaryResolver.resolveSummary(staticSymbol);
+            return summary ? new ResolvedStaticSymbol(staticSymbol, summary.metadata) : null;
+        };
+        /**
+         * getStaticSymbol produces a Type whose metadata is known but whose implementation is not loaded.
+         * All types passed to the StaticResolver should be pseudo-types returned by this method.
+         *
+         * @param declarationFile the absolute path of the file where the symbol is declared
+         * @param name the name of the type.
+         * @param members a symbol for a static member of the named type
+         */
+        StaticSymbolResolver.prototype.getStaticSymbol = function (declarationFile, name, members) {
+            return this.staticSymbolCache.get(declarationFile, name, members);
+        };
+        /**
+         * hasDecorators checks a file's metadata for the presence of decorators without evaluating the
+         * metadata.
+         *
+         * @param filePath the absolute path to examine for decorators.
+         * @returns true if any class in the file has a decorator.
+         */
+        StaticSymbolResolver.prototype.hasDecorators = function (filePath) {
+            var metadata = this.getModuleMetadata(filePath);
+            if (metadata['metadata']) {
+                return Object.keys(metadata['metadata']).some(function (metadataKey) {
+                    var entry = metadata['metadata'][metadataKey];
+                    return entry && entry.__symbolic === 'class' && entry.decorators;
+                });
+            }
+            return false;
+        };
+        StaticSymbolResolver.prototype.getSymbolsOf = function (filePath) {
+            var summarySymbols = this.summaryResolver.getSymbolsOf(filePath);
+            if (summarySymbols) {
+                return summarySymbols;
+            }
+            // Note: Some users use libraries that were not compiled with ngc, i.e. they don't
+            // have summaries, only .d.ts files, but `summaryResolver.isLibraryFile` returns true.
+            this._createSymbolsOf(filePath);
+            return this.symbolFromFile.get(filePath) || [];
+        };
+        StaticSymbolResolver.prototype._createSymbolsOf = function (filePath) {
+            var e_2, _a, e_3, _b;
+            var _this = this;
+            if (this.symbolFromFile.has(filePath)) {
+                return;
+            }
+            var resolvedSymbols = [];
+            var metadata = this.getModuleMetadata(filePath);
+            if (metadata['importAs']) {
+                // Index bundle indices should use the importAs module name defined
+                // in the bundle.
+                this.knownFileNameToModuleNames.set(filePath, metadata['importAs']);
+            }
+            // handle the symbols in one of the re-export location
+            if (metadata['exports']) {
+                var _loop_1 = function (moduleExport) {
+                    // handle the symbols in the list of explicitly re-exported symbols.
+                    if (moduleExport.export) {
+                        moduleExport.export.forEach(function (exportSymbol) {
+                            var symbolName;
+                            if (typeof exportSymbol === 'string') {
+                                symbolName = exportSymbol;
+                            }
+                            else {
+                                symbolName = exportSymbol.as;
+                            }
+                            symbolName = unescapeIdentifier(symbolName);
+                            var symName = symbolName;
+                            if (typeof exportSymbol !== 'string') {
+                                symName = unescapeIdentifier(exportSymbol.name);
+                            }
+                            var resolvedModule = _this.resolveModule(moduleExport.from, filePath);
+                            if (resolvedModule) {
+                                var targetSymbol = _this.getStaticSymbol(resolvedModule, symName);
+                                var sourceSymbol = _this.getStaticSymbol(filePath, symbolName);
+                                resolvedSymbols.push(_this.createExport(sourceSymbol, targetSymbol));
+                            }
+                        });
+                    }
+                    else {
+                        // handle the symbols via export * directives.
+                        var resolvedModule = this_1.resolveModule(moduleExport.from, filePath);
+                        if (resolvedModule) {
+                            var nestedExports = this_1.getSymbolsOf(resolvedModule);
+                            nestedExports.forEach(function (targetSymbol) {
+                                var sourceSymbol = _this.getStaticSymbol(filePath, targetSymbol.name);
+                                resolvedSymbols.push(_this.createExport(sourceSymbol, targetSymbol));
+                            });
+                        }
+                    }
+                };
+                var this_1 = this;
+                try {
+                    for (var _c = tslib_1.__values(metadata['exports']), _d = _c.next(); !_d.done; _d = _c.next()) {
+                        var moduleExport = _d.value;
+                        _loop_1(moduleExport);
+                    }
+                }
+                catch (e_2_1) { e_2 = { error: e_2_1 }; }
+                finally {
+                    try {
+                        if (_d && !_d.done && (_a = _c.return)) _a.call(_c);
+                    }
+                    finally { if (e_2) throw e_2.error; }
+                }
+            }
+            // handle the actual metadata. Has to be after the exports
+            // as there might be collisions in the names, and we want the symbols
+            // of the current module to win ofter reexports.
+            if (metadata['metadata']) {
+                // handle direct declarations of the symbol
+                var topLevelSymbolNames_1 = new Set(Object.keys(metadata['metadata']).map(unescapeIdentifier));
+                var origins_1 = metadata['origins'] || {};
+                Object.keys(metadata['metadata']).forEach(function (metadataKey) {
+                    var symbolMeta = metadata['metadata'][metadataKey];
+                    var name = unescapeIdentifier(metadataKey);
+                    var symbol = _this.getStaticSymbol(filePath, name);
+                    var origin = origins_1.hasOwnProperty(metadataKey) && origins_1[metadataKey];
+                    if (origin) {
+                        // If the symbol is from a bundled index, use the declaration location of the
+                        // symbol so relative references (such as './my.html') will be calculated
+                        // correctly.
+                        var originFilePath = _this.resolveModule(origin, filePath);
+                        if (!originFilePath) {
+                            _this.reportError(new Error("Couldn't resolve original symbol for " + origin + " from " + _this.host.getOutputName(filePath)));
+                        }
+                        else {
+                            _this.symbolResourcePaths.set(symbol, originFilePath);
+                        }
+                    }
+                    resolvedSymbols.push(_this.createResolvedSymbol(symbol, filePath, topLevelSymbolNames_1, symbolMeta));
+                });
+            }
+            var uniqueSymbols = new Set();
+            try {
+                for (var resolvedSymbols_1 = tslib_1.__values(resolvedSymbols), resolvedSymbols_1_1 = resolvedSymbols_1.next(); !resolvedSymbols_1_1.done; resolvedSymbols_1_1 = resolvedSymbols_1.next()) {
+                    var resolvedSymbol = resolvedSymbols_1_1.value;
+                    this.resolvedSymbols.set(resolvedSymbol.symbol, resolvedSymbol);
+                    uniqueSymbols.add(resolvedSymbol.symbol);
+                }
+            }
+            catch (e_3_1) { e_3 = { error: e_3_1 }; }
+            finally {
+                try {
+                    if (resolvedSymbols_1_1 && !resolvedSymbols_1_1.done && (_b = resolvedSymbols_1.return)) _b.call(resolvedSymbols_1);
+                }
+                finally { if (e_3) throw e_3.error; }
+            }
+            this.symbolFromFile.set(filePath, Array.from(uniqueSymbols));
+        };
+        StaticSymbolResolver.prototype.createResolvedSymbol = function (sourceSymbol, topLevelPath, topLevelSymbolNames, metadata) {
+            var _this = this;
+            // For classes that don't have Angular summaries / metadata,
+            // we only keep their arity, but nothing else
+            // (e.g. their constructor parameters).
+            // We do this to prevent introducing deep imports
+            // as we didn't generate .ngfactory.ts files with proper reexports.
+            var isTsFile = TS.test(sourceSymbol.filePath);
+            if (this.summaryResolver.isLibraryFile(sourceSymbol.filePath) && !isTsFile && metadata &&
+                metadata['__symbolic'] === 'class') {
+                var transformedMeta_1 = { __symbolic: 'class', arity: metadata.arity };
+                return new ResolvedStaticSymbol(sourceSymbol, transformedMeta_1);
+            }
+            var _originalFileMemo;
+            var getOriginalName = function () {
+                if (!_originalFileMemo) {
+                    // Guess what the original file name is from the reference. If it has a `.d.ts` extension
+                    // replace it with `.ts`. If it already has `.ts` just leave it in place. If it doesn't have
+                    // .ts or .d.ts, append `.ts'. Also, if it is in `node_modules`, trim the `node_module`
+                    // location as it is not important to finding the file.
+                    _originalFileMemo =
+                        _this.host.getOutputName(topLevelPath.replace(/((\.ts)|(\.d\.ts)|)$/, '.ts')
+                            .replace(/^.*node_modules[/\\]/, ''));
+                }
+                return _originalFileMemo;
+            };
+            var self = this;
+            var ReferenceTransformer = /** @class */ (function (_super) {
+                tslib_1.__extends(ReferenceTransformer, _super);
+                function ReferenceTransformer() {
+                    return _super !== null && _super.apply(this, arguments) || this;
+                }
+                ReferenceTransformer.prototype.visitStringMap = function (map, functionParams) {
+                    var symbolic = map['__symbolic'];
+                    if (symbolic === 'function') {
+                        var oldLen = functionParams.length;
+                        functionParams.push.apply(functionParams, tslib_1.__spread((map['parameters'] || [])));
+                        var result = _super.prototype.visitStringMap.call(this, map, functionParams);
+                        functionParams.length = oldLen;
+                        return result;
+                    }
+                    else if (symbolic === 'reference') {
+                        var module = map['module'];
+                        var name_1 = map['name'] ? unescapeIdentifier(map['name']) : map['name'];
+                        if (!name_1) {
+                            return null;
+                        }
+                        var filePath = void 0;
+                        if (module) {
+                            filePath = self.resolveModule(module, sourceSymbol.filePath);
+                            if (!filePath) {
+                                return {
+                                    __symbolic: 'error',
+                                    message: "Could not resolve " + module + " relative to " + self.host.getMetadataFor(sourceSymbol.filePath) + ".",
+                                    line: map['line'],
+                                    character: map['character'],
+                                    fileName: getOriginalName()
+                                };
+                            }
+                            return {
+                                __symbolic: 'resolved',
+                                symbol: self.getStaticSymbol(filePath, name_1),
+                                line: map['line'],
+                                character: map['character'],
+                                fileName: getOriginalName()
+                            };
+                        }
+                        else if (functionParams.indexOf(name_1) >= 0) {
+                            // reference to a function parameter
+                            return { __symbolic: 'reference', name: name_1 };
+                        }
+                        else {
+                            if (topLevelSymbolNames.has(name_1)) {
+                                return self.getStaticSymbol(topLevelPath, name_1);
+                            }
+                            // ambient value
+                            null;
+                        }
+                    }
+                    else if (symbolic === 'error') {
+                        return tslib_1.__assign(tslib_1.__assign({}, map), { fileName: getOriginalName() });
+                    }
+                    else {
+                        return _super.prototype.visitStringMap.call(this, map, functionParams);
+                    }
+                };
+                return ReferenceTransformer;
+            }(util_1.ValueTransformer));
+            var transformedMeta = util_1.visitValue(metadata, new ReferenceTransformer(), []);
+            var unwrappedTransformedMeta = unwrapResolvedMetadata(transformedMeta);
+            if (unwrappedTransformedMeta instanceof static_symbol_1.StaticSymbol) {
+                return this.createExport(sourceSymbol, unwrappedTransformedMeta);
+            }
+            return new ResolvedStaticSymbol(sourceSymbol, transformedMeta);
+        };
+        StaticSymbolResolver.prototype.createExport = function (sourceSymbol, targetSymbol) {
+            sourceSymbol.assertNoMembers();
+            targetSymbol.assertNoMembers();
+            if (this.summaryResolver.isLibraryFile(sourceSymbol.filePath) &&
+                this.summaryResolver.isLibraryFile(targetSymbol.filePath)) {
+                // This case is for an ng library importing symbols from a plain ts library
+                // transitively.
+                // Note: We rely on the fact that we discover symbols in the direction
+                // from source files to library files
+                this.importAs.set(targetSymbol, this.getImportAs(sourceSymbol) || sourceSymbol);
+            }
+            return new ResolvedStaticSymbol(sourceSymbol, targetSymbol);
+        };
+        StaticSymbolResolver.prototype.reportError = function (error, context, path) {
+            if (this.errorRecorder) {
+                this.errorRecorder(error, (context && context.filePath) || path);
+            }
+            else {
+                throw error;
+            }
+        };
+        /**
+         * @param module an absolute path to a module file.
+         */
+        StaticSymbolResolver.prototype.getModuleMetadata = function (module) {
+            var moduleMetadata = this.metadataCache.get(module);
+            if (!moduleMetadata) {
+                var moduleMetadatas = this.host.getMetadataFor(module);
+                if (moduleMetadatas) {
+                    var maxVersion_1 = -1;
+                    moduleMetadatas.forEach(function (md) {
+                        if (md && md['version'] > maxVersion_1) {
+                            maxVersion_1 = md['version'];
+                            moduleMetadata = md;
+                        }
+                    });
+                }
+                if (!moduleMetadata) {
+                    moduleMetadata =
+                        { __symbolic: 'module', version: SUPPORTED_SCHEMA_VERSION, module: module, metadata: {} };
+                }
+                if (moduleMetadata['version'] != SUPPORTED_SCHEMA_VERSION) {
+                    var errorMessage = moduleMetadata['version'] == 2 ?
+                        "Unsupported metadata version " + moduleMetadata['version'] + " for module " + module + ". This module should be compiled with a newer version of ngc" :
+                        "Metadata version mismatch for module " + this.host.getOutputName(module) + ", found version " + moduleMetadata['version'] + ", expected " + SUPPORTED_SCHEMA_VERSION;
+                    this.reportError(new Error(errorMessage));
+                }
+                this.metadataCache.set(module, moduleMetadata);
+            }
+            return moduleMetadata;
+        };
+        StaticSymbolResolver.prototype.getSymbolByModule = function (module, symbolName, containingFile) {
+            var filePath = this.resolveModule(module, containingFile);
+            if (!filePath) {
+                this.reportError(new Error("Could not resolve module " + module + (containingFile ? ' relative to ' +
+                    this.host.getOutputName(containingFile) : '')));
+                return this.getStaticSymbol("ERROR:" + module, symbolName);
+            }
+            return this.getStaticSymbol(filePath, symbolName);
+        };
+        StaticSymbolResolver.prototype.resolveModule = function (module, containingFile) {
+            try {
+                return this.host.moduleNameToFileName(module, containingFile);
+            }
+            catch (e) {
+                console.error("Could not resolve module '" + module + "' relative to file " + containingFile);
+                this.reportError(e, undefined, containingFile);
+            }
+            return null;
+        };
+        return StaticSymbolResolver;
+    }());
+    exports.StaticSymbolResolver = StaticSymbolResolver;
+    // Remove extra underscore from escaped identifier.
+    // See https://github.com/Microsoft/TypeScript/blob/master/src/compiler/utilities.ts
+    function unescapeIdentifier(identifier) {
+        return identifier.startsWith('___') ? identifier.substr(1) : identifier;
+    }
+    exports.unescapeIdentifier = unescapeIdentifier;
+    function unwrapResolvedMetadata(metadata) {
+        if (metadata && metadata.__symbolic === 'resolved') {
+            return metadata.symbol;
+        }
+        return metadata;
+    }
+    exports.unwrapResolvedMetadata = unwrapResolvedMetadata;
+});
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJmaWxlIjoic3RhdGljX3N5bWJvbF9yZXNvbHZlci5qcyIsInNvdXJjZVJvb3QiOiIiLCJzb3VyY2VzIjpbIi4uLy4uLy4uLy4uLy4uLy4uLy4uL3BhY2thZ2VzL2NvbXBpbGVyL3NyYy9hb3Qvc3RhdGljX3N5bWJvbF9yZXNvbHZlci50cyJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiQUFBQTs7Ozs7O0dBTUc7Ozs7Ozs7Ozs7Ozs7SUFHSCxtREFBcUQ7SUFFckQseUVBQWdFO0lBQ2hFLHVEQUE2STtJQUU3SSxJQUFNLEVBQUUsR0FBRyx3QkFBd0IsQ0FBQztJQUVwQztRQUNFLDhCQUFtQixNQUFvQixFQUFTLFFBQWE7WUFBMUMsV0FBTSxHQUFOLE1BQU0sQ0FBYztZQUFTLGFBQVEsR0FBUixRQUFRLENBQUs7UUFBRyxDQUFDO1FBQ25FLDJCQUFDO0lBQUQsQ0FBQyxBQUZELElBRUM7SUFGWSxvREFBb0I7SUFtQ2pDLElBQU0sd0JBQXdCLEdBQUcsQ0FBQyxDQUFDO0lBRW5DOzs7Ozs7O09BT0c7SUFDSDtRQVVFLDhCQUNZLElBQThCLEVBQVUsaUJBQW9DLEVBQzVFLGVBQThDLEVBQzlDLGFBQXVEO1lBRnZELFNBQUksR0FBSixJQUFJLENBQTBCO1lBQVUsc0JBQWlCLEdBQWpCLGlCQUFpQixDQUFtQjtZQUM1RSxvQkFBZSxHQUFmLGVBQWUsQ0FBK0I7WUFDOUMsa0JBQWEsR0FBYixhQUFhLENBQTBDO1lBWjNELGtCQUFhLEdBQUcsSUFBSSxHQUFHLEVBQWdDLENBQUM7WUFDaEUsOERBQThEO1lBQ3RELG9CQUFlLEdBQUcsSUFBSSxHQUFHLEVBQXNDLENBQUM7WUFDeEUsOERBQThEO1lBQ3RELGFBQVEsR0FBRyxJQUFJLEdBQUcsRUFBOEIsQ0FBQztZQUNqRCx3QkFBbUIsR0FBRyxJQUFJLEdBQUcsRUFBd0IsQ0FBQztZQUN0RCxtQkFBYyxHQUFHLElBQUksR0FBRyxFQUEwQixDQUFDO1lBQ25ELCtCQUEwQixHQUFHLElBQUksR0FBRyxFQUFrQixDQUFDO1FBS08sQ0FBQztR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

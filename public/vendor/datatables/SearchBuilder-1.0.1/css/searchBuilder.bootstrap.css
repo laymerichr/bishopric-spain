@@ -1,0 +1,164 @@
+                 if (nestedContext === context) {
+                        // If the context hasn't changed let the exception propagate unmodified.
+                        return simplifyInContext(nestedContext, value, depth + 1, references);
+                    }
+                    try {
+                        return simplifyInContext(nestedContext, value, depth + 1, references);
+                    }
+                    catch (e) {
+                        if (isMetadataError(e)) {
+                            // Propagate the message text up but add a message to the chain that explains how we got
+                            // here.
+                            // e.chain implies e.symbol
+                            var summaryMsg = e.chain ? 'references \'' + e.symbol.name + '\'' : errorSummary(e);
+                            var summary = "'" + nestedContext.name + "' " + summaryMsg;
+                            var chain = { message: summary, position: e.position, next: e.chain };
+                            // TODO(chuckj): retrieve the position information indirectly from the collectors node
+                            // map if the metadata is from a .ts file.
+                            self.error({
+                                message: e.message,
+                                advise: e.advise,
+                                context: e.context, chain: chain,
+                                symbol: nestedContext
+                            }, context);
+                        }
+                        else {
+                            // It is probably an internal error.
+                            throw e;
+                        }
+                    }
+                }
+                function simplifyCall(functionSymbol, targetFunction, args, targetExpression) {
+                    if (targetFunction && targetFunction['__symbolic'] == 'function') {
+                        if (calling.get(functionSymbol)) {
+                            self.error({
+                                message: 'Recursion is not supported',
+                                summary: "called '" + functionSymbol.name + "' recursively",
+                                value: targetFunction
+                            }, functionSymbol);
+                        }
+                        try {
+                            var value_1 = targetFunction['value'];
+                            if (value_1 && (depth != 0 || value_1.__symbolic != 'error')) {
+                                var parameters = targetFunction['parameters'];
+                                var defaults = targetFunction.defaults;
+                                args = args.map(function (arg) { return simplifyNested(context, arg); })
+                                    .map(function (arg) { return shouldIgnore(arg) ? undefined : arg; });
+                                if (defaults && defaults.length > args.length) {
+                                    args.push.apply(args, tslib_1.__spread(defaults.slice(args.length).map(function (value) { return simplify(value); })));
+                                }
+                                calling.set(functionSymbol, true);
+                                var functionScope = BindingScope.build();
+                                for (var i = 0; i < parameters.length; i++) {
+                                    functionScope.define(parameters[i], args[i]);
+                                }
+                                var oldScope = scope;
+                                var result_1;
+                                try {
+                                    scope = functionScope.done();
+                                    result_1 = simplifyNested(functionSymbol, value_1);
+                                }
+                                finally {
+                                    scope = oldScope;
+                                }
+                                return result_1;
+                            }
+                        }
+                        finally {
+                            calling.delete(functionSymbol);
+                        }
+                    }
+                    if (depth === 0) {
+                        // If depth is 0 we are evaluating the top level expression that is describing element
+                        // decorator. In this case, it is a decorator we don't understand, such as a custom
+                        // non-angular decorator, and we should just ignore it.
+                        return IGNORE;
+                    }
+                    var position = undefined;
+                    if (targetExpression && targetExpression.__symbolic == 'resolved') {
+                        var line = targetExpression.line;
+                        var character = targetExpression.character;
+                        var fileName = targetExpression.fileName;
+                        if (fileName != null && line != null && character != null) {
+                            position = { fileName: fileName, line: line, column: character };
+                        }
+                    }
+                    self.error({
+                        message: FUNCTION_CALL_NOT_SUPPORTED,
+                        context: functionSymbol,
+                        value: targetFunction, position: position
+                    }, context);
+                }
+                function simplify(expression) {
+                    var e_3, _a, e_4, _b;
+                    if (isPrimitive(expression)) {
+                        return expression;
+                    }
+                    if (Array.isArray(expression)) {
+                        var result_2 = [];
+                        try {
+                            for (var _c = tslib_1.__values(expression), _d = _c.next(); !_d.done; _d = _c.next()) {
+                                var item = _d.value;
+                                // Check for a spread expression
+                                if (item && item.__symbolic === 'spread') {
+                                    // We call with references as 0 because we require the actual value and cannot
+                                    // tolerate a reference here.
+                                    var spreadArray = simplifyEagerly(item.expression);
+                                    if (Array.isArray(spreadArray)) {
+                                        try {
+                                            for (var spreadArray_1 = (e_4 = void 0, tslib_1.__values(spreadArray)), spreadArray_1_1 = spreadArray_1.next(); !spreadArray_1_1.done; spreadArray_1_1 = spreadArray_1.next()) {
+                                                var spreadItem = spreadArray_1_1.value;
+                                                result_2.push(spreadItem);
+                                            }
+                                        }
+                                        catch (e_4_1) { e_4 = { error: e_4_1 }; }
+                                        finally {
+                                            try {
+                                                if (spreadArray_1_1 && !spreadArray_1_1.done && (_b = spreadArray_1.return)) _b.call(spreadArray_1);
+                                            }
+                                            finally { if (e_4) throw e_4.error; }
+                                        }
+                                        continue;
+                                    }
+                                }
+                                var value_2 = simplify(item);
+                                if (shouldIgnore(value_2)) {
+                                    continue;
+                                }
+                                result_2.push(value_2);
+                            }
+                        }
+                        catch (e_3_1) { e_3 = { error: e_3_1 }; }
+                        finally {
+                            try {
+                                if (_d && !_d.done && (_a = _c.return)) _a.call(_c);
+                            }
+                            finally { if (e_3) throw e_3.error; }
+                        }
+                        return result_2;
+                    }
+                    if (expression instanceof static_symbol_1.StaticSymbol) {
+                        // Stop simplification at builtin symbols or if we are in a reference context and
+                        // the symbol doesn't have members.
+                        if (expression === self.injectionToken || self.conversionMap.has(expression) ||
+                            (references > 0 && !expression.members.length)) {
+                            return expression;
+                        }
+                        else {
+                            var staticSymbol = expression;
+                            var declarationValue = resolveReferenceValue(staticSymbol);
+                            if (declarationValue != null) {
+                                return simplifyNested(staticSymbol, declarationValue);
+                            }
+                            else {
+                                return staticSymbol;
+                            }
+                        }
+                    }
+                    if (expression) {
+                        if (expression['__symbolic']) {
+                            var staticSymbol = void 0;
+                            switch (expression['__symbolic']) {
+                                case 'binop':
+                                    var left = simplify(expression['left']);
+                          

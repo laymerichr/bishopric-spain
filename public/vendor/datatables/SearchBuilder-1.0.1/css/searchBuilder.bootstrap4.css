@@ -1,0 +1,159 @@
+';
+    var LAMBDA_NOT_SUPPORTED = 'Lambda not supported';
+    function expandedMessage(message, context) {
+        switch (message) {
+            case REFERENCE_TO_NONEXPORTED_CLASS:
+                if (context && context.className) {
+                    return "References to a non-exported class are not supported in decorators but " + context.className + " was referenced.";
+                }
+                break;
+            case VARIABLE_NOT_INITIALIZED:
+                return 'Only initialized variables and constants can be referenced in decorators because the value of this variable is needed by the template compiler';
+            case DESTRUCTURE_NOT_SUPPORTED:
+                return 'Referencing an exported destructured variable or constant is not supported in decorators and this value is needed by the template compiler';
+            case COULD_NOT_RESOLVE_TYPE:
+                if (context && context.typeName) {
+                    return "Could not resolve type " + context.typeName;
+                }
+                break;
+            case FUNCTION_CALL_NOT_SUPPORTED:
+                if (context && context.name) {
+                    return "Function calls are not supported in decorators but '" + context.name + "' was called";
+                }
+                return 'Function calls are not supported in decorators';
+            case REFERENCE_TO_LOCAL_SYMBOL:
+                if (context && context.name) {
+                    return "Reference to a local (non-exported) symbols are not supported in decorators but '" + context.name + "' was referenced";
+                }
+                break;
+            case LAMBDA_NOT_SUPPORTED:
+                return "Function expressions are not supported in decorators";
+        }
+        return message;
+    }
+    function messageAdvise(message, context) {
+        switch (message) {
+            case REFERENCE_TO_NONEXPORTED_CLASS:
+                if (context && context.className) {
+                    return "Consider exporting '" + context.className + "'";
+                }
+                break;
+            case DESTRUCTURE_NOT_SUPPORTED:
+                return 'Consider simplifying to avoid destructuring';
+            case REFERENCE_TO_LOCAL_SYMBOL:
+                if (context && context.name) {
+                    return "Consider exporting '" + context.name + "'";
+                }
+                break;
+            case LAMBDA_NOT_SUPPORTED:
+                return "Consider changing the function expression into an exported function";
+        }
+        return undefined;
+    }
+    function errorSummary(error) {
+        if (error.summary) {
+            return error.summary;
+        }
+        switch (error.message) {
+            case REFERENCE_TO_NONEXPORTED_CLASS:
+                if (error.context && error.context.className) {
+                    return "references non-exported class " + error.context.className;
+                }
+                break;
+            case VARIABLE_NOT_INITIALIZED:
+                return 'is not initialized';
+            case DESTRUCTURE_NOT_SUPPORTED:
+                return 'is a destructured variable';
+            case COULD_NOT_RESOLVE_TYPE:
+                return 'could not be resolved';
+            case FUNCTION_CALL_NOT_SUPPORTED:
+                if (error.context && error.context.name) {
+                    return "calls '" + error.context.name + "'";
+                }
+                return "calls a function";
+            case REFERENCE_TO_LOCAL_SYMBOL:
+                if (error.context && error.context.name) {
+                    return "references local variable " + error.context.name;
+                }
+                return "references a local variable";
+        }
+        return 'contains the error';
+    }
+    function mapStringMap(input, transform) {
+        if (!input)
+            return {};
+        var result = {};
+        Object.keys(input).forEach(function (key) {
+            var value = transform(input[key], key);
+            if (!shouldIgnore(value)) {
+                if (HIDDEN_KEY.test(key)) {
+                    Object.defineProperty(result, key, { enumerable: false, configurable: true, value: value });
+                }
+                else {
+                    result[key] = value;
+                }
+            }
+        });
+        return result;
+    }
+    function isPrimitive(o) {
+        return o === null || (typeof o !== 'function' && typeof o !== 'object');
+    }
+    var BindingScope = /** @class */ (function () {
+        function BindingScope() {
+        }
+        BindingScope.build = function () {
+            var current = new Map();
+            return {
+                define: function (name, value) {
+                    current.set(name, value);
+                    return this;
+                },
+                done: function () {
+                    return current.size > 0 ? new PopulatedScope(current) : BindingScope.empty;
+                }
+            };
+        };
+        BindingScope.missing = {};
+        BindingScope.empty = { resolve: function (name) { return BindingScope.missing; } };
+        return BindingScope;
+    }());
+    var PopulatedScope = /** @class */ (function (_super) {
+        tslib_1.__extends(PopulatedScope, _super);
+        function PopulatedScope(bindings) {
+            var _this = _super.call(this) || this;
+            _this.bindings = bindings;
+            return _this;
+        }
+        PopulatedScope.prototype.resolve = function (name) {
+            return this.bindings.has(name) ? this.bindings.get(name) : BindingScope.missing;
+        };
+        return PopulatedScope;
+    }(BindingScope));
+    function formatMetadataMessageChain(chain, advise) {
+        var expanded = expandedMessage(chain.message, chain.context);
+        var nesting = chain.symbol ? " in '" + chain.symbol.name + "'" : '';
+        var message = "" + expanded + nesting;
+        var position = chain.position;
+        var next = chain.next ?
+            formatMetadataMessageChain(chain.next, advise) :
+            advise ? { message: advise } : undefined;
+        return { message: message, position: position, next: next ? [next] : undefined };
+    }
+    function formatMetadataError(e, context) {
+        if (isMetadataError(e)) {
+            // Produce a formatted version of the and leaving enough information in the original error
+            // to recover the formatting information to eventually produce a diagnostic error message.
+            var position = e.position;
+            var chain = {
+                message: "Error during template compile of '" + context.name + "'",
+                position: position,
+                next: { message: e.message, next: e.chain, context: e.context, symbol: e.symbol }
+            };
+            var advise = e.advise || messageAdvise(e.message, e.context);
+            return formatted_error_1.formattedError(formatMetadataMessageChain(chain, advise));
+        }
+        return e;
+    }
+});
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJmaWxlIjoic3RhdGljX3JlZmxlY3Rvci5qcyIsInNvdXJjZVJvb3QiOiIiLCJzb3VyY2VzIjpbIi4uLy4uLy4uLy4uLy4uLy4uLy4uL3BhY2thZ2VzL2NvbXBpbGVyL3NyYy9hb3Qvc3RhdGljX3JlZmxlY3Rvci50cyJdLCJuYW1lcyI6W10sIm1hcHBpbmdzIjoiQUFBQTs7Ozs7O0dBTUc7Ozs7Ozs7Ozs7Ozs7SUFFSCwyRUFBdUQ7SUFFdkQsbURBQWlXO0lBR2pXLG1EQUFvQztJQUVwQyw2RUFBd0U7SUFDeEUseUVBQTZDO0lBRzdDLElBQU0sWUFBWSxHQUFHLGVBQWUsQ0FBQztJQUNyQyxJQUFNLGNBQWMsR0FBRyxpQkFBaUIsQ0FBQztJQUV6QyxJQUFNLFVBQVUsR0FBRyxVQUFVLENBQUM7SUFFOUIsSUFBTSxNQUFNLEdBQUc7UUFDYixVQUFVLEVBQUUsUUFBUTtLQUNyQixDQUFDO0lBRUYsSUFBTSxTQUFTLEdBQUcsVUFBVSxDQUFDO0lBQzdCLElBQU0sT0FBTyxHQUFHLFNBQVMsQ0FBQztJQUMxQixJQUFNLGFBQWEsR0FBRyxJQUFJLEdBQUcsQ0FBQyxDQUFDLFNBQVMsRUFBRSxZQUFZLEVBQUUsTUFBTSxFQUFFLElBQUksRUFBRSxjQUFjLENBQUMsQ0FBQyxDQUFDO0lBQ3ZGLElBQU0saUJBQWlCLEdBQUcsV0FBVyxDQUFDO0lBQ3RDLElBQU0sTUFBTSxHQUFHLE9BQU8sQ0FBQztJQUV2QixTQUFTLFlBQVksQ0FBQyxLQUFVO1FBQzlCLE9BQU8sS0FBSyxJQUFJLEtBQUssQ0FBQyxVQUFVLElBQUksUUFBUSxDQUFDO0lBQy9DLENBQUM7SUFFRDs7O09BR0c7SUFDSDtRQW9CRSx5QkFDWSxlQUE4QyxFQUM5QyxjQUFvQyxFQUM1QyxvQkFBd0UsRUFDeEUsc0JBQXdFLEVBQ2hFLGFBQXVEO1lBTG5FLGlCQW1CQztZQWhCRyxxQ0FBQSxFQUFBLHlCQUF3RTtZQUN4RSx1Q0FBQSxFQUFBLDJCQUF3RTtZQUhoRSxvQkFBZSxHQUFmLGVBQWUsQ0FBK0I7WUFDOUMsbUJBQWMsR0FBZCxjQUFjLENBQXNCO1lBR3BDLGtCQUFhLEdBQWIsYUFBYSxDQUEwQztZQXhCM0Qsb0JBQWUsR0FBRyxJQUFJLEdBQUcsRUFBdUIsQ0FBQztZQUNqRCwyQkFBc0IsR0FBRyxJQUFJLEdBQUcsRUFBdUIsQ0FBQztZQUN4RCxrQkFBYSxHQUFHLElBQUksR0FBRyxFQUF3QyxDQUFDO1lBQ2hFLG1CQUFjLEdBQUcsSUFBSSxHQUFHLEVBQXVCLENBQUM7WUFDaEQsZ0JBQVcsR0FBRyxJQUFJLEdBQUcsRUFBMEMsQ0FBQztZQUNoRSxnQkFBVyxHQUFHLElBQUksR0FBRyxFQUEwQixDQUFDO1lBQ2hELGtCQUFhLEdBQUcsSUFBSSxHQUFHLEVBQTZELENBQUM7WUFDckYsK0JBQTBCLEdBQUcsSUFBSSxHQUFHLEVBQXdCLENBQUM7WUFTN0QsNENBQXVDLEdBQzNDLElBQUksR0FBRyxFQUE4QyxDQUFDO1lBUXhELElBQUksQ0FBQyx1QkFBdUIsRUFBRSxDQUFDO1lBQy9CLG9CQUFvQixDQUFDLE9BQU8sQ0FDeEIsVUFBQyxFQUFFLElBQUssT0FBQSxLQUFJLENBQUMsK0JBQStCLENBQ3hDLEtBQUksQ0FBQyxlQUFlLENBQUMsRUFBRSxDQUFDLFFBQVEsRUFBRSxFQUFFLENBQUMsSUFBSSxDQUFDLEVBQUUsRUFBRSxDQUFDLElBQUksQ0FBQyxFQURoRCxDQUNnRCxDQUFDLENBQUM7WUFDOUQsc0JBQXNCLENBQUMsT0FBTyxDQUMxQixVQUFDLEVBQUUsSUFBSyxPQUFBLEtBQUksQ0FBQyxpQkFBaUIsQ0FBQyxLQUFJLENBQUMsZUFBZSxDQUFDLEVBQUUsQ0FBQyxRQUFRLEVBQUUsRUFBRSxDQUFDLElBQUksQ0FBQyxFQUFFLEVBQUUsQ0FBQyxFQUFFLENBQUMsRUFBekUsQ0FBeUUsQ0FBQyxDQUFDO1lBQ3ZGLElBQUksQ0FBQyx1Q0FBdUMsQ0FBQyxHQUFHLENBQzVDLHFDQUFrQixDQUFDLFNBQVMsRUFBRSxDQUFDLHNCQUFlLEVBQUUsc0JBQWUsQ0FBQyxDQUFDLENBQUM7WUFDdEUsSUFBSSxDQUFDLHVDQUF1QyxDQUFDLEdBQUcsQ0FBQyxxQ0FBa0IsQ0FBQyxJQUFJLEVBQUUsQ0FBQyxpQkFBVSxDQUFDLENBQUMsQ0FBQztZQUN4RixJQUFJLENBQUMsdUNBQXVDLENBQUMsR0FBRyxDQUFDLHFDQUFrQixDQUFDLFFBQVEsRUFBRSxDQUFDLHFCQUFjLENBQUMsQ0FBQyxDQUFDO1lBQ2hHLElBQUksQ0FBQyx1Q0FBdUMsQ0FBQyxHQUFHLENBQzVDLHFDQUFrQixDQUFDLFVBQVUsRUFDN0IsQ0FBQyx1QkFBZ0IsRUFBRSxpQkFBVSxFQUFFLHNCQU

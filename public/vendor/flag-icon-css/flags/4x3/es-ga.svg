@@ -1,0 +1,829 @@
+554432 /* ComponentView */)) {
+        return;
+    }
+    for (let i = 0; i < def.nodes.length; i++) {
+        /** @type {?} */
+        const nodeDef = def.nodes[i];
+        if (nodeDef.flags & 33554432 /* ComponentView */) {
+            // a leaf
+            callViewAction(asElementData(view, i).componentView, action);
+        }
+        else if ((nodeDef.childFlags & 33554432 /* ComponentView */) === 0) {
+            // a parent with leafs
+            // no child is a component,
+            // then skip the children
+            i += nodeDef.childCount;
+        }
+    }
+}
+/**
+ * @param {?} view
+ * @param {?} action
+ * @return {?}
+ */
+function execEmbeddedViewsAction(view, action) {
+    /** @type {?} */
+    const def = view.def;
+    if (!(def.nodeFlags & 16777216 /* EmbeddedViews */)) {
+        return;
+    }
+    for (let i = 0; i < def.nodes.length; i++) {
+        /** @type {?} */
+        const nodeDef = def.nodes[i];
+        if (nodeDef.flags & 16777216 /* EmbeddedViews */) {
+            // a leaf
+            /** @type {?} */
+            const embeddedViews = (/** @type {?} */ (asElementData(view, i).viewContainer))._embeddedViews;
+            for (let k = 0; k < embeddedViews.length; k++) {
+                callViewAction(embeddedViews[k], action);
+            }
+        }
+        else if ((nodeDef.childFlags & 16777216 /* EmbeddedViews */) === 0) {
+            // a parent with leafs
+            // no child is a component,
+            // then skip the children
+            i += nodeDef.childCount;
+        }
+    }
+}
+/**
+ * @param {?} view
+ * @param {?} action
+ * @return {?}
+ */
+function callViewAction(view, action) {
+    /** @type {?} */
+    const viewState = view.state;
+    switch (action) {
+        case ViewAction.CheckNoChanges:
+            if ((viewState & 128 /* Destroyed */) === 0) {
+                if ((viewState & 12 /* CatDetectChanges */) === 12 /* CatDetectChanges */) {
+                    checkNoChangesView(view);
+                }
+                else if (viewState & 64 /* CheckProjectedViews */) {
+                    execProjectedViewsAction(view, ViewAction.CheckNoChangesProjectedViews);
+                }
+            }
+            break;
+        case ViewAction.CheckNoChangesProjectedViews:
+            if ((viewState & 128 /* Destroyed */) === 0) {
+                if (viewState & 32 /* CheckProjectedView */) {
+                    checkNoChangesView(view);
+                }
+                else if (viewState & 64 /* CheckProjectedViews */) {
+                    execProjectedViewsAction(view, action);
+                }
+            }
+            break;
+        case ViewAction.CheckAndUpdate:
+            if ((viewState & 128 /* Destroyed */) === 0) {
+                if ((viewState & 12 /* CatDetectChanges */) === 12 /* CatDetectChanges */) {
+                    checkAndUpdateView(view);
+                }
+                else if (viewState & 64 /* CheckProjectedViews */) {
+                    execProjectedViewsAction(view, ViewAction.CheckAndUpdateProjectedViews);
+                }
+            }
+            break;
+        case ViewAction.CheckAndUpdateProjectedViews:
+            if ((viewState & 128 /* Destroyed */) === 0) {
+                if (viewState & 32 /* CheckProjectedView */) {
+                    checkAndUpdateView(view);
+                }
+                else if (viewState & 64 /* CheckProjectedViews */) {
+                    execProjectedViewsAction(view, action);
+                }
+            }
+            break;
+        case ViewAction.Destroy:
+            // Note: destroyView recurses over all views,
+            // so we don't need to special case projected views here.
+            destroyView(view);
+            break;
+        case ViewAction.CreateViewNodes:
+            createViewNodes(view);
+            break;
+    }
+}
+/**
+ * @param {?} view
+ * @param {?} action
+ * @return {?}
+ */
+function execProjectedViewsAction(view, action) {
+    execEmbeddedViewsAction(view, action);
+    execComponentViewsAction(view, action);
+}
+/**
+ * @param {?} view
+ * @param {?} queryFlags
+ * @param {?} staticDynamicQueryFlag
+ * @param {?} checkType
+ * @return {?}
+ */
+function execQueriesAction(view, queryFlags, staticDynamicQueryFlag, checkType) {
+    if (!(view.def.nodeFlags & queryFlags) || !(view.def.nodeFlags & staticDynamicQueryFlag)) {
+        return;
+    }
+    /** @type {?} */
+    const nodeCount = view.def.nodes.length;
+    for (let i = 0; i < nodeCount; i++) {
+        /** @type {?} */
+        const nodeDef = view.def.nodes[i];
+        if ((nodeDef.flags & queryFlags) && (nodeDef.flags & staticDynamicQueryFlag)) {
+            Services.setCurrentNode(view, nodeDef.nodeIndex);
+            switch (checkType) {
+                case 0 /* CheckAndUpdate */:
+                    checkAndUpdateQuery(view, nodeDef);
+                    break;
+                case 1 /* CheckNoChanges */:
+                    checkNoChangesQuery(view, nodeDef);
+                    break;
+            }
+        }
+        if (!(nodeDef.childFlags & queryFlags) || !(nodeDef.childFlags & staticDynamicQueryFlag)) {
+            // no child has a matching query
+            // then skip the children
+            i += nodeDef.childCount;
+        }
+    }
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/view/services.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/** @type {?} */
+let initialized = false;
+/**
+ * @return {?}
+ */
+function initServicesIfNeeded() {
+    if (initialized) {
+        return;
+    }
+    initialized = true;
+    /** @type {?} */
+    const services = isDevMode() ? createDebugServices() : createProdServices();
+    Services.setCurrentNode = services.setCurrentNode;
+    Services.createRootView = services.createRootView;
+    Services.createEmbeddedView = services.createEmbeddedView;
+    Services.createComponentView = services.createComponentView;
+    Services.createNgModuleRef = services.createNgModuleRef;
+    Services.overrideProvider = services.overrideProvider;
+    Services.overrideComponentView = services.overrideComponentView;
+    Services.clearOverrides = services.clearOverrides;
+    Services.checkAndUpdateView = services.checkAndUpdateView;
+    Services.checkNoChangesView = services.checkNoChangesView;
+    Services.destroyView = services.destroyView;
+    Services.resolveDep = resolveDep;
+    Services.createDebugContext = services.createDebugContext;
+    Services.handleEvent = services.handleEvent;
+    Services.updateDirectives = services.updateDirectives;
+    Services.updateRenderer = services.updateRenderer;
+    Services.dirtyParentQueries = dirtyParentQueries;
+}
+/**
+ * @return {?}
+ */
+function createProdServices() {
+    return {
+        setCurrentNode: (/**
+         * @return {?}
+         */
+        () => { }),
+        createRootView: createProdRootView,
+        createEmbeddedView: createEmbeddedView,
+        createComponentView: createComponentView,
+        createNgModuleRef: createNgModuleRef,
+        overrideProvider: NOOP,
+        overrideComponentView: NOOP,
+        clearOverrides: NOOP,
+        checkAndUpdateView: checkAndUpdateView,
+        checkNoChangesView: checkNoChangesView,
+        destroyView: destroyView,
+        createDebugContext: (/**
+         * @param {?} view
+         * @param {?} nodeIndex
+         * @return {?}
+         */
+        (view, nodeIndex) => new DebugContext_(view, nodeIndex)),
+        handleEvent: (/**
+         * @param {?} view
+         * @param {?} nodeIndex
+         * @param {?} eventName
+         * @param {?} event
+         * @return {?}
+         */
+        (view, nodeIndex, eventName, event) => view.def.handleEvent(view, nodeIndex, eventName, event)),
+        updateDirectives: (/**
+         * @param {?} view
+         * @param {?} checkType
+         * @return {?}
+         */
+        (view, checkType) => view.def.updateDirectives(checkType === 0 /* CheckAndUpdate */ ? prodCheckAndUpdateNode :
+            prodCheckNoChangesNode, view)),
+        updateRenderer: (/**
+         * @param {?} view
+         * @param {?} checkType
+         * @return {?}
+         */
+        (view, checkType) => view.def.updateRenderer(checkType === 0 /* CheckAndUpdate */ ? prodCheckAndUpdateNode :
+            prodCheckNoChangesNode, view)),
+    };
+}
+/**
+ * @return {?}
+ */
+function createDebugServices() {
+    return {
+        setCurrentNode: debugSetCurrentNode,
+        createRootView: debugCreateRootView,
+        createEmbeddedView: debugCreateEmbeddedView,
+        createComponentView: debugCreateComponentView,
+        createNgModuleRef: debugCreateNgModuleRef,
+        overrideProvider: debugOverrideProvider,
+        overrideComponentView: debugOverrideComponentView,
+        clearOverrides: debugClearOverrides,
+        checkAndUpdateView: debugCheckAndUpdateView,
+        checkNoChangesView: debugCheckNoChangesView,
+        destroyView: debugDestroyView,
+        createDebugContext: (/**
+         * @param {?} view
+         * @param {?} nodeIndex
+         * @return {?}
+         */
+        (view, nodeIndex) => new DebugContext_(view, nodeIndex)),
+        handleEvent: debugHandleEvent,
+        updateDirectives: debugUpdateDirectives,
+        updateRenderer: debugUpdateRenderer,
+    };
+}
+/**
+ * @param {?} elInjector
+ * @param {?} projectableNodes
+ * @param {?} rootSelectorOrNode
+ * @param {?} def
+ * @param {?} ngModule
+ * @param {?=} context
+ * @return {?}
+ */
+function createProdRootView(elInjector, projectableNodes, rootSelectorOrNode, def, ngModule, context) {
+    /** @type {?} */
+    const rendererFactory = ngModule.injector.get(RendererFactory2);
+    return createRootView(createRootData(elInjector, ngModule, rendererFactory, projectableNodes, rootSelectorOrNode), def, context);
+}
+/**
+ * @param {?} elInjector
+ * @param {?} projectableNodes
+ * @param {?} rootSelectorOrNode
+ * @param {?} def
+ * @param {?} ngModule
+ * @param {?=} context
+ * @return {?}
+ */
+function debugCreateRootView(elInjector, projectableNodes, rootSelectorOrNode, def, ngModule, context) {
+    /** @type {?} */
+    const rendererFactory = ngModule.injector.get(RendererFactory2);
+    /** @type {?} */
+    const root = createRootData(elInjector, ngModule, new DebugRendererFactory2(rendererFactory), projectableNodes, rootSelectorOrNode);
+    /** @type {?} */
+    const defWithOverride = applyProviderOverridesToView(def);
+    return callWithDebugContext(DebugAction.create, createRootView, null, [root, defWithOverride, context]);
+}
+/**
+ * @param {?} elInjector
+ * @param {?} ngModule
+ * @param {?} rendererFactory
+ * @param {?} projectableNodes
+ * @param {?} rootSelectorOrNode
+ * @return {?}
+ */
+function createRootData(elInjector, ngModule, rendererFactory, projectableNodes, rootSelectorOrNode) {
+    /** @type {?} */
+    const sanitizer = ngModule.injector.get(Sanitizer);
+    /** @type {?} */
+    const errorHandler = ngModule.injector.get(ErrorHandler);
+    /** @type {?} */
+    const renderer = rendererFactory.createRenderer(null, null);
+    return {
+        ngModule,
+        injector: elInjector, projectableNodes,
+        selectorOrNode: rootSelectorOrNode, sanitizer, rendererFactory, renderer, errorHandler
+    };
+}
+/**
+ * @param {?} parentView
+ * @param {?} anchorDef
+ * @param {?} viewDef
+ * @param {?=} context
+ * @return {?}
+ */
+function debugCreateEmbeddedView(parentView, anchorDef, viewDef, context) {
+    /** @type {?} */
+    const defWithOverride = applyProviderOverridesToView(viewDef);
+    return callWithDebugContext(DebugAction.create, createEmbeddedView, null, [parentView, anchorDef, defWithOverride, context]);
+}
+/**
+ * @param {?} parentView
+ * @param {?} nodeDef
+ * @param {?} viewDef
+ * @param {?} hostElement
+ * @return {?}
+ */
+function debugCreateComponentView(parentView, nodeDef, viewDef, hostElement) {
+    /** @type {?} */
+    const overrideComponentView = viewDefOverrides.get((/** @type {?} */ ((/** @type {?} */ ((/** @type {?} */ (nodeDef.element)).componentProvider)).provider)).token);
+    if (overrideComponentView) {
+        viewDef = overrideComponentView;
+    }
+    else {
+        viewDef = applyProviderOverridesToView(viewDef);
+    }
+    return callWithDebugContext(DebugAction.create, createComponentView, null, [parentView, nodeDef, viewDef, hostElement]);
+}
+/**
+ * @param {?} moduleType
+ * @param {?} parentInjector
+ * @param {?} bootstrapComponents
+ * @param {?} def
+ * @return {?}
+ */
+function debugCreateNgModuleRef(moduleType, parentInjector, bootstrapComponents, def) {
+    /** @type {?} */
+    const defWithOverride = applyProviderOverridesToNgModule(def);
+    return createNgModuleRef(moduleType, parentInjector, bootstrapComponents, defWithOverride);
+}
+/** @type {?} */
+const providerOverrides = new Map();
+/** @type {?} */
+const providerOverridesWithScope = new Map();
+/** @type {?} */
+const viewDefOverrides = new Map();
+/**
+ * @param {?} override
+ * @return {?}
+ */
+function debugOverrideProvider(override) {
+    providerOverrides.set(override.token, override);
+    /** @type {?} */
+    let injectableDef;
+    if (typeof override.token === 'function' && (injectableDef = getInjectableDef(override.token)) &&
+        typeof injectableDef.providedIn === 'function') {
+        providerOverridesWithScope.set((/** @type {?} */ (override.token)), override);
+    }
+}
+/**
+ * @param {?} comp
+ * @param {?} compFactory
+ * @return {?}
+ */
+function debugOverrideComponentView(comp, compFactory) {
+    /** @type {?} */
+    const hostViewDef = resolveDefinition(getComponentViewDefinitionFactory(compFactory));
+    /** @type {?} */
+    const compViewDef = resolveDefinition((/** @type {?} */ ((/** @type {?} */ (hostViewDef.nodes[0].element)).componentView)));
+    viewDefOverrides.set(comp, compViewDef);
+}
+/**
+ * @return {?}
+ */
+function debugClearOverrides() {
+    providerOverrides.clear();
+    providerOverridesWithScope.clear();
+    viewDefOverrides.clear();
+}
+// Notes about the algorithm:
+// 1) Locate the providers of an element and check if one of them was overwritten
+// 2) Change the providers of that element
+//
+// We only create new datastructures if we need to, to keep perf impact
+// reasonable.
+/**
+ * @param {?} def
+ * @return {?}
+ */
+function applyProviderOverridesToView(def) {
+    if (providerOverrides.size === 0) {
+        return def;
+    }
+    /** @type {?} */
+    const elementIndicesWithOverwrittenProviders = findElementIndicesWithOverwrittenProviders(def);
+    if (elementIndicesWithOverwrittenProviders.length === 0) {
+        return def;
+    }
+    // clone the whole view definition,
+    // as it maintains references between the nodes that are hard to update.
+    def = (/** @type {?} */ (def.factory))((/**
+     * @return {?}
+     */
+    () => NOOP));
+    for (let i = 0; i < elementIndicesWithOverwrittenProviders.length; i++) {
+        applyProviderOverridesToElement(def, elementIndicesWithOverwrittenProviders[i]);
+    }
+    return def;
+    /**
+     * @param {?} def
+     * @return {?}
+     */
+    function findElementIndicesWithOverwrittenProviders(def) {
+        /** @type {?} */
+        const elIndicesWithOverwrittenProviders = [];
+        /** @type {?} */
+        let lastElementDef = null;
+        for (let i = 0; i < def.nodes.length; i++) {
+            /** @type {?} */
+            const nodeDef = def.nodes[i];
+            if (nodeDef.flags & 1 /* TypeElement */) {
+                lastElementDef = nodeDef;
+            }
+            if (lastElementDef && nodeDef.flags & 3840 /* CatProviderNoDirective */ &&
+                providerOverrides.has((/** @type {?} */ (nodeDef.provider)).token)) {
+                elIndicesWithOverwrittenProviders.push((/** @type {?} */ (lastElementDef)).nodeIndex);
+                lastElementDef = null;
+            }
+        }
+        return elIndicesWithOverwrittenProviders;
+    }
+    /**
+     * @param {?} viewDef
+     * @param {?} elIndex
+     * @return {?}
+     */
+    function applyProviderOverridesToElement(viewDef, elIndex) {
+        for (let i = elIndex + 1; i < viewDef.nodes.length; i++) {
+            /** @type {?} */
+            const nodeDef = viewDef.nodes[i];
+            if (nodeDef.flags & 1 /* TypeElement */) {
+                // stop at the next element
+                return;
+            }
+            if (nodeDef.flags & 3840 /* CatProviderNoDirective */) {
+                /** @type {?} */
+                const provider = (/** @type {?} */ (nodeDef.provider));
+                /** @type {?} */
+                const override = providerOverrides.get(provider.token);
+                if (override) {
+                    nodeDef.flags = (nodeDef.flags & ~3840 /* CatProviderNoDirective */) | override.flags;
+                    provider.deps = splitDepsDsl(override.deps);
+                    provider.value = override.value;
+                }
+            }
+        }
+    }
+}
+// Notes about the algorithm:
+// We only create new datastructures if we need to, to keep perf impact
+// reasonable.
+/**
+ * @param {?} def
+ * @return {?}
+ */
+function applyProviderOverridesToNgModule(def) {
+    const { hasOverrides, hasDeprecatedOverrides } = calcHasOverrides(def);
+    if (!hasOverrides) {
+        return def;
+    }
+    // clone the whole view definition,
+    // as it maintains references between the nodes that are hard to update.
+    def = (/** @type {?} */ (def.factory))((/**
+     * @return {?}
+     */
+    () => NOOP));
+    applyProviderOverrides(def);
+    return def;
+    /**
+     * @param {?} def
+     * @return {?}
+     */
+    function calcHasOverrides(def) {
+        /** @type {?} */
+        let hasOverrides = false;
+        /** @type {?} */
+        let hasDeprecatedOverrides = false;
+        if (providerOverrides.size === 0) {
+            return { hasOverrides, hasDeprecatedOverrides };
+        }
+        def.providers.forEach((/**
+         * @param {?} node
+         * @return {?}
+         */
+        node => {
+            /** @type {?} */
+            const override = providerOverrides.get(node.token);
+            if ((node.flags & 3840 /* CatProviderNoDirective */) && override) {
+                hasOverrides = true;
+                hasDeprecatedOverrides = hasDeprecatedOverrides || override.deprecatedBehavior;
+            }
+        }));
+        def.modules.forEach((/**
+         * @param {?} module
+         * @return {?}
+         */
+        module => {
+            providerOverridesWithScope.forEach((/**
+             * @param {?} override
+             * @param {?} token
+             * @return {?}
+             */
+            (override, token) => {
+                if ((/** @type {?} */ (getInjectableDef(token))).providedIn === module) {
+                    hasOverrides = true;
+                    hasDeprecatedOverrides = hasDeprecatedOverrides || override.deprecatedBehavior;
+                }
+            }));
+        }));
+        return { hasOverrides, hasDeprecatedOverrides };
+    }
+    /**
+     * @param {?} def
+     * @return {?}
+     */
+    function applyProviderOverrides(def) {
+        for (let i = 0; i < def.providers.length; i++) {
+            /** @type {?} */
+            const provider = def.providers[i];
+            if (hasDeprecatedOverrides) {
+                // We had a bug where me made
+                // all providers lazy. Keep this logic behind a flag
+                // for migrating existing users.
+                provider.flags |= 4096 /* LazyProvider */;
+            }
+            /** @type {?} */
+            const override = providerOverrides.get(provider.token);
+            if (override) {
+                provider.flags = (provider.flags & ~3840 /* CatProviderNoDirective */) | override.flags;
+                provider.deps = splitDepsDsl(override.deps);
+                provider.value = override.value;
+            }
+        }
+        if (providerOverridesWithScope.size > 0) {
+            /** @type {?} */
+            let moduleSet = new Set(def.modules);
+            providerOverridesWithScope.forEach((/**
+             * @param {?} override
+             * @param {?} token
+             * @return {?}
+             */
+            (override, token) => {
+                if (moduleSet.has((/** @type {?} */ (getInjectableDef(token))).providedIn)) {
+                    /** @type {?} */
+                    let provider = {
+                        token: token,
+                        flags: override.flags | (hasDeprecatedOverrides ? 4096 /* LazyProvider */ : 0 /* None */),
+                        deps: splitDepsDsl(override.deps),
+                        value: override.value,
+                        index: def.providers.length,
+                    };
+                    def.providers.push(provider);
+                    def.providersByKey[tokenKey(token)] = provider;
+                }
+            }));
+        }
+    }
+}
+/**
+ * @param {?} view
+ * @param {?} checkIndex
+ * @param {?} argStyle
+ * @param {?=} v0
+ * @param {?=} v1
+ * @param {?=} v2
+ * @param {?=} v3
+ * @param {?=} v4
+ * @param {?=} v5
+ * @param {?=} v6
+ * @param {?=} v7
+ * @param {?=} v8
+ * @param {?=} v9
+ * @return {?}
+ */
+function prodCheckAndUpdateNode(view, checkIndex, argStyle, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9) {
+    /** @type {?} */
+    const nodeDef = view.def.nodes[checkIndex];
+    checkAndUpdateNode(view, nodeDef, argStyle, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9);
+    return (nodeDef.flags & 224 /* CatPureExpression */) ?
+        asPureExpressionData(view, checkIndex).value :
+        undefined;
+}
+/**
+ * @param {?} view
+ * @param {?} checkIndex
+ * @param {?} argStyle
+ * @param {?=} v0
+ * @param {?=} v1
+ * @param {?=} v2
+ * @param {?=} v3
+ * @param {?=} v4
+ * @param {?=} v5
+ * @param {?=} v6
+ * @param {?=} v7
+ * @param {?=} v8
+ * @param {?=} v9
+ * @return {?}
+ */
+function prodCheckNoChangesNode(view, checkIndex, argStyle, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9) {
+    /** @type {?} */
+    const nodeDef = view.def.nodes[checkIndex];
+    checkNoChangesNode(view, nodeDef, argStyle, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9);
+    return (nodeDef.flags & 224 /* CatPureExpression */) ?
+        asPureExpressionData(view, checkIndex).value :
+        undefined;
+}
+/**
+ * @param {?} view
+ * @return {?}
+ */
+function debugCheckAndUpdateView(view) {
+    return callWithDebugContext(DebugAction.detectChanges, checkAndUpdateView, null, [view]);
+}
+/**
+ * @param {?} view
+ * @return {?}
+ */
+function debugCheckNoChangesView(view) {
+    return callWithDebugContext(DebugAction.checkNoChanges, checkNoChangesView, null, [view]);
+}
+/**
+ * @param {?} view
+ * @return {?}
+ */
+function debugDestroyView(view) {
+    return callWithDebugContext(DebugAction.destroy, destroyView, null, [view]);
+}
+/** @enum {number} */
+const DebugAction = {
+    create: 0,
+    detectChanges: 1,
+    checkNoChanges: 2,
+    destroy: 3,
+    handleEvent: 4,
+};
+DebugAction[DebugAction.create] = 'create';
+DebugAction[DebugAction.detectChanges] = 'detectChanges';
+DebugAction[DebugAction.checkNoChanges] = 'checkNoChanges';
+DebugAction[DebugAction.destroy] = 'destroy';
+DebugAction[DebugAction.handleEvent] = 'handleEvent';
+/** @type {?} */
+let _currentAction;
+/** @type {?} */
+let _currentView;
+/** @type {?} */
+let _currentNodeIndex;
+/**
+ * @param {?} view
+ * @param {?} nodeIndex
+ * @return {?}
+ */
+function debugSetCurrentNode(view, nodeIndex) {
+    _currentView = view;
+    _currentNodeIndex = nodeIndex;
+}
+/**
+ * @param {?} view
+ * @param {?} nodeIndex
+ * @param {?} eventName
+ * @param {?} event
+ * @return {?}
+ */
+function debugHandleEvent(view, nodeIndex, eventName, event) {
+    debugSetCurrentNode(view, nodeIndex);
+    return callWithDebugContext(DebugAction.handleEvent, view.def.handleEvent, null, [view, nodeIndex, eventName, event]);
+}
+/**
+ * @param {?} view
+ * @param {?} checkType
+ * @return {?}
+ */
+function debugUpdateDirectives(view, checkType) {
+    if (view.state & 128 /* Destroyed */) {
+        throw viewDestroyedError(DebugAction[_currentAction]);
+    }
+    debugSetCurrentNode(view, nextDirectiveWithBinding(view, 0));
+    return view.def.updateDirectives(debugCheckDirectivesFn, view);
+    /**
+     * @param {?} view
+     * @param {?} nodeIndex
+     * @param {?} argStyle
+     * @param {...?} values
+     * @return {?}
+     */
+    function debugCheckDirectivesFn(view, nodeIndex, argStyle, ...values) {
+        /** @type {?} */
+        const nodeDef = view.def.nodes[nodeIndex];
+        if (checkType === 0 /* CheckAndUpdate */) {
+            debugCheckAndUpdateNode(view, nodeDef, argStyle, values);
+        }
+        else {
+            debugCheckNoChangesNode(view, nodeDef, argStyle, values);
+        }
+        if (nodeDef.flags & 16384 /* TypeDirective */) {
+            debugSetCurrentNode(view, nextDirectiveWithBinding(view, nodeIndex));
+        }
+        return (nodeDef.flags & 224 /* CatPureExpression */) ?
+            asPureExpressionData(view, nodeDef.nodeIndex).value :
+            undefined;
+    }
+}
+/**
+ * @param {?} view
+ * @param {?} checkType
+ * @return {?}
+ */
+function debugUpdateRenderer(view, checkType) {
+    if (view.state & 128 /* Destroyed */) {
+        throw viewDestroyedError(DebugAction[_currentAction]);
+    }
+    debugSetCurrentNode(view, nextRenderNodeWithBinding(view, 0));
+    return view.def.updateRenderer(debugCheckRenderNodeFn, view);
+    /**
+     * @param {?} view
+     * @param {?} nodeIndex
+     * @param {?} argStyle
+     * @param {...?} values
+     * @return {?}
+     */
+    function debugCheckRenderNodeFn(view, nodeIndex, argStyle, ...values) {
+        /** @type {?} */
+        const nodeDef = view.def.nodes[nodeIndex];
+        if (checkType === 0 /* CheckAndUpdate */) {
+            debugCheckAndUpdateNode(view, nodeDef, argStyle, values);
+        }
+        else {
+            debugCheckNoChangesNode(view, nodeDef, argStyle, values);
+        }
+        if (nodeDef.flags & 3 /* CatRenderNode */) {
+            debugSetCurrentNode(view, nextRenderNodeWithBinding(view, nodeIndex));
+        }
+        return (nodeDef.flags & 224 /* CatPureExpression */) ?
+            asPureExpressionData(view, nodeDef.nodeIndex).value :
+            undefined;
+    }
+}
+/**
+ * @param {?} view
+ * @param {?} nodeDef
+ * @param {?} argStyle
+ * @param {?} givenValues
+ * @return {?}
+ */
+function debugCheckAndUpdateNode(view, nodeDef, argStyle, givenValues) {
+    /** @type {?} */
+    const changed = ((/** @type {?} */ (checkAndUpdateNode)))(view, nodeDef, argStyle, ...givenValues);
+    if (changed) {
+        /** @type {?} */
+        const values = argStyle === 1 /* Dynamic */ ? givenValues[0] : givenValues;
+        if (nodeDef.flags & 16384 /* TypeDirective */) {
+            /** @type {?} */
+            const bindingValues = {};
+            for (let i = 0; i < nodeDef.bindings.length; i++) {
+                /** @type {?} */
+                const binding = nodeDef.bindings[i];
+                /** @type {?} */
+                const value = values[i];
+                if (binding.flags & 8 /* TypeProperty */) {
+                    bindingValues[normalizeDebugBindingName((/** @type {?} */ (binding.nonMinifiedName)))] =
+                        normalizeDebugBindingValue(value);
+                }
+            }
+            /** @type {?} */
+            const elDef = (/** @type {?} */ (nodeDef.parent));
+            /** @type {?} */
+            const el = asElementData(view, elDef.nodeIndex).renderElement;
+            if (!(/** @type {?} */ (elDef.element)).name) {
+                // a comment.
+                view.renderer.setValue(el, `bindings=${JSON.stringify(bindingValues, null, 2)}`);
+            }
+            else {
+                // a regular element.
+                for (let attr in bindingValues) {
+                    /** @type {?} */
+                    const value = bindingValues[attr];
+                    if (value != null) {
+                        view.renderer.setAttribute(el, attr, value);
+                    }
+                    else {
+                        view.renderer.removeAttribute(el, attr);
+                    }
+                }
+            }
+        }
+    }
+}
+/**
+ * @param {?} view
+ * @param {?} nodeDef
+ * @param {?} argStyle
+ * @param {?} values
+ * @return {?}
+ */
+function debugCheckNoChangesNode(view, nodeDef, argStyle, values) {
+    ((/** @type {?} */ (checkNoChangesNode)))(view, nodeDef, argStyle, ...values);
+}
+/**
+ * @param {?} view
+ * @param {?} nodeIndex
+ * @return {?}
+ */
+function nextDirectiveW

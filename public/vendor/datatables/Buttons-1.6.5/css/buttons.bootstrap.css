@@ -1,0 +1,93 @@
+renderStringify(v1) + i1 + renderStringify(v2) + i2 +
+                renderStringify(v3) + i3 + renderStringify(v4) + i4 + renderStringify(v5) + suffix :
+            NO_CHANGE;
+    }
+    /**
+     * Creates an interpolation binding with 7 expressions.
+     */
+    function interpolation7(lView, prefix, v0, i0, v1, i1, v2, i2, v3, i3, v4, i4, v5, i5, v6, suffix) {
+        var bindingIndex = getBindingIndex();
+        var different = bindingUpdated4(lView, bindingIndex, v0, v1, v2, v3);
+        different = bindingUpdated3(lView, bindingIndex + 4, v4, v5, v6) || different;
+        incrementBindingIndex(7);
+        return different ?
+            prefix + renderStringify(v0) + i0 + renderStringify(v1) + i1 + renderStringify(v2) + i2 +
+                renderStringify(v3) + i3 + renderStringify(v4) + i4 + renderStringify(v5) + i5 +
+                renderStringify(v6) + suffix :
+            NO_CHANGE;
+    }
+    /**
+     * Creates an interpolation binding with 8 expressions.
+     */
+    function interpolation8(lView, prefix, v0, i0, v1, i1, v2, i2, v3, i3, v4, i4, v5, i5, v6, i6, v7, suffix) {
+        var bindingIndex = getBindingIndex();
+        var different = bindingUpdated4(lView, bindingIndex, v0, v1, v2, v3);
+        different = bindingUpdated4(lView, bindingIndex + 4, v4, v5, v6, v7) || different;
+        incrementBindingIndex(8);
+        return different ?
+            prefix + renderStringify(v0) + i0 + renderStringify(v1) + i1 + renderStringify(v2) + i2 +
+                renderStringify(v3) + i3 + renderStringify(v4) + i4 + renderStringify(v5) + i5 +
+                renderStringify(v6) + i6 + renderStringify(v7) + suffix :
+            NO_CHANGE;
+    }
+
+    /**
+     *
+     * Update an interpolated attribute on an element with single bound value surrounded by text.
+     *
+     * Used when the value passed to a property has 1 interpolated value in it:
+     *
+     * ```html
+     * <div attr.title="prefix{{v0}}suffix"></div>
+     * ```
+     *
+     * Its compiled representation is::
+     *
+     * ```ts
+     * ɵɵattributeInterpolate1('title', 'prefix', v0, 'suffix');
+     * ```
+     *
+     * @param attrName The name of the attribute to update
+     * @param prefix Static value used for concatenation only.
+     * @param v0 Value checked for change.
+     * @param suffix Static value used for concatenation only.
+     * @param sanitizer An optional sanitizer function
+     * @returns itself, so that it may be chained.
+     * @codeGenApi
+     */
+    function ɵɵattributeInterpolate1(attrName, prefix, v0, suffix, sanitizer, namespace) {
+        var lView = getLView();
+        var interpolatedValue = interpolation1(lView, prefix, v0, suffix);
+        if (interpolatedValue !== NO_CHANGE) {
+            var nodeIndex = getSelectedIndex();
+            var tView = getTView();
+            elementAttributeInternal(nodeIndex, attrName, interpolatedValue, tView, lView, sanitizer, namespace);
+            ngDevMode &&
+                storePropertyBindingMetadata(tView.data, nodeIndex, 'attr.' + attrName, getBindingIndex() - 1, prefix, suffix);
+        }
+        return ɵɵattributeInterpolate1;
+    }
+    /**
+     *
+     * Update an interpolated attribute on an element with 2 bound values surrounded by text.
+     *
+     * Used when the value passed to a property has 2 interpolated values in it:
+     *
+     * ```html
+     * <div attr.title="prefix{{v0}}-{{v1}}suffix"></div>
+     * ```
+     *
+     * Its compiled representation is::
+     *
+     * ```ts
+     * ɵɵattributeInterpolate2('title', 'prefix', v0, '-', v1, 'suffix');
+     * ```
+     *
+     * @param attrName The name of the attribute to update
+     * @param prefix Static value used for concatenation only.
+     * @param v0 Value checked for change.
+     * @param i0 Static value used for concatenation only.
+     * @param v1 Value checked for change.
+     * @param suffix Static value used for concatenation only.
+     * @param sanitizer An optional sanitizer function
+     * @returns itself, so t

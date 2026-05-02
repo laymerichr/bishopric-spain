@@ -1,0 +1,53 @@
+tion is used
+        if (!silent) {
+          console.warn(msg);
+        }
+      },
+      error: function error(msg) {
+        console.error(msg);
+      }
+    });
+
+    less.render(data, options).then(function (result) {
+      if (!options.lint) {
+        writeOutput(output, result, function () {
+          writeSourceMapIfNeeded(result.map, function () {
+            logDependencies(options, result);
+          });
+        });
+      }
+    }, function (err) {
+      if (!options.silent) {
+        console.error(err.toString({
+          stylize: options.color && less.lesscHelper.stylize
+        }));
+      }
+
+      process.exitCode = 1;
+    });
+  };
+
+  if (input != '-') {
+    fs.readFile(input, 'utf8', parseLessFile);
+  } else {
+    process.stdin.resume();
+    process.stdin.setEncoding('utf8');
+    var buffer = '';
+    process.stdin.on('data', function (data) {
+      buffer += data;
+    });
+    process.stdin.on('end', function () {
+      parseLessFile(false, buffer);
+    });
+  }
+}
+
+function processPluginQueue() {
+  var x = 0;
+
+  function pluginError(name) {
+    console.error("Unable to load plugin ".concat(name, " please make sure that it is installed under or at the same level as less"));
+    process.exitCode = 1;
+  }
+
+  function pluginFi

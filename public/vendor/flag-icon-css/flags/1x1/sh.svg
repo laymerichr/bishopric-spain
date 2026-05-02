@@ -1,0 +1,815 @@
+{?} hostView View where the node is stored
+ * @return {?} Node injector
+ */
+function getOrCreateNodeInjectorForNode(tNode, hostView) {
+    /** @type {?} */
+    const existingInjectorIndex = getInjectorIndex(tNode, hostView);
+    if (existingInjectorIndex !== -1) {
+        return existingInjectorIndex;
+    }
+    /** @type {?} */
+    const tView = hostView[TVIEW];
+    if (tView.firstCreatePass) {
+        tNode.injectorIndex = hostView.length;
+        insertBloom(tView.data, tNode); // foundation for node bloom
+        insertBloom(hostView, null); // foundation for cumulative bloom
+        insertBloom(tView.blueprint, null);
+    }
+    /** @type {?} */
+    const parentLoc = getParentInjectorLocation(tNode, hostView);
+    /** @type {?} */
+    const injectorIndex = tNode.injectorIndex;
+    // If a parent injector can't be found, its location is set to -1.
+    // In that case, we don't need to set up a cumulative bloom
+    if (hasParentInjector(parentLoc)) {
+        /** @type {?} */
+        const parentIndex = getParentInjectorIndex(parentLoc);
+        /** @type {?} */
+        const parentLView = getParentInjectorView(parentLoc, hostView);
+        /** @type {?} */
+        const parentData = (/** @type {?} */ (parentLView[TVIEW].data));
+        // Creates a cumulative bloom filter that merges the parent's bloom filter
+        // and its own cumulative bloom (which contains tokens for all ancestors)
+        for (let i = 0; i < 8; i++) {
+            hostView[injectorIndex + i] = parentLView[parentIndex + i] | parentData[parentIndex + i];
+        }
+    }
+    hostView[injectorIndex + PARENT_INJECTOR] = parentLoc;
+    return injectorIndex;
+}
+/**
+ * @param {?} arr
+ * @param {?} footer
+ * @return {?}
+ */
+function insertBloom(arr, footer) {
+    arr.push(0, 0, 0, 0, 0, 0, 0, 0, footer);
+}
+/**
+ * @param {?} tNode
+ * @param {?} hostView
+ * @return {?}
+ */
+function getInjectorIndex(tNode, hostView) {
+    if (tNode.injectorIndex === -1 ||
+        // If the injector index is the same as its parent's injector index, then the index has been
+        // copied down from the parent node. No injector has been created yet on this node.
+        (tNode.parent && tNode.parent.injectorIndex === tNode.injectorIndex) ||
+        // After the first template pass, the injector index might exist but the parent values
+        // might not have been calculated yet for this instance
+        hostView[tNode.injectorIndex + PARENT_INJECTOR] == null) {
+        return -1;
+    }
+    else {
+        return tNode.injectorIndex;
+    }
+}
+/**
+ * Finds the index of the parent injector, with a view offset if applicable. Used to set the
+ * parent injector initially.
+ *
+ * Returns a combination of number of `ViewData` we have to go up and index in that `Viewdata`
+ * @param {?} tNode
+ * @param {?} view
+ * @return {?}
+ */
+function getParentInjectorLocation(tNode, view) {
+    if (tNode.parent && tNode.parent.injectorIndex !== -1) {
+        return (/** @type {?} */ (tNode.parent.injectorIndex)); // ViewOffset is 0
+    }
+    // For most cases, the parent injector index can be found on the host node (e.g. for component
+    // or container), so this loop will be skipped, but we must keep the loop here to support
+    // the rarer case of deeply nested <ng-template> tags or inline views.
+    /** @type {?} */
+    let hostTNode = view[T_HOST];
+    /** @type {?} */
+    let viewOffset = 1;
+    while (hostTNode && hostTNode.injectorIndex === -1) {
+        view = (/** @type {?} */ (view[DECLARATION_VIEW]));
+        hostTNode = view ? view[T_HOST] : null;
+        viewOffset++;
+    }
+    return hostTNode ?
+        hostTNode.injectorIndex | (viewOffset << 16 /* ViewOffsetShift */) :
+        (/** @type {?} */ (-1));
+}
+/**
+ * Makes a type or an injection token public to the DI system by adding it to an
+ * injector's bloom filter.
+ *
+ * @param {?} injectorIndex
+ * @param {?} tView
+ * @param {?} token The type or the injection token to be made public
+ * @return {?}
+ */
+function diPublicInInjector(injectorIndex, tView, token) {
+    bloomAdd(injectorIndex, tView, token);
+}
+/**
+ * Inject static attribute value into directive constructor.
+ *
+ * This method is used with `factory` functions which are generated as part of
+ * `defineDirective` or `defineComponent`. The method retrieves the static value
+ * of an attribute. (Dynamic attributes are not supported since they are not resolved
+ *  at the time of injection and can change over time.)
+ *
+ * # Example
+ * Given:
+ * ```
+ * \@Component(...)
+ * class MyComponent {
+ *   constructor(\@Attribute('title') title: string) { ... }
+ * }
+ * ```
+ * When instantiated with
+ * ```
+ * <my-component title="Hello"></my-component>
+ * ```
+ *
+ * Then factory method generated is:
+ * ```
+ * MyComponent.ɵcmp = defineComponent({
+ *   factory: () => new MyComponent(injectAttribute('title'))
+ *   ...
+ * })
+ * ```
+ *
+ * \@publicApi
+ * @param {?} tNode
+ * @param {?} attrNameToInject
+ * @return {?}
+ */
+function injectAttributeImpl(tNode, attrNameToInject) {
+    ngDevMode && assertNodeOfPossibleTypes(tNode, 0 /* Container */, 3 /* Element */, 4 /* ElementContainer */);
+    ngDevMode && assertDefined(tNode, 'expecting tNode');
+    if (attrNameToInject === 'class') {
+        return tNode.classes;
+    }
+    if (attrNameToInject === 'style') {
+        return tNode.styles;
+    }
+    /** @type {?} */
+    const attrs = tNode.attrs;
+    if (attrs) {
+        /** @type {?} */
+        const attrsLength = attrs.length;
+        /** @type {?} */
+        let i = 0;
+        while (i < attrsLength) {
+            /** @type {?} */
+            const value = attrs[i];
+            // If we hit a `Bindings` or `Template` marker then we are done.
+            if (isNameOnlyAttributeMarker(value))
+                break;
+            // Skip namespaced attributes
+            if (value === 0 /* NamespaceURI */) {
+                // we skip the next two values
+                // as namespaced attributes looks like
+                // [..., AttributeMarker.NamespaceURI, 'http://someuri.com/test', 'test:exist',
+                // 'existValue', ...]
+                i = i + 2;
+            }
+            else if (typeof value === 'number') {
+                // Skip to the first value of the marked attribute.
+                i++;
+                while (i < attrsLength && typeof attrs[i] === 'string') {
+                    i++;
+                }
+            }
+            else if (value === attrNameToInject) {
+                return (/** @type {?} */ (attrs[i + 1]));
+            }
+            else {
+                i = i + 2;
+            }
+        }
+    }
+    return null;
+}
+/**
+ * Returns the value associated to the given token from the NodeInjectors => ModuleInjector.
+ *
+ * Look for the injector providing the token by walking up the node injector tree and then
+ * the module injector tree.
+ *
+ * This function patches `token` with `__NG_ELEMENT_ID__` which contains the id for the bloom
+ * filter. Negative values are reserved for special objects.
+ *   - `-1` is reserved for injecting `Injector` (implemented by `NodeInjector`)
+ *
+ * @template T
+ * @param {?} tNode The Node where the search for the injector should start
+ * @param {?} lView The `LView` that contains the `tNode`
+ * @param {?} token The token to look for
+ * @param {?=} flags Injection flags
+ * @param {?=} notFoundValue The value to return when the injection flags is `InjectFlags.Optional`
+ * @return {?} the value from the injector, `null` when not found, or `notFoundValue` if provided
+ */
+function getOrCreateInjectable(tNode, lView, token, flags = InjectFlags.Default, notFoundValue) {
+    if (tNode !== null) {
+        /** @type {?} */
+        const bloomHash = bloomHashBitOrFactory(token);
+        // If the ID stored here is a function, this is a special object like ElementRef or TemplateRef
+        // so just call the factory function to create it.
+        if (typeof bloomHash === 'function') {
+            enterDI(lView, tNode);
+            try {
+                /** @type {?} */
+                const value = bloomHash();
+                if (value == null && !(flags & InjectFlags.Optional)) {
+                    throw new Error(`No provider for ${stringifyForError(token)}!`);
+                }
+                else {
+                    return value;
+                }
+            }
+            finally {
+                leaveDI();
+            }
+        }
+        else if (typeof bloomHash == 'number') {
+            if (bloomHash === -1) {
+                // `-1` is a special value used to identify `Injector` types.
+                return (/** @type {?} */ (new NodeInjector(tNode, lView)));
+            }
+            // If the token has a bloom hash, then it is a token which could be in NodeInjector.
+            // A reference to the previous injector TView that was found while climbing the element
+            // injector tree. This is used to know if viewProviders can be accessed on the current
+            // injector.
+            /** @type {?} */
+            let previousTView = null;
+            /** @type {?} */
+            let injectorIndex = getInjectorIndex(tNode, lView);
+            /** @type {?} */
+            let parentLocation = NO_PARENT_INJECTOR;
+            /** @type {?} */
+            let hostTElementNode = flags & InjectFlags.Host ? lView[DECLARATION_COMPONENT_VIEW][T_HOST] : null;
+            // If we should skip this injector, or if there is no injector on this node, start by
+            // searching
+            // the parent injector.
+            if (injectorIndex === -1 || flags & InjectFlags.SkipSelf) {
+                parentLocation = injectorIndex === -1 ? getParentInjectorLocation(tNode, lView) :
+                    lView[injectorIndex + PARENT_INJECTOR];
+                if (!shouldSearchParent(flags, false)) {
+                    injectorIndex = -1;
+                }
+                else {
+                    previousTView = lView[TVIEW];
+                    injectorIndex = getParentInjectorIndex(parentLocation);
+                    lView = getParentInjectorView(parentLocation, lView);
+                }
+            }
+            // Traverse up the injector tree until we find a potential match or until we know there
+            // *isn't* a match.
+            while (injectorIndex !== -1) {
+                parentLocation = lView[injectorIndex + PARENT_INJECTOR];
+                // Check the current injector. If it matches, see if it contains token.
+                /** @type {?} */
+                const tView = lView[TVIEW];
+                if (bloomHasToken(bloomHash, injectorIndex, tView.data)) {
+                    // At this point, we have an injector which *may* contain the token, so we step through
+                    // the providers and directives associated with the injector's corresponding node to get
+                    // the instance.
+                    /** @type {?} */
+                    const instance = searchTokensOnInjector(injectorIndex, lView, token, previousTView, flags, hostTElementNode);
+                    if (instance !== NOT_FOUND) {
+                        return instance;
+                    }
+                }
+                if (shouldSearchParent(flags, lView[TVIEW].data[injectorIndex + TNODE] === hostTElementNode) &&
+                    bloomHasToken(bloomHash, injectorIndex, lView)) {
+                    // The def wasn't found anywhere on this node, so it was a false positive.
+                    // Traverse up the tree and continue searching.
+                    previousTView = tView;
+                    injectorIndex = getParentInjectorIndex(parentLocation);
+                    lView = getParentInjectorView(parentLocation, lView);
+                }
+                else {
+                    // If we should not search parent OR If the ancestor bloom filter value does not have the
+                    // bit corresponding to the directive we can give up on traversing up to find the specific
+                    // injector.
+                    injectorIndex = -1;
+                }
+            }
+        }
+    }
+    if (flags & InjectFlags.Optional && notFoundValue === undefined) {
+        // This must be set or the NullInjector will throw for optional deps
+        notFoundValue = null;
+    }
+    if ((flags & (InjectFlags.Self | InjectFlags.Host)) === 0) {
+        /** @type {?} */
+        const moduleInjector = lView[INJECTOR$1];
+        // switch to `injectInjectorOnly` implementation for module injector, since module injector
+        // should not have access to Component/Directive DI scope (that may happen through
+        // `directiveInject` implementation)
+        /** @type {?} */
+        const previousInjectImplementation = setInjectImplementation(undefined);
+        try {
+            if (moduleInjector) {
+                return moduleInjector.get(token, notFoundValue, flags & InjectFlags.Optional);
+            }
+            else {
+                return injectRootLimpMode(token, notFoundValue, flags & InjectFlags.Optional);
+            }
+        }
+        finally {
+            setInjectImplementation(previousInjectImplementation);
+        }
+    }
+    if (flags & InjectFlags.Optional) {
+        return notFoundValue;
+    }
+    else {
+        throw new Error(`NodeInjector: NOT_FOUND [${stringifyForError(token)}]`);
+    }
+}
+/** @type {?} */
+const NOT_FOUND = {};
+/**
+ * @template T
+ * @param {?} injectorIndex
+ * @param {?} lView
+ * @param {?} token
+ * @param {?} previousTView
+ * @param {?} flags
+ * @param {?} hostTElementNode
+ * @return {?}
+ */
+function searchTokensOnInjector(injectorIndex, lView, token, previousTView, flags, hostTElementNode) {
+    /** @type {?} */
+    const currentTView = lView[TVIEW];
+    /** @type {?} */
+    const tNode = (/** @type {?} */ (currentTView.data[injectorIndex + TNODE]));
+    // First, we need to determine if view providers can be accessed by the starting element.
+    // There are two possibities
+    /** @type {?} */
+    const canAccessViewProviders = previousTView == null ?
+        // 1) This is the first invocation `previousTView == null` which means that we are at the
+        // `TNode` of where injector is starting to look. In such a case the only time we are allowed
+        // to look into the ViewProviders is if:
+        // - we are on a component
+        // - AND the injector set `includeViewProviders` to true (implying that the token can see
+        // ViewProviders because it is the Component or a Service which itself was declared in
+        // ViewProviders)
+        (isComponentHost(tNode) && includeViewProviders) :
+        // 2) `previousTView != null` which means that we are now walking across the parent nodes.
+        // In such a case we are only allowed to look into the ViewProviders if:
+        // - We just crossed from child View to Parent View `previousTView != currentTView`
+        // - AND the parent TNode is an Element.
+        // This means that we just came from the Component's View and therefore are allowed to see
+        // into the ViewProviders.
+        (previousTView != currentTView && (tNode.type === 3 /* Element */));
+    // This special case happens when there is a @host on the inject and when we are searching
+    // on the host element node.
+    /** @type {?} */
+    const isHostSpecialCase = (flags & InjectFlags.Host) && hostTElementNode === tNode;
+    /** @type {?} */
+    const injectableIdx = locateDirectiveOrProvider(tNode, currentTView, token, canAccessViewProviders, isHostSpecialCase);
+    if (injectableIdx !== null) {
+        return getNodeInjectable(lView, currentTView, injectableIdx, (/** @type {?} */ (tNode)));
+    }
+    else {
+        return NOT_FOUND;
+    }
+}
+/**
+ * Searches for the given token among the node's directives and providers.
+ *
+ * @template T
+ * @param {?} tNode TNode on which directives are present.
+ * @param {?} tView The tView we are currently processing
+ * @param {?} token Provider token or type of a directive to look for.
+ * @param {?} canAccessViewProviders Whether view providers should be considered.
+ * @param {?} isHostSpecialCase Whether the host special case applies.
+ * @return {?} Index of a found directive or provider, or null when none found.
+ */
+function locateDirectiveOrProvider(tNode, tView, token, canAccessViewProviders, isHostSpecialCase) {
+    /** @type {?} */
+    const nodeProviderIndexes = tNode.providerIndexes;
+    /** @type {?} */
+    const tInjectables = tView.data;
+    /** @type {?} */
+    const injectablesStart = nodeProviderIndexes & 65535 /* ProvidersStartIndexMask */;
+    /** @type {?} */
+    const directivesStart = tNode.directiveStart;
+    /** @type {?} */
+    const directiveEnd = tNode.directiveEnd;
+    /** @type {?} */
+    const cptViewProvidersCount = nodeProviderIndexes >> 16 /* CptViewProvidersCountShift */;
+    /** @type {?} */
+    const startingIndex = canAccessViewProviders ? injectablesStart : injectablesStart + cptViewProvidersCount;
+    // When the host special case applies, only the viewProviders and the component are visible
+    /** @type {?} */
+    const endIndex = isHostSpecialCase ? injectablesStart + cptViewProvidersCount : directiveEnd;
+    for (let i = startingIndex; i < endIndex; i++) {
+        /** @type {?} */
+        const providerTokenOrDef = (/** @type {?} */ (tInjectables[i]));
+        if (i < directivesStart && token === providerTokenOrDef ||
+            i >= directivesStart && ((/** @type {?} */ (providerTokenOrDef))).type === token) {
+            return i;
+        }
+    }
+    if (isHostSpecialCase) {
+        /** @type {?} */
+        const dirDef = (/** @type {?} */ (tInjectables[directivesStart]));
+        if (dirDef && isComponentDef(dirDef) && dirDef.type === token) {
+            return directivesStart;
+        }
+    }
+    return null;
+}
+/**
+ * Retrieve or instantiate the injectable from the `LView` at particular `index`.
+ *
+ * This function checks to see if the value has already been instantiated and if so returns the
+ * cached `injectable`. Otherwise if it detects that the value is still a factory it
+ * instantiates the `injectable` and caches the value.
+ * @param {?} lView
+ * @param {?} tView
+ * @param {?} index
+ * @param {?} tNode
+ * @return {?}
+ */
+function getNodeInjectable(lView, tView, index, tNode) {
+    /** @type {?} */
+    let value = lView[index];
+    /** @type {?} */
+    const tData = tView.data;
+    if (isFactory(value)) {
+        /** @type {?} */
+        const factory = value;
+        if (factory.resolving) {
+            throw new Error(`Circular dep for ${stringifyForError(tData[index])}`);
+        }
+        /** @type {?} */
+        const previousIncludeViewProviders = setIncludeViewProviders(factory.canSeeViewProviders);
+        factory.resolving = true;
+        /** @type {?} */
+        let previousInjectImplementation;
+        if (factory.injectImpl) {
+            previousInjectImplementation = setInjectImplementation(factory.injectImpl);
+        }
+        enterDI(lView, tNode);
+        try {
+            value = lView[index] = factory.factory(undefined, tData, lView, tNode);
+            // This code path is hit for both directives and providers.
+            // For perf reasons, we want to avoid searching for hooks on providers.
+            // It does no harm to try (the hooks just won't exist), but the extra
+            // checks are unnecessary and this is a hot path. So we check to see
+            // if the index of the dependency is in the directive range for this
+            // tNode. If it's not, we know it's a provider and skip hook registration.
+            if (tView.firstCreatePass && index >= tNode.directiveStart) {
+                ngDevMode && assertDirectiveDef(tData[index]);
+                registerPreOrderHooks(index, (/** @type {?} */ (tData[index])), tView);
+            }
+        }
+        finally {
+            if (factory.injectImpl)
+                setInjectImplementation(previousInjectImplementation);
+            setIncludeViewProviders(previousIncludeViewProviders);
+            factory.resolving = false;
+            leaveDI();
+        }
+    }
+    return value;
+}
+/**
+ * Returns the bit in an injector's bloom filter that should be used to determine whether or not
+ * the directive might be provided by the injector.
+ *
+ * When a directive is public, it is added to the bloom filter and given a unique ID that can be
+ * retrieved on the Type. When the directive isn't public or the token is not a directive `null`
+ * is returned as the node injector can not possibly provide that token.
+ *
+ * @param {?} token the injection token
+ * @return {?} the matching bit to check in the bloom filter or `null` if the token is not known.
+ *   When the returned value is negative then it represents special values such as `Injector`.
+ */
+function bloomHashBitOrFactory(token) {
+    ngDevMode && assertDefined(token, 'token must be defined');
+    if (typeof token === 'string') {
+        return token.charCodeAt(0) || 0;
+    }
+    /** @type {?} */
+    const tokenId = ((/** @type {?} */ (token)))[NG_ELEMENT_ID];
+    // Negative token IDs are used for special objects such as `Injector`
+    return (typeof tokenId === 'number' && tokenId > 0) ? tokenId & BLOOM_MASK : tokenId;
+}
+/**
+ * @param {?} bloomHash
+ * @param {?} injectorIndex
+ * @param {?} injectorView
+ * @return {?}
+ */
+function bloomHasToken(bloomHash, injectorIndex, injectorView) {
+    // Create a mask that targets the specific bit associated with the directive we're looking for.
+    // JS bit operations are 32 bits, so this will be a number between 2^0 and 2^31, corresponding
+    // to bit positions 0 - 31 in a 32 bit integer.
+    /** @type {?} */
+    const mask = 1 << bloomHash;
+    /** @type {?} */
+    const b7 = bloomHash & 0x80;
+    /** @type {?} */
+    const b6 = bloomHash & 0x40;
+    /** @type {?} */
+    const b5 = bloomHash & 0x20;
+    // Our bloom filter size is 256 bits, which is eight 32-bit bloom filter buckets:
+    // bf0 = [0 - 31], bf1 = [32 - 63], bf2 = [64 - 95], bf3 = [96 - 127], etc.
+    // Get the bloom filter value from the appropriate bucket based on the directive's bloomBit.
+    /** @type {?} */
+    let value;
+    if (b7) {
+        value = b6 ? (b5 ? injectorView[injectorIndex + 7] : injectorView[injectorIndex + 6]) :
+            (b5 ? injectorView[injectorIndex + 5] : injectorView[injectorIndex + 4]);
+    }
+    else {
+        value = b6 ? (b5 ? injectorView[injectorIndex + 3] : injectorView[injectorIndex + 2]) :
+            (b5 ? injectorView[injectorIndex + 1] : injectorView[injectorIndex]);
+    }
+    // If the bloom filter value has the bit corresponding to the directive's bloomBit flipped on,
+    // this injector is a potential match.
+    return !!(value & mask);
+}
+/**
+ * Returns true if flags prevent parent injector from being searched for tokens
+ * @param {?} flags
+ * @param {?} isFirstHostTNode
+ * @return {?}
+ */
+function shouldSearchParent(flags, isFirstHostTNode) {
+    return !(flags & InjectFlags.Self) && !(flags & InjectFlags.Host && isFirstHostTNode);
+}
+class NodeInjector {
+    /**
+     * @param {?} _tNode
+     * @param {?} _lView
+     */
+    constructor(_tNode, _lView) {
+        this._tNode = _tNode;
+        this._lView = _lView;
+    }
+    /**
+     * @param {?} token
+     * @param {?=} notFoundValue
+     * @return {?}
+     */
+    get(token, notFoundValue) {
+        return getOrCreateInjectable(this._tNode, this._lView, token, undefined, notFoundValue);
+    }
+}
+if (false) {
+    /**
+     * @type {?}
+     * @private
+     */
+    NodeInjector.prototype._tNode;
+    /**
+     * @type {?}
+     * @private
+     */
+    NodeInjector.prototype._lView;
+}
+/**
+ * \@codeGenApi
+ * @template T
+ * @param {?} type
+ * @return {?}
+ */
+function ɵɵgetFactoryOf(type) {
+    /** @type {?} */
+    const typeAny = (/** @type {?} */ (type));
+    if (isForwardRef(type)) {
+        return (/** @type {?} */ (((/**
+         * @return {?}
+         */
+        () => {
+            /** @type {?} */
+            const factory = ɵɵgetFactoryOf(resolveForwardRef(typeAny));
+            return factory ? factory() : null;
+        }))));
+    }
+    /** @type {?} */
+    let factory = getFactoryDef(typeAny);
+    if (factory === null) {
+        /** @type {?} */
+        const injectorDef = getInjectorDef(typeAny);
+        factory = injectorDef && injectorDef.factory;
+    }
+    return factory || null;
+}
+/**
+ * \@codeGenApi
+ * @template T
+ * @param {?} type
+ * @return {?}
+ */
+function ɵɵgetInheritedFactory(type) {
+    /** @type {?} */
+    const proto = (/** @type {?} */ (Object.getPrototypeOf(type.prototype).constructor));
+    /** @type {?} */
+    const factory = ((/** @type {?} */ (proto)))[NG_FACTORY_DEF] || ɵɵgetFactoryOf(proto);
+    if (factory !== null) {
+        return factory;
+    }
+    else {
+        // There is no factory defined. Either this was improper usage of inheritance
+        // (no Angular decorator on the superclass) or there is no constructor at all
+        // in the inheritance chain. Since the two cases cannot be distinguished, the
+        // latter has to be assumed.
+        return (/**
+         * @param {?} t
+         * @return {?}
+         */
+        (t) => new t());
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+const ERROR_TYPE = 'ngType';
+const ERROR_DEBUG_CONTEXT = 'ngDebugContext';
+const ERROR_ORIGINAL_ERROR = 'ngOriginalError';
+const ERROR_LOGGER = 'ngErrorLogger';
+function wrappedError(message, originalError) {
+    const msg = `${message} caused by: ${originalError instanceof Error ? originalError.message : originalError}`;
+    const error = Error(msg);
+    error[ERROR_ORIGINAL_ERROR] = originalError;
+    return error;
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/errors.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * @param {?} error
+ * @return {?}
+ */
+function getType(error) {
+    return ((/** @type {?} */ (error)))[ERROR_TYPE];
+}
+/**
+ * @param {?} error
+ * @return {?}
+ */
+function getDebugContext(error) {
+    return ((/** @type {?} */ (error)))[ERROR_DEBUG_CONTEXT];
+}
+/**
+ * @param {?} error
+ * @return {?}
+ */
+function getOriginalError(error) {
+    return ((/** @type {?} */ (error)))[ERROR_ORIGINAL_ERROR];
+}
+/**
+ * @param {?} error
+ * @return {?}
+ */
+function getErrorLogger(error) {
+    return ((/** @type {?} */ (error)))[ERROR_LOGGER] || defaultErrorLogger;
+}
+/**
+ * @param {?} console
+ * @param {...?} values
+ * @return {?}
+ */
+function defaultErrorLogger(console, ...values) {
+    ((/** @type {?} */ (console.error)))(...values);
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/error_handler.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * Provides a hook for centralized exception handling.
+ *
+ * The default implementation of `ErrorHandler` prints error messages to the `console`. To
+ * intercept error handling, write a custom exception handler that replaces this default as
+ * appropriate for your app.
+ *
+ * \@usageNotes
+ * ### Example
+ *
+ * ```
+ * class MyErrorHandler implements ErrorHandler {
+ *   handleError(error) {
+ *     // do something with the exception
+ *   }
+ * }
+ *
+ * \@NgModule({
+ *   providers: [{provide: ErrorHandler, useClass: MyErrorHandler}]
+ * })
+ * class MyModule {}
+ * ```
+ *
+ * \@publicApi
+ */
+class ErrorHandler {
+    constructor() {
+        /**
+         * \@internal
+         */
+        this._console = console;
+    }
+    /**
+     * @param {?} error
+     * @return {?}
+     */
+    handleError(error) {
+        /** @type {?} */
+        const originalError = this._findOriginalError(error);
+        /** @type {?} */
+        const context = this._findContext(error);
+        // Note: Browser consoles show the place from where console.error was called.
+        // We can use this to give users additional information about the error.
+        /** @type {?} */
+        const errorLogger = getErrorLogger(error);
+        errorLogger(this._console, `ERROR`, error);
+        if (originalError) {
+            errorLogger(this._console, `ORIGINAL ERROR`, originalError);
+        }
+        if (context) {
+            errorLogger(this._console, 'ERROR CONTEXT', context);
+        }
+    }
+    /**
+     * \@internal
+     * @param {?} error
+     * @return {?}
+     */
+    _findContext(error) {
+        if (error) {
+            return getDebugContext(error) ? getDebugContext(error) :
+                this._findContext(getOriginalError(error));
+        }
+        return null;
+    }
+    /**
+     * \@internal
+     * @param {?} error
+     * @return {?}
+     */
+    _findOriginalError(error) {
+        /** @type {?} */
+        let e = getOriginalError(error);
+        while (e && getOriginalError(e)) {
+            e = getOriginalError(e);
+        }
+        return e;
+    }
+}
+if (false) {
+    /**
+     * \@internal
+     * @type {?}
+     */
+    ErrorHandler.prototype._console;
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/metadata/schema.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * A schema definition associated with an NgModule.
+ *
+ * @see `\@NgModule`, `CUSTOM_ELEMENTS_SCHEMA`, `NO_ERRORS_SCHEMA`
+ *
+ * @param name The name of a defined schema.
+ *
+ * \@publicApi
+ * @record
+ */
+function SchemaMetadata() { }
+if (false) {
+    /** @type {?} */
+    SchemaMetadata.prototype.name;
+}
+/**
+ * Defines a schema that allows an NgModule to contain the following:
+ * - Non-Angular elements named with dash case (`-`).
+ * - Element properties named with dash case (`-`).
+ * Dash case is the naming convention for custom elements.
+ *
+ * \@publicApi
+ * @type {?}
+ */
+const CUSTOM_ELEMENTS_SCHEMA =

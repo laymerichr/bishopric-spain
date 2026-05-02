@@ -1,0 +1,85 @@
+sh(ALLOW_DEFAULT_VAR.set(allowDefault.and(ALLOW_DEFAULT_VAR)).toStmt());
+            }
+            var _c = elementEventNameAndTarget(eventAst, dirAst), eventTarget = _c.target, eventName = _c.name;
+            var fullEventName = elementEventFullName(eventTarget, eventName);
+            handleEventStmts.push(o.applySourceSpanToStatementIfNeeded(new o.IfStmt(o.literal(fullEventName).identical(EVENT_NAME_VAR), trueStmts), eventAst.sourceSpan));
+        });
+        var handleEventFn;
+        if (handleEventStmts.length > 0) {
+            var preStmts = [ALLOW_DEFAULT_VAR.set(o.literal(true)).toDeclStmt(o.BOOL_TYPE)];
+            if (!this.component.isHost && o.findReadVarNames(handleEventStmts).has(COMP_VAR.name)) {
+                preStmts.push(COMP_VAR.set(VIEW_VAR.prop('component')).toDeclStmt(this.compType));
+            }
+            handleEventFn = o.fn([
+                new o.FnParam(VIEW_VAR.name, o.INFERRED_TYPE),
+                new o.FnParam(EVENT_NAME_VAR.name, o.INFERRED_TYPE),
+                new o.FnParam(EventHandlerVars.event.name, o.INFERRED_TYPE)
+            ], __spread(preStmts, handleEventStmts, [new o.ReturnStatement(ALLOW_DEFAULT_VAR)]), o.INFERRED_TYPE);
+        }
+        else {
+            handleEventFn = o.NULL_EXPR;
+        }
+        return handleEventFn;
+    };
+    ViewBuilder.prototype.visitDirective = function (ast, context) { };
+    ViewBuilder.prototype.visitDirectiveProperty = function (ast, context) { };
+    ViewBuilder.prototype.visitReference = function (ast, context) { };
+    ViewBuilder.prototype.visitVariable = function (ast, context) { };
+    ViewBuilder.prototype.visitEvent = function (ast, context) { };
+    ViewBuilder.prototype.visitElementProperty = function (ast, context) { };
+    ViewBuilder.prototype.visitAttr = function (ast, context) { };
+    return ViewBuilder;
+}());
+function needsAdditionalRootNode(astNodes) {
+    var lastAstNode = astNodes[astNodes.length - 1];
+    if (lastAstNode instanceof EmbeddedTemplateAst) {
+        return lastAstNode.hasViewContainer;
+    }
+    if (lastAstNode instanceof ElementAst) {
+        if (isNgContainer(lastAstNode.name) && lastAstNode.children.length) {
+            return needsAdditionalRootNode(lastAstNode.children);
+        }
+        return lastAstNode.hasViewContainer;
+    }
+    return lastAstNode instanceof NgContentAst;
+}
+function elementBindingDef(inputAst, dirAst) {
+    var inputType = inputAst.type;
+    switch (inputType) {
+        case 1 /* Attribute */:
+            return o.literalArr([
+                o.literal(1 /* TypeElementAttribute */), o.literal(inputAst.name),
+                o.literal(inputAst.securityContext)
+            ]);
+        case 0 /* Property */:
+            return o.literalArr([
+                o.literal(8 /* TypeProperty */), o.literal(inputAst.name),
+                o.literal(inputAst.securityContext)
+            ]);
+        case 4 /* Animation */:
+            var bindingType = 8 /* TypeProperty */ |
+                (dirAst && dirAst.directive.isComponent ? 32 /* SyntheticHostProperty */ :
+                    16 /* SyntheticProperty */);
+            return o.literalArr([
+                o.literal(bindingType), o.literal('@' + inputAst.name), o.literal(inputAst.securityContext)
+            ]);
+        case 2 /* Class */:
+            return o.literalArr([o.literal(2 /* TypeElementClass */), o.literal(inputAst.name), o.NULL_EXPR]);
+        case 3 /* Style */:
+            return o.literalArr([
+                o.literal(4 /* TypeElementStyle */), o.literal(inputAst.name), o.literal(inputAst.unit)
+            ]);
+        default:
+            // This default case is not needed by TypeScript compiler, as the switch is exhaustive.
+            // However Closure Compiler does not understand that and reports an error in typed mode.
+            // The `throw new Error` below works around the problem, and the unexpected: never variable
+            // makes sure tsc still checks this code is unreachable.
+            var unexpected = inputType;
+            throw new Error("unexpected " + unexpected);
+    }
+}
+function fixedAttrsDef(elementAst) {
+    var mapResult = Object.create(null);
+    elementAst.attrs.forEach(function (attrAst) { mapResult[attrAst.name] = attrAst.value; });
+    elementAst.directives.forEach(function (dirAst) {
+        Object.keys(dirAst.di

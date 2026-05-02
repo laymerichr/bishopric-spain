@@ -1,0 +1,174 @@
+mentData
+ * @param {?} oldViewIndex
+ * @param {?} newViewIndex
+ * @return {?}
+ */
+function moveEmbeddedView(elementData, oldViewIndex, newViewIndex) {
+    /** @type {?} */
+    const embeddedViews = (/** @type {?} */ (elementData.viewContainer))._embeddedViews;
+    /** @type {?} */
+    const view = embeddedViews[oldViewIndex];
+    removeFromArray(embeddedViews, oldViewIndex);
+    if (newViewIndex == null) {
+        newViewIndex = embeddedViews.length;
+    }
+    addToArray(embeddedViews, newViewIndex, view);
+    // Note: Don't need to change projectedViews as the order in there
+    // as always invalid...
+    Services.dirtyParentQueries(view);
+    renderDetachView$1(view);
+    /** @type {?} */
+    const prevView = newViewIndex > 0 ? embeddedViews[newViewIndex - 1] : null;
+    renderAttachEmbeddedView(elementData, prevView, view);
+    return view;
+}
+/**
+ * @param {?} elementData
+ * @param {?} prevView
+ * @param {?} view
+ * @return {?}
+ */
+function renderAttachEmbeddedView(elementData, prevView, view) {
+    /** @type {?} */
+    const prevRenderNode = prevView ? renderNode(prevView, (/** @type {?} */ (prevView.def.lastRenderRootNode))) :
+        elementData.renderElement;
+    /** @type {?} */
+    const parentNode = view.renderer.parentNode(prevRenderNode);
+    /** @type {?} */
+    const nextSibling = view.renderer.nextSibling(prevRenderNode);
+    // Note: We can't check if `nextSibling` is present, as on WebWorkers it will always be!
+    // However, browsers automatically do `appendChild` when there is no `nextSibling`.
+    visitRootRenderNodes(view, 2 /* InsertBefore */, parentNode, nextSibling, undefined);
+}
+/**
+ * @param {?} view
+ * @return {?}
+ */
+function renderDetachView$1(view) {
+    visitRootRenderNodes(view, 3 /* RemoveChild */, null, null, undefined);
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/view/refs.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/** @type {?} */
+const EMPTY_CONTEXT = {};
+// Attention: this function is called as top level function.
+// Putting any logic in here will destroy closure tree shaking!
+/**
+ * @param {?} selector
+ * @param {?} componentType
+ * @param {?} viewDefFactory
+ * @param {?} inputs
+ * @param {?} outputs
+ * @param {?} ngContentSelectors
+ * @return {?}
+ */
+function createComponentFactory(selector, componentType, viewDefFactory, inputs, outputs, ngContentSelectors) {
+    return new ComponentFactory_(selector, componentType, viewDefFactory, inputs, outputs, ngContentSelectors);
+}
+/**
+ * @param {?} componentFactory
+ * @return {?}
+ */
+function getComponentViewDefinitionFactory(componentFactory) {
+    return ((/** @type {?} */ (componentFactory))).viewDefFactory;
+}
+class ComponentFactory_ extends ComponentFactory {
+    /**
+     * @param {?} selector
+     * @param {?} componentType
+     * @param {?} viewDefFactory
+     * @param {?} _inputs
+     * @param {?} _outputs
+     * @param {?} ngContentSelectors
+     */
+    constructor(selector, componentType, viewDefFactory, _inputs, _outputs, ngContentSelectors) {
+        // Attention: this ctor is called as top level function.
+        // Putting any logic in here will destroy closure tree shaking!
+        super();
+        this.selector = selector;
+        this.componentType = componentType;
+        this._inputs = _inputs;
+        this._outputs = _outputs;
+        this.ngContentSelectors = ngContentSelectors;
+        this.viewDefFactory = viewDefFactory;
+    }
+    /**
+     * @return {?}
+     */
+    get inputs() {
+        /** @type {?} */
+        const inputsArr = [];
+        /** @type {?} */
+        const inputs = (/** @type {?} */ (this._inputs));
+        for (let propName in inputs) {
+            /** @type {?} */
+            const templateName = inputs[propName];
+            inputsArr.push({ propName, templateName });
+        }
+        return inputsArr;
+    }
+    /**
+     * @return {?}
+     */
+    get outputs() {
+        /** @type {?} */
+        const outputsArr = [];
+        for (let propName in this._outputs) {
+            /** @type {?} */
+            const templateName = this._outputs[propName];
+            outputsArr.push({ propName, templateName });
+        }
+        return outputsArr;
+    }
+    /**
+     * Creates a new component.
+     * @param {?} injector
+     * @param {?=} projectableNodes
+     * @param {?=} rootSelectorOrNode
+     * @param {?=} ngModule
+     * @return {?}
+     */
+    create(injector, projectableNodes, rootSelectorOrNode, ngModule) {
+        if (!ngModule) {
+            throw new Error('ngModule should be provided');
+        }
+        /** @type {?} */
+        const viewDef = resolveDefinition(this.viewDefFactory);
+        /** @type {?} */
+        const componentNodeIndex = (/** @type {?} */ ((/** @type {?} */ (viewDef.nodes[0].element)).componentProvider)).nodeIndex;
+        /** @type {?} */
+        const view = Services.createRootView(injector, projectableNodes || [], rootSelectorOrNode, viewDef, ngModule, EMPTY_CONTEXT);
+        /** @type {?} */
+        const component = asProviderData(view, componentNodeIndex).instance;
+        if (rootSelectorOrNode) {
+            view.renderer.setAttribute(asElementData(view, 0).renderElement, 'ng-version', VERSION.full);
+        }
+        return new ComponentRef_(view, new ViewRef_(view), component);
+    }
+}
+if (false) {
+    /**
+     * \@internal
+     * @type {?}
+     */
+    ComponentFactory_.prototype.viewDefFactory;
+    /** @type {?} */
+    ComponentFactory_.prototype.selector;
+    /** @type {?} */
+    ComponentFactory_.prototype.componentType;
+    /**
+     * @type {?}
+     * @private
+     */
+    ComponentFactory_.prototype._inputs;
+    /**
+     * @type {?}
+     * @private
+     */
+    ComponentFactory_.prototype._outputs;
+    /** @type {?} */
+    ComponentFactory_.prototype.ngContentSele

@@ -1,0 +1,151 @@
+unction () { return NOOP; });
+    applyProviderOverrides(def);
+    return def;
+    function calcHasOverrides(def) {
+        var hasOverrides = false;
+        var hasDeprecatedOverrides = false;
+        if (providerOverrides.size === 0) {
+            return { hasOverrides: hasOverrides, hasDeprecatedOverrides: hasDeprecatedOverrides };
+        }
+        def.providers.forEach(function (node) {
+            var override = providerOverrides.get(node.token);
+            if ((node.flags & 3840 /* CatProviderNoDirective */) && override) {
+                hasOverrides = true;
+                hasDeprecatedOverrides = hasDeprecatedOverrides || override.deprecatedBehavior;
+            }
+        });
+        def.modules.forEach(function (module) {
+            providerOverridesWithScope.forEach(function (override, token) {
+                if (getInjectableDef(token).providedIn === module) {
+                    hasOverrides = true;
+                    hasDeprecatedOverrides = hasDeprecatedOverrides || override.deprecatedBehavior;
+                }
+            });
+        });
+        return { hasOverrides: hasOverrides, hasDeprecatedOverrides: hasDeprecatedOverrides };
+    }
+    function applyProviderOverrides(def) {
+        for (var i = 0; i < def.providers.length; i++) {
+            var provider = def.providers[i];
+            if (hasDeprecatedOverrides) {
+                // We had a bug where me made
+                // all providers lazy. Keep this logic behind a flag
+                // for migrating existing users.
+                provider.flags |= 4096 /* LazyProvider */;
+            }
+            var override = providerOverrides.get(provider.token);
+            if (override) {
+                provider.flags = (provider.flags & ~3840 /* CatProviderNoDirective */) | override.flags;
+                provider.deps = splitDepsDsl(override.deps);
+                provider.value = override.value;
+            }
+        }
+        if (providerOverridesWithScope.size > 0) {
+            var moduleSet_1 = new Set(def.modules);
+            providerOverridesWithScope.forEach(function (override, token) {
+                if (moduleSet_1.has(getInjectableDef(token).providedIn)) {
+                    var provider = {
+                        token: token,
+                        flags: override.flags | (hasDeprecatedOverrides ? 4096 /* LazyProvider */ : 0 /* None */),
+                        deps: splitDepsDsl(override.deps),
+                        value: override.value,
+                        index: def.providers.length,
+                    };
+                    def.providers.push(provider);
+                    def.providersByKey[tokenKey(token)] = provider;
+                }
+            });
+        }
+    }
+}
+function prodCheckAndUpdateNode(view, checkIndex, argStyle, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9) {
+    var nodeDef = view.def.nodes[checkIndex];
+    checkAndUpdateNode(view, nodeDef, argStyle, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9);
+    return (nodeDef.flags & 224 /* CatPureExpression */) ?
+        asPureExpressionData(view, checkIndex).value :
+        undefined;
+}
+function prodCheckNoChangesNode(view, checkIndex, argStyle, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9) {
+    var nodeDef = view.def.nodes[checkIndex];
+    checkNoChangesNode(view, nodeDef, argStyle, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9);
+    return (nodeDef.flags & 224 /* CatPureExpression */) ?
+        asPureExpressionData(view, checkIndex).value :
+        undefined;
+}
+function debugCheckAndUpdateView(view) {
+    return callWithDebugContext(DebugAction.detectChanges, checkAndUpdateView, null, [view]);
+}
+function debugCheckNoChangesView(view) {
+    return callWithDebugContext(DebugAction.checkNoChanges, checkNoChangesView, null, [view]);
+}
+function debugDestroyView(view) {
+    return callWithDebugContext(DebugAction.destroy, destroyView, null, [view]);
+}
+var DebugAction;
+(function (DebugAction) {
+    DebugAction[DebugAction["create"] = 0] = "create";
+    DebugAction[DebugAction["detectChanges"] = 1] = "detectChanges";
+    DebugAction[DebugAction["checkNoChanges"] = 2] = "checkNoChanges";
+    DebugAction[DebugAction["destroy"] = 3] = "destroy";
+    DebugAction[DebugAction["handleEvent"] = 4] = "handleEvent";
+})(DebugAction || (DebugAction = {}));
+var _currentAction;
+var _currentView;
+var _currentNodeIndex;
+function debugSetCurrentNode(view, nodeIndex) {
+    _currentView = view;
+    _currentNodeIndex = nodeIndex;
+}
+function debugHandleEvent(view, nodeIndex, eventName, event) {
+    debugSetCurrentNode(view, nodeIndex);
+    return callWithDebugContext(DebugAction.handleEvent, view.def.handleEvent, null, [view, nodeIndex, eventName, event]);
+}
+function debugUpdateDirectives(view, checkType) {
+    if (view.state & 128 /* Destroyed */) {
+        throw viewDestroyedError(DebugAction[_currentAction]);
+    }
+    debugSetCurrentNode(view, nextDirectiveWithBinding(view, 0));
+    return view.def.updateDirectives(debugCheckDirectivesFn, view);
+    function debugCheckDirectivesFn(view, nodeIndex, argStyle) {
+        var values = [];
+        for (var _i = 3; _i < arguments.length; _i++) {
+            values[_i - 3] = arguments[_i];
+        }
+        var nodeDef = view.def.nodes[nodeIndex];
+        if (checkType === 0 /* CheckAndUpdate */) {
+            debugCheckAndUpdateNode(view, nodeDef, argStyle, values);
+        }
+        else {
+            debugCheckNoChangesNode(view, nodeDef, argStyle, values);
+        }
+        if (nodeDef.flags & 16384 /* TypeDirective */) {
+            debugSetCurrentNode(view, nextDirectiveWithBinding(view, nodeIndex));
+        }
+        return (nodeDef.flags & 224 /* CatPureExpression */) ?
+            asPureExpressionData(view, nodeDef.nodeIndex).value :
+            undefined;
+    }
+}
+function debugUpdateRenderer(view, checkType) {
+    if (view.state & 128 /* Destroyed */) {
+        throw viewDestroyedError(DebugAction[_currentAction]);
+    }
+    debugSetCurrentNode(view, nextRenderNodeWithBinding(view, 0));
+    return view.def.updateRenderer(debugCheckRenderNodeFn, view);
+    function debugCheckRenderNodeFn(view, nodeIndex, argStyle) {
+        var values = [];
+        for (var _i = 3; _i < arguments.length; _i++) {
+            values[_i - 3] = arguments[_i];
+        }
+        var nodeDef = view.def.nodes[nodeIndex];
+        if (checkType === 0 /* CheckAndUpdate */) {
+            debugCheckAndUpdateNode(view, nodeDef, argStyle, values);
+        }
+        else {
+            debugCheckNoChangesNode(view, nodeDef, argStyle, values);
+        }
+        if (nodeDef.flags & 3 /* CatRenderNode */) {
+            debugSetCurrentNode(view, nextRenderNodeWithBinding(view, nodeIndex));
+        }
+        return (nodeDef.flags & 224 /* CatPureExpression */) ?
+            asP

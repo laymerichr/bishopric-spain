@@ -1,0 +1,260 @@
+ = full.split('.')[0];
+        this.minor = full.split('.')[1];
+        this.patch = full.split('.').slice(2).join('.');
+    }
+}
+if (false) {
+    /** @type {?} */
+    Version.prototype.major;
+    /** @type {?} */
+    Version.prototype.minor;
+    /** @type {?} */
+    Version.prototype.patch;
+    /** @type {?} */
+    Version.prototype.full;
+}
+/**
+ * \@publicApi
+ * @type {?}
+ */
+const VERSION = new Version('9.0.0');
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/change_detection/differs/default_iterable_differ.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+class DefaultIterableDifferFactory {
+    constructor() { }
+    /**
+     * @param {?} obj
+     * @return {?}
+     */
+    supports(obj) { return isListLikeIterable$1(obj); }
+    /**
+     * @template V
+     * @param {?=} trackByFn
+     * @return {?}
+     */
+    create(trackByFn) {
+        return new DefaultIterableDiffer(trackByFn);
+    }
+}
+/** @type {?} */
+const trackByIdentity = (/**
+ * @param {?} index
+ * @param {?} item
+ * @return {?}
+ */
+(index, item) => item);
+const ɵ0$c = trackByIdentity;
+/**
+ * @deprecated v4.0.0 - Should not be part of public API.
+ * \@publicApi
+ * @template V
+ */
+class DefaultIterableDiffer {
+    /**
+     * @param {?=} trackByFn
+     */
+    constructor(trackByFn) {
+        this.length = 0;
+        // Keeps track of the used records at any point in time (during & across `_check()` calls)
+        this._linkedRecords = null;
+        // Keeps track of the removed records at any point in time during `_check()` calls.
+        this._unlinkedRecords = null;
+        this._previousItHead = null;
+        this._itHead = null;
+        this._itTail = null;
+        this._additionsHead = null;
+        this._additionsTail = null;
+        this._movesHead = null;
+        this._movesTail = null;
+        this._removalsHead = null;
+        this._removalsTail = null;
+        // Keeps track of records where custom track by is the same, but item identity has changed
+        this._identityChangesHead = null;
+        this._identityChangesTail = null;
+        this._trackByFn = trackByFn || trackByIdentity;
+    }
+    /**
+     * @param {?} fn
+     * @return {?}
+     */
+    forEachItem(fn) {
+        /** @type {?} */
+        let record;
+        for (record = this._itHead; record !== null; record = record._next) {
+            fn(record);
+        }
+    }
+    /**
+     * @param {?} fn
+     * @return {?}
+     */
+    forEachOperation(fn) {
+        /** @type {?} */
+        let nextIt = this._itHead;
+        /** @type {?} */
+        let nextRemove = this._removalsHead;
+        /** @type {?} */
+        let addRemoveOffset = 0;
+        /** @type {?} */
+        let moveOffsets = null;
+        while (nextIt || nextRemove) {
+            // Figure out which is the next record to process
+            // Order: remove, add, move
+            /** @type {?} */
+            const record = !nextRemove ||
+                nextIt &&
+                    (/** @type {?} */ (nextIt.currentIndex)) <
+                        getPreviousIndex(nextRemove, addRemoveOffset, moveOffsets) ?
+                (/** @type {?} */ (nextIt)) :
+                nextRemove;
+            /** @type {?} */
+            const adjPreviousIndex = getPreviousIndex(record, addRemoveOffset, moveOffsets);
+            /** @type {?} */
+            const currentIndex = record.currentIndex;
+            // consume the item, and adjust the addRemoveOffset and update moveDistance if necessary
+            if (record === nextRemove) {
+                addRemoveOffset--;
+                nextRemove = nextRemove._nextRemoved;
+            }
+            else {
+                nextIt = (/** @type {?} */ (nextIt))._next;
+                if (record.previousIndex == null) {
+                    addRemoveOffset++;
+                }
+                else {
+                    // INVARIANT:  currentIndex < previousIndex
+                    if (!moveOffsets)
+                        moveOffsets = [];
+                    /** @type {?} */
+                    const localMovePreviousIndex = adjPreviousIndex - addRemoveOffset;
+                    /** @type {?} */
+                    const localCurrentIndex = (/** @type {?} */ (currentIndex)) - addRemoveOffset;
+                    if (localMovePreviousIndex != localCurrentIndex) {
+                        for (let i = 0; i < localMovePreviousIndex; i++) {
+                            /** @type {?} */
+                            const offset = i < moveOffsets.length ? moveOffsets[i] : (moveOffsets[i] = 0);
+                            /** @type {?} */
+                            const index = offset + i;
+                            if (localCurrentIndex <= index && index < localMovePreviousIndex) {
+                                moveOffsets[i] = offset + 1;
+                            }
+                        }
+                        /** @type {?} */
+                        const previousIndex = record.previousIndex;
+                        moveOffsets[previousIndex] = localCurrentIndex - localMovePreviousIndex;
+                    }
+                }
+            }
+            if (adjPreviousIndex !== currentIndex) {
+                fn(record, adjPreviousIndex, currentIndex);
+            }
+        }
+    }
+    /**
+     * @param {?} fn
+     * @return {?}
+     */
+    forEachPreviousItem(fn) {
+        /** @type {?} */
+        let record;
+        for (record = this._previousItHead; record !== null; record = record._nextPrevious) {
+            fn(record);
+        }
+    }
+    /**
+     * @param {?} fn
+     * @return {?}
+     */
+    forEachAddedItem(fn) {
+        /** @type {?} */
+        let record;
+        for (record = this._additionsHead; record !== null; record = record._nextAdded) {
+            fn(record);
+        }
+    }
+    /**
+     * @param {?} fn
+     * @return {?}
+     */
+    forEachMovedItem(fn) {
+        /** @type {?} */
+        let record;
+        for (record = this._movesHead; record !== null; record = record._nextMoved) {
+            fn(record);
+        }
+    }
+    /**
+     * @param {?} fn
+     * @return {?}
+     */
+    forEachRemovedItem(fn) {
+        /** @type {?} */
+        let record;
+        for (record = this._removalsHead; record !== null; record = record._nextRemoved) {
+            fn(record);
+        }
+    }
+    /**
+     * @param {?} fn
+     * @return {?}
+     */
+    forEachIdentityChange(fn) {
+        /** @type {?} */
+        let record;
+        for (record = this._identityChangesHead; record !== null; record = record._nextIdentityChange) {
+            fn(record);
+        }
+    }
+    /**
+     * @param {?} collection
+     * @return {?}
+     */
+    diff(collection) {
+        if (collection == null)
+            collection = [];
+        if (!isListLikeIterable$1(collection)) {
+            throw new Error(`Error trying to diff '${stringify(collection)}'. Only arrays and iterables are allowed`);
+        }
+        if (this.check(collection)) {
+            return this;
+        }
+        else {
+            return null;
+        }
+    }
+    /**
+     * @return {?}
+     */
+    onDestroy() { }
+    /**
+     * @param {?} collection
+     * @return {?}
+     */
+    check(collection) {
+        this._reset();
+        /** @type {?} */
+        let record = this._itHead;
+        /** @type {?} */
+        let mayBeDirty = false;
+        /** @type {?} */
+        let index;
+        /** @type {?} */
+        let item;
+        /** @type {?} */
+        let itemTrackBy;
+        if (Array.isArray(collection)) {
+            ((/** @type {?} */ (this))).length = collection.length;
+            for (let index = 0; index < this.length; index++) {
+                item = collection[index];
+                itemTrackBy = this._trackByFn(index, item);
+                if (record === null || !looseIdentical(record.trackById, itemTrackBy)) {
+                    record = this._mismatch(record, item, itemTrackBy, index);
+                    mayBeDirty = true;
+                }
+                else {
+                    if (mayBeDirty) {
+                    

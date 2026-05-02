@@ -1,0 +1,114 @@
+'s static data
+     * @returns TView
+     */
+    function getOrCreateEmbeddedTView(viewIndex, decls, vars, parent) {
+        var tView = getLView()[TVIEW];
+        ngDevMode && assertNodeType(parent, 0 /* Container */);
+        var containerTViews = parent.tViews;
+        ngDevMode && assertDefined(containerTViews, 'TView expected');
+        ngDevMode && assertEqual(Array.isArray(containerTViews), true, 'TViews should be in an array');
+        if (viewIndex >= containerTViews.length || containerTViews[viewIndex] == null) {
+            containerTViews[viewIndex] = createTView(2 /* Embedded */, viewIndex, null, decls, vars, tView.directiveRegistry, tView.pipeRegistry, null, null, tView.consts);
+        }
+        return containerTViews[viewIndex];
+    }
+    /**
+     * Looks for a view with a given view block id inside a provided LContainer.
+     * Removes views that need to be deleted in the process.
+     *
+     * @param lContainer to search for views
+     * @param startIdx starting index in the views array to search from
+     * @param viewBlockId exact view block id to look for
+     */
+    function scanForView(lContainer, startIdx, viewBlockId) {
+        for (var i = startIdx + CONTAINER_HEADER_OFFSET; i < lContainer.length; i++) {
+            var viewAtPositionId = lContainer[i][TVIEW].id;
+            if (viewAtPositionId === viewBlockId) {
+                return lContainer[i];
+            }
+            else if (viewAtPositionId < viewBlockId) {
+                // found a view that should not be at this position - remove
+                removeView(lContainer, i - CONTAINER_HEADER_OFFSET);
+            }
+            else {
+                // found a view with id greater than the one we are searching for
+                // which means that required view doesn't exist and can't be found at
+                // later positions in the views array - stop the searchdef.cont here
+                break;
+            }
+        }
+        return null;
+    }
+    /**
+     * Marks the end of an embedded view.
+     *
+     * @codeGenApi
+     */
+    function ɵɵembeddedViewEnd() {
+        var lView = getLView();
+        var tView = getTView();
+        var viewHost = lView[T_HOST];
+        var context = lView[CONTEXT];
+        if (isCreationMode(lView)) {
+            renderView(tView, lView, context); // creation mode pass
+        }
+        refreshView(tView, lView, tView.template, context); // update mode pass
+        var lContainer = lView[PARENT];
+        ngDevMode && assertLContainerOrUndefined(lContainer);
+        leaveView();
+        setPreviousOrParentTNode(viewHost, false);
+    }
+
+    /**
+     * Returns the current OpaqueViewState instance.
+     *
+     * Used in conjunction with the restoreView() instruction to save a snapshot
+     * of the current view and restore it when listeners are invoked. This allows
+     * walking the declaration view tree in listeners to get vars from parent views.
+     *
+     * @codeGenApi
+     */
+    function ɵɵgetCurrentView() {
+        return getLView();
+    }
+
+    /**
+     * @license
+     * Copyright Google Inc. All Rights Reserved.
+     *
+     * Use of this source code is governed by an MIT-style license that can be
+     * found in the LICENSE file at https://angular.io/license
+     */
+    /**
+     * Determine if the argument is shaped like a Promise
+     */
+    function isPromise(obj) {
+        // allow any Promise/A+ compliant thenable.
+        // It's up to the caller to ensure that obj.then conforms to the spec
+        return !!obj && typeof obj.then === 'function';
+    }
+    /**
+     * Determine if the argument is an Observable
+     */
+    function isObservable(obj) {
+        // TODO: use isObservable once we update pass rxjs 6.1
+        // https://github.com/ReactiveX/rxjs/blob/master/CHANGELOG.md#610-2018-05-03
+        return !!obj && typeof obj.subscribe === 'function';
+    }
+
+    /**
+     * @license
+     * Copyright Google Inc. All Rights Reserved.
+     *
+     * Use of this source code is governed by an MIT-style license that can be
+     * found in the LICENSE file at https://angular.io/license
+     */
+    /**
+     * Adds an event listener to the current node.
+     *
+     * If an output exists on one of the node's directives, it also subscribes to the output
+     * and saves the subscription for later cleanup.
+     *
+     * @param eventName Name of the event
+     * @param listenerFn The function to be called when event emits
+     * @param useCapture Whether or not to use capture in event liste

@@ -1,0 +1,42 @@
+    return;
+                        break;
+                    case buildInfoPath:
+                        var newBuildInfo = getBuildInfo(text);
+                        newBuildInfo.program = buildInfo.program;
+                        var _a = buildInfo.bundle, js = _a.js, dts = _a.dts, sourceFiles = _a.sourceFiles;
+                        newBuildInfo.bundle.js.sources = js.sources;
+                        if (dts) {
+                            newBuildInfo.bundle.dts.sources = dts.sources;
+                        }
+                        newBuildInfo.bundle.sourceFiles = sourceFiles;
+                        outputFiles.push({ name: name, text: getBuildInfoText(newBuildInfo), writeByteOrderMark: writeByteOrderMark });
+                        return;
+                    case declarationFilePath:
+                        if (declarationText === text)
+                            return;
+                        break;
+                    case declarationMapPath:
+                        if (declarationMapText === text)
+                            return;
+                        break;
+                    default:
+                        ts.Debug.fail("Unexpected path: " + name);
+                }
+                outputFiles.push({ name: name, text: text, writeByteOrderMark: writeByteOrderMark });
+            },
+            isEmitBlocked: ts.returnFalse,
+            readFile: function (f) { return host.readFile(f); },
+            fileExists: function (f) { return host.fileExists(f); },
+            useCaseSensitiveFileNames: function () { return host.useCaseSensitiveFileNames(); },
+            getProgramBuildInfo: ts.returnUndefined,
+            getSourceFileFromReference: ts.returnUndefined,
+            redirectTargetsMap: ts.createMultiMap()
+        };
+        emitFiles(ts.notImplementedResolver, emitHost, undefined, ts.getTransformers(config.options, customTransformers));
+        return outputFiles;
+    }
+    ts.emitUsingBuildInfo = emitUsingBuildInfo;
+    function createPrinter(printerOptions, handlers) {
+        if (printerOptions === void 0) { printerOptions = {}; }
+        if (handlers === void 0) { handlers = {}; }
+        var hasGlobalName = handlers.hasGlobalName, _a = handlers.onEmitNode, onEmitNode = _a === void 0 ? ts.noEmitNotification : _a, isEmitNotificationEnabled = handlers.isEmitNotifi

@@ -1,0 +1,72 @@
+e));
+    return {
+        html: toHtml(native),
+        native: (/** @type {?} */ (native)),
+        nodes: toDebugNodes(tNode.child, lView),
+        component: componentLViewDebug,
+    };
+}
+class LContainerDebug {
+    /**
+     * @param {?} _raw_lContainer
+     */
+    constructor(_raw_lContainer) {
+        this._raw_lContainer = _raw_lContainer;
+    }
+    /**
+     * @return {?}
+     */
+    get activeIndex() { return getLContainerActiveIndex(this._raw_lContainer); }
+    /**
+     * @return {?}
+     */
+    get hasTransplantedViews() {
+        return (this._raw_lContainer[ACTIVE_INDEX] & 1 /* HAS_TRANSPLANTED_VIEWS */) ===
+            1 /* HAS_TRANSPLANTED_VIEWS */;
+    }
+    /**
+     * @return {?}
+     */
+    get views() {
+        return this._raw_lContainer.slice(CONTAINER_HEADER_OFFSET)
+            .map((/** @type {?} */ (toDebug)));
+    }
+    /**
+     * @return {?}
+     */
+    get parent() { return toDebug(this._raw_lContainer[PARENT]); }
+    /**
+     * @return {?}
+     */
+    get movedViews() { return this._raw_lContainer[MOVED_VIEWS]; }
+    /**
+     * @return {?}
+     */
+    get host() { return this._raw_lContainer[HOST]; }
+    /**
+     * @return {?}
+     */
+    get native() { return this._raw_lContainer[NATIVE]; }
+    /**
+     * @return {?}
+     */
+    get next() { return toDebug(this._raw_lContainer[NEXT]); }
+}
+if (false) {
+    /**
+     * @type {?}
+     * @private
+     */
+    LContainerDebug.prototype._raw_lContainer;
+}
+/**
+ * Return an `LView` value if found.
+ *
+ * @param {?} value `LView` if any
+ * @return {?}
+ */
+function readLViewValue(value) {
+    while (Array.isArray(value)) {
+        // This check is not quite right, as it does not take into account `StylingContext`
+        // This is why it is in debug, not in util.ts
+       

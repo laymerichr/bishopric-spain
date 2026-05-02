@@ -1,0 +1,26 @@
+FIX;
+        if (exportName === undefined) {
+            exportName = 'default';
+            factoryClassSuffix = '';
+        }
+        return System.import(this._config.factoryPathPrefix + module + this._config.factoryPathSuffix)
+            .then(function (module) { return module[exportName + factoryClassSuffix]; })
+            .then(function (factory) { return checkNotEmpty(factory, module, exportName); });
+    };
+    SystemJsNgModuleLoader = __decorate([
+        Injectable(),
+        __param(1, Optional()),
+        __metadata("design:paramtypes", [Compiler, SystemJsNgModuleLoaderConfig])
+    ], SystemJsNgModuleLoader);
+    return SystemJsNgModuleLoader;
+}());
+function checkNotEmpty(value, modulePath, exportName) {
+    if (!value) {
+        throw new Error("Cannot find '" + exportName + "' in '" + modulePath + "'");
+    }
+    return value;
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserv

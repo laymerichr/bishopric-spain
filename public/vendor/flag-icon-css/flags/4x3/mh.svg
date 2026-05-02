@@ -1,0 +1,27 @@
+ctor.ɵprov = ɵɵdefineInjectable({
+        token: Injector,
+        providedIn: 'any',
+        factory: function () { return ɵɵinject(INJECTOR); },
+    });
+    /**
+     * @internal
+     * @nocollapse
+     */
+    Injector.__NG_ELEMENT_ID__ = -1;
+    return Injector;
+}());
+var IDENT = function (value) {
+    return value;
+};
+var ɵ0$9 = IDENT;
+var EMPTY = [];
+var CIRCULAR$1 = IDENT;
+var MULTI_PROVIDER_FN = function () {
+    return Array.prototype.slice.call(arguments);
+};
+var ɵ1$1 = MULTI_PROVIDER_FN;
+var NO_NEW_LINE$1 = 'ɵ';
+var StaticInjector = /** @class */ (function () {
+    function StaticInjector(providers, parent, source) {
+        if (parent === void 0) { parent = Injector.NULL; }
+        if (source === void 0) { source 

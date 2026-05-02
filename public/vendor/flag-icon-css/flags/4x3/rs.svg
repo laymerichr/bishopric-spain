@@ -1,0 +1,4340 @@
+var viewData = viewRef_._view;
+        attachEmbeddedView(this._view, this._data, index, viewData);
+        viewRef_.attachToViewContainerRef(this);
+        return viewRef;
+    };
+    ViewContainerRef_.prototype.move = function (viewRef, currentIndex) {
+        if (viewRef.destroyed) {
+            throw new Error('Cannot move a destroyed View in a ViewContainer!');
+        }
+        var previousIndex = this._embeddedViews.indexOf(viewRef._view);
+        moveEmbeddedView(this._data, previousIndex, currentIndex);
+        return viewRef;
+    };
+    ViewContainerRef_.prototype.indexOf = function (viewRef) {
+        return this._embeddedViews.indexOf(viewRef._view);
+    };
+    ViewContainerRef_.prototype.remove = function (index) {
+        var viewData = detachEmbeddedView(this._data, index);
+        if (viewData) {
+            Services.destroyView(viewData);
+        }
+    };
+    ViewContainerRef_.prototype.detach = function (index) {
+        var view = detachEmbeddedView(this._data, index);
+        return view ? new ViewRef_(view) : null;
+    };
+    return ViewContainerRef_;
+}());
+function createChangeDetectorRef(view) {
+    return new ViewRef_(view);
+}
+var ViewRef_ = /** @class */ (function () {
+    function ViewRef_(_view) {
+        this._view = _view;
+        this._viewContainerRef = null;
+        this._appRef = null;
+    }
+    Object.defineProperty(ViewRef_.prototype, "rootNodes", {
+        get: function () { return rootRenderNodes(this._view); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(ViewRef_.prototype, "context", {
+        get: function () { return this._view.context; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(ViewRef_.prototype, "destroyed", {
+        get: function () { return (this._view.state & 128 /* Destroyed */) !== 0; },
+        enumerable: true,
+        configurable: true
+    });
+    ViewRef_.prototype.markForCheck = function () { markParentViewsForCheck(this._view); };
+    ViewRef_.prototype.detach = function () { this._view.state &= ~4 /* Attached */; };
+    ViewRef_.prototype.detectChanges = function () {
+        var fs = this._view.root.rendererFactory;
+        if (fs.begin) {
+            fs.begin();
+        }
+        try {
+            Services.checkAndUpdateView(this._view);
+        }
+        finally {
+            if (fs.end) {
+                fs.end();
+            }
+        }
+    };
+    ViewRef_.prototype.checkNoChanges = function () { Services.checkNoChangesView(this._view); };
+    ViewRef_.prototype.reattach = function () { this._view.state |= 4 /* Attached */; };
+    ViewRef_.prototype.onDestroy = function (callback) {
+        if (!this._view.disposables) {
+            this._view.disposables = [];
+        }
+        this._view.disposables.push(callback);
+    };
+    ViewRef_.prototype.destroy = function () {
+        if (this._appRef) {
+            this._appRef.detachView(this);
+        }
+        else if (this._viewContainerRef) {
+            this._viewContainerRef.detach(this._viewContainerRef.indexOf(this));
+        }
+        Services.destroyView(this._view);
+    };
+    ViewRef_.prototype.detachFromAppRef = function () {
+        this._appRef = null;
+        renderDetachView$1(this._view);
+        Services.dirtyParentQueries(this._view);
+    };
+    ViewRef_.prototype.attachToAppRef = function (appRef) {
+        if (this._viewContainerRef) {
+            throw new Error('This view is already attached to a ViewContainer!');
+        }
+        this._appRef = appRef;
+    };
+    ViewRef_.prototype.attachToViewContainerRef = function (vcRef) {
+        if (this._appRef) {
+            throw new Error('This view is already attached directly to the ApplicationRef!');
+        }
+        this._viewContainerRef = vcRef;
+    };
+    return ViewRef_;
+}());
+function createTemplateData(view, def) {
+    return new TemplateRef_(view, def);
+}
+var TemplateRef_ = /** @class */ (function (_super) {
+    __extends(TemplateRef_, _super);
+    function TemplateRef_(_parentView, _def) {
+        var _this = _super.call(this) || this;
+        _this._parentView = _parentView;
+        _this._def = _def;
+        return _this;
+    }
+    TemplateRef_.prototype.createEmbeddedView = function (context) {
+        return new ViewRef_(Services.createEmbeddedView(this._parentView, this._def, this._def.element.template, context));
+    };
+    Object.defineProperty(TemplateRef_.prototype, "elementRef", {
+        get: function () {
+            return new ElementRef(asElementData(this._parentView, this._def.nodeIndex).renderElement);
+        },
+        enumerable: true,
+        configurable: true
+    });
+    return TemplateRef_;
+}(TemplateRef));
+function createInjector$1(view, elDef) {
+    return new Injector_(view, elDef);
+}
+var Injector_ = /** @class */ (function () {
+    function Injector_(view, elDef) {
+        this.view = view;
+        this.elDef = elDef;
+    }
+    Injector_.prototype.get = function (token, notFoundValue) {
+        if (notFoundValue === void 0) { notFoundValue = Injector.THROW_IF_NOT_FOUND; }
+        var allowPrivateServices = this.elDef ? (this.elDef.flags & 33554432 /* ComponentView */) !== 0 : false;
+        return Services.resolveDep(this.view, this.elDef, allowPrivateServices, { flags: 0 /* None */, token: token, tokenKey: tokenKey(token) }, notFoundValue);
+    };
+    return Injector_;
+}());
+function nodeValue(view, index) {
+    var def = view.def.nodes[index];
+    if (def.flags & 1 /* TypeElement */) {
+        var elData = asElementData(view, def.nodeIndex);
+        return def.element.template ? elData.template : elData.renderElement;
+    }
+    else if (def.flags & 2 /* TypeText */) {
+        return asTextData(view, def.nodeIndex).renderText;
+    }
+    else if (def.flags & (20224 /* CatProvider */ | 16 /* TypePipe */)) {
+        return asProviderData(view, def.nodeIndex).instance;
+    }
+    throw new Error("Illegal state: read nodeValue for node index " + index);
+}
+function createNgModuleRef(moduleType, parent, bootstrapComponents, def) {
+    return new NgModuleRef_(moduleType, parent, bootstrapComponents, def);
+}
+var NgModuleRef_ = /** @class */ (function () {
+    function NgModuleRef_(_moduleType, _parent, _bootstrapComponents, _def) {
+        this._moduleType = _moduleType;
+        this._parent = _parent;
+        this._bootstrapComponents = _bootstrapComponents;
+        this._def = _def;
+        this._destroyListeners = [];
+        this._destroyed = false;
+        this.injector = this;
+        initNgModule(this);
+    }
+    NgModuleRef_.prototype.get = function (token, notFoundValue, injectFlags) {
+        if (notFoundValue === void 0) { notFoundValue = Injector.THROW_IF_NOT_FOUND; }
+        if (injectFlags === void 0) { injectFlags = InjectFlags.Default; }
+        var flags = 0 /* None */;
+        if (injectFlags & InjectFlags.SkipSelf) {
+            flags |= 1 /* SkipSelf */;
+        }
+        else if (injectFlags & InjectFlags.Self) {
+            flags |= 4 /* Self */;
+        }
+        return resolveNgModuleDep(this, { token: token, tokenKey: tokenKey(token), flags: flags }, notFoundValue);
+    };
+    Object.defineProperty(NgModuleRef_.prototype, "instance", {
+        get: function () { return this.get(this._moduleType); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(NgModuleRef_.prototype, "componentFactoryResolver", {
+        get: function () { return this.get(ComponentFactoryResolver); },
+        enumerable: true,
+        configurable: true
+    });
+    NgModuleRef_.prototype.destroy = function () {
+        if (this._destroyed) {
+            throw new Error("The ng module " + stringify(this.instance.constructor) + " has already been destroyed.");
+        }
+        this._destroyed = true;
+        callNgModuleLifecycle(this, 131072 /* OnDestroy */);
+        this._destroyListeners.forEach(function (listener) { return listener(); });
+    };
+    NgModuleRef_.prototype.onDestroy = function (callback) { this._destroyListeners.push(callback); };
+    return NgModuleRef_;
+}());
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var Renderer2TokenKey = tokenKey(Renderer2);
+var ElementRefTokenKey = tokenKey(ElementRef);
+var ViewContainerRefTokenKey = tokenKey(ViewContainerRef);
+var TemplateRefTokenKey = tokenKey(TemplateRef);
+var ChangeDetectorRefTokenKey = tokenKey(ChangeDetectorRef);
+var InjectorRefTokenKey$1 = tokenKey(Injector);
+var INJECTORRefTokenKey$1 = tokenKey(INJECTOR);
+function directiveDef(checkIndex, flags, matchedQueries, childCount, ctor, deps, props, outputs) {
+    var bindings = [];
+    if (props) {
+        for (var prop in props) {
+            var _a = __read(props[prop], 2), bindingIndex = _a[0], nonMinifiedName = _a[1];
+            bindings[bindingIndex] = {
+                flags: 8 /* TypeProperty */,
+                name: prop, nonMinifiedName: nonMinifiedName,
+                ns: null,
+                securityContext: null,
+                suffix: null
+            };
+        }
+    }
+    var outputDefs = [];
+    if (outputs) {
+        for (var propName in outputs) {
+            outputDefs.push({ type: 1 /* DirectiveOutput */, propName: propName, target: null, eventName: outputs[propName] });
+        }
+    }
+    flags |= 16384 /* TypeDirective */;
+    return _def(checkIndex, flags, matchedQueries, childCount, ctor, ctor, deps, bindings, outputDefs);
+}
+function pipeDef(flags, ctor, deps) {
+    flags |= 16 /* TypePipe */;
+    return _def(-1, flags, null, 0, ctor, ctor, deps);
+}
+function providerDef(flags, matchedQueries, token, value, deps) {
+    return _def(-1, flags, matchedQueries, 0, token, value, deps);
+}
+function _def(checkIndex, flags, matchedQueriesDsl, childCount, token, value, deps, bindings, outputs) {
+    var _a = splitMatchedQueriesDsl(matchedQueriesDsl), matchedQueries = _a.matchedQueries, references = _a.references, matchedQueryIds = _a.matchedQueryIds;
+    if (!outputs) {
+        outputs = [];
+    }
+    if (!bindings) {
+        bindings = [];
+    }
+    // Need to resolve forwardRefs as e.g. for `useValue` we
+    // lowered the expression and then stopped evaluating it,
+    // i.e. also didn't unwrap it.
+    value = resolveForwardRef(value);
+    var depDefs = splitDepsDsl(deps, stringify(token));
+    return {
+        // will bet set by the view definition
+        nodeIndex: -1,
+        parent: null,
+        renderParent: null,
+        bindingIndex: -1,
+        outputIndex: -1,
+        // regular values
+        checkIndex: checkIndex,
+        flags: flags,
+        childFlags: 0,
+        directChildFlags: 0,
+        childMatchedQueries: 0, matchedQueries: matchedQueries, matchedQueryIds: matchedQueryIds, references: references,
+        ngContentIndex: -1, childCount: childCount, bindings: bindings,
+        bindingFlags: calcBindingFlags(bindings), outputs: outputs,
+        element: null,
+        provider: { token: token, value: value, deps: depDefs },
+        text: null,
+        query: null,
+        ngContent: null
+    };
+}
+function createProviderInstance(view, def) {
+    return _createProviderInstance$1(view, def);
+}
+function createPipeInstance(view, def) {
+    // deps are looked up from component.
+    var compView = view;
+    while (compView.parent && !isComponentView(compView)) {
+        compView = compView.parent;
+    }
+    // pipes can see the private services of the component
+    var allowPrivateServices = true;
+    // pipes are always eager and classes!
+    return createClass(compView.parent, viewParentEl(compView), allowPrivateServices, def.provider.value, def.provider.deps);
+}
+function createDirectiveInstance(view, def) {
+    // components can see other private services, other directives can't.
+    var allowPrivateServices = (def.flags & 32768 /* Component */) > 0;
+    // directives are always eager and classes!
+    var instance = createClass(view, def.parent, allowPrivateServices, def.provider.value, def.provider.deps);
+    if (def.outputs.length) {
+        for (var i = 0; i < def.outputs.length; i++) {
+            var output = def.outputs[i];
+            var outputObservable = instance[output.propName];
+            if (isObservable(outputObservable)) {
+                var subscription = outputObservable.subscribe(eventHandlerClosure(view, def.parent.nodeIndex, output.eventName));
+                view.disposables[def.outputIndex + i] = subscription.unsubscribe.bind(subscription);
+            }
+            else {
+                throw new Error("@Output " + output.propName + " not initialized in '" + instance.constructor.name + "'.");
+            }
+        }
+    }
+    return instance;
+}
+function eventHandlerClosure(view, index, eventName) {
+    return function (event) { return dispatchEvent(view, index, eventName, event); };
+}
+function checkAndUpdateDirectiveInline(view, def, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9) {
+    var providerData = asProviderData(view, def.nodeIndex);
+    var directive = providerData.instance;
+    var changed = false;
+    var changes = undefined;
+    var bindLen = def.bindings.length;
+    if (bindLen > 0 && checkBinding(view, def, 0, v0)) {
+        changed = true;
+        changes = updateProp(view, providerData, def, 0, v0, changes);
+    }
+    if (bindLen > 1 && checkBinding(view, def, 1, v1)) {
+        changed = true;
+        changes = updateProp(view, providerData, def, 1, v1, changes);
+    }
+    if (bindLen > 2 && checkBinding(view, def, 2, v2)) {
+        changed = true;
+        changes = updateProp(view, providerData, def, 2, v2, changes);
+    }
+    if (bindLen > 3 && checkBinding(view, def, 3, v3)) {
+        changed = true;
+        changes = updateProp(view, providerData, def, 3, v3, changes);
+    }
+    if (bindLen > 4 && checkBinding(view, def, 4, v4)) {
+        changed = true;
+        changes = updateProp(view, providerData, def, 4, v4, changes);
+    }
+    if (bindLen > 5 && checkBinding(view, def, 5, v5)) {
+        changed = true;
+        changes = updateProp(view, providerData, def, 5, v5, changes);
+    }
+    if (bindLen > 6 && checkBinding(view, def, 6, v6)) {
+        changed = true;
+        changes = updateProp(view, providerData, def, 6, v6, changes);
+    }
+    if (bindLen > 7 && checkBinding(view, def, 7, v7)) {
+        changed = true;
+        changes = updateProp(view, providerData, def, 7, v7, changes);
+    }
+    if (bindLen > 8 && checkBinding(view, def, 8, v8)) {
+        changed = true;
+        changes = updateProp(view, providerData, def, 8, v8, changes);
+    }
+    if (bindLen > 9 && checkBinding(view, def, 9, v9)) {
+        changed = true;
+        changes = updateProp(view, providerData, def, 9, v9, changes);
+    }
+    if (changes) {
+        directive.ngOnChanges(changes);
+    }
+    if ((def.flags & 65536 /* OnInit */) &&
+        shouldCallLifecycleInitHook(view, 256 /* InitState_CallingOnInit */, def.nodeIndex)) {
+        directive.ngOnInit();
+    }
+    if (def.flags & 262144 /* DoCheck */) {
+        directive.ngDoCheck();
+    }
+    return changed;
+}
+function checkAndUpdateDirectiveDynamic(view, def, values) {
+    var providerData = asProviderData(view, def.nodeIndex);
+    var directive = providerData.instance;
+    var changed = false;
+    var changes = undefined;
+    for (var i = 0; i < values.length; i++) {
+        if (checkBinding(view, def, i, values[i])) {
+            changed = true;
+            changes = updateProp(view, providerData, def, i, values[i], changes);
+        }
+    }
+    if (changes) {
+        directive.ngOnChanges(changes);
+    }
+    if ((def.flags & 65536 /* OnInit */) &&
+        shouldCallLifecycleInitHook(view, 256 /* InitState_CallingOnInit */, def.nodeIndex)) {
+        directive.ngOnInit();
+    }
+    if (def.flags & 262144 /* DoCheck */) {
+        directive.ngDoCheck();
+    }
+    return changed;
+}
+function _createProviderInstance$1(view, def) {
+    // private services can see other private services
+    var allowPrivateServices = (def.flags & 8192 /* PrivateProvider */) > 0;
+    var providerDef = def.provider;
+    switch (def.flags & 201347067 /* Types */) {
+        case 512 /* TypeClassProvider */:
+            return createClass(view, def.parent, allowPrivateServices, providerDef.value, providerDef.deps);
+        case 1024 /* TypeFactoryProvider */:
+            return callFactory(view, def.parent, allowPrivateServices, providerDef.value, providerDef.deps);
+        case 2048 /* TypeUseExistingProvider */:
+            return resolveDep(view, def.parent, allowPrivateServices, providerDef.deps[0]);
+        case 256 /* TypeValueProvider */:
+            return providerDef.value;
+    }
+}
+function createClass(view, elDef, allowPrivateServices, ctor, deps) {
+    var len = deps.length;
+    switch (len) {
+        case 0:
+            return new ctor();
+        case 1:
+            return new ctor(resolveDep(view, elDef, allowPrivateServices, deps[0]));
+        case 2:
+            return new ctor(resolveDep(view, elDef, allowPrivateServices, deps[0]), resolveDep(view, elDef, allowPrivateServices, deps[1]));
+        case 3:
+            return new ctor(resolveDep(view, elDef, allowPrivateServices, deps[0]), resolveDep(view, elDef, allowPrivateServices, deps[1]), resolveDep(view, elDef, allowPrivateServices, deps[2]));
+        default:
+            var depValues = [];
+            for (var i = 0; i < len; i++) {
+                depValues.push(resolveDep(view, elDef, allowPrivateServices, deps[i]));
+            }
+            return new (ctor.bind.apply(ctor, __spread([void 0], depValues)))();
+    }
+}
+function callFactory(view, elDef, allowPrivateServices, factory, deps) {
+    var len = deps.length;
+    switch (len) {
+        case 0:
+            return factory();
+        case 1:
+            return factory(resolveDep(view, elDef, allowPrivateServices, deps[0]));
+        case 2:
+            return factory(resolveDep(view, elDef, allowPrivateServices, deps[0]), resolveDep(view, elDef, allowPrivateServices, deps[1]));
+        case 3:
+            return factory(resolveDep(view, elDef, allowPrivateServices, deps[0]), resolveDep(view, elDef, allowPrivateServices, deps[1]), resolveDep(view, elDef, allowPrivateServices, deps[2]));
+        default:
+            var depValues = [];
+            for (var i = 0; i < len; i++) {
+                depValues.push(resolveDep(view, elDef, allowPrivateServices, deps[i]));
+            }
+            return factory.apply(void 0, __spread(depValues));
+    }
+}
+// This default value is when checking the hierarchy for a token.
+//
+// It means both:
+// - the token is not provided by the current injector,
+// - only the element injectors should be checked (ie do not check module injectors
+//
+//          mod1
+//         /
+//       el1   mod2
+//         \  /
+//         el2
+//
+// When requesting el2.injector.get(token), we should check in the following order and return the
+// first found value:
+// - el2.injector.get(token, default)
+// - el1.injector.get(token, NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR) -> do not check the module
+// - mod2.injector.get(token, default)
+var NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR = {};
+function resolveDep(view, elDef, allowPrivateServices, depDef, notFoundValue) {
+    if (notFoundValue === void 0) { notFoundValue = Injector.THROW_IF_NOT_FOUND; }
+    if (depDef.flags & 8 /* Value */) {
+        return depDef.token;
+    }
+    var startView = view;
+    if (depDef.flags & 2 /* Optional */) {
+        notFoundValue = null;
+    }
+    var tokenKey = depDef.tokenKey;
+    if (tokenKey === ChangeDetectorRefTokenKey) {
+        // directives on the same element as a component should be able to control the change detector
+        // of that component as well.
+        allowPrivateServices = !!(elDef && elDef.element.componentView);
+    }
+    if (elDef && (depDef.flags & 1 /* SkipSelf */)) {
+        allowPrivateServices = false;
+        elDef = elDef.parent;
+    }
+    var searchView = view;
+    while (searchView) {
+        if (elDef) {
+            switch (tokenKey) {
+                case Renderer2TokenKey: {
+                    var compView = findCompView(searchView, elDef, allowPrivateServices);
+                    return compView.renderer;
+                }
+                case ElementRefTokenKey:
+                    return new ElementRef(asElementData(searchView, elDef.nodeIndex).renderElement);
+                case ViewContainerRefTokenKey:
+                    return asElementData(searchView, elDef.nodeIndex).viewContainer;
+                case TemplateRefTokenKey: {
+                    if (elDef.element.template) {
+                        return asElementData(searchView, elDef.nodeIndex).template;
+                    }
+                    break;
+                }
+                case ChangeDetectorRefTokenKey: {
+                    var cdView = findCompView(searchView, elDef, allowPrivateServices);
+                    return createChangeDetectorRef(cdView);
+                }
+                case InjectorRefTokenKey$1:
+                case INJECTORRefTokenKey$1:
+                    return createInjector$1(searchView, elDef);
+                default:
+                    var providerDef_1 = (allowPrivateServices ? elDef.element.allProviders :
+                        elDef.element.publicProviders)[tokenKey];
+                    if (providerDef_1) {
+                        var providerData = asProviderData(searchView, providerDef_1.nodeIndex);
+                        if (!providerData) {
+                            providerData = { instance: _createProviderInstance$1(searchView, providerDef_1) };
+                            searchView.nodes[providerDef_1.nodeIndex] = providerData;
+                        }
+                        return providerData.instance;
+                    }
+            }
+        }
+        allowPrivateServices = isComponentView(searchView);
+        elDef = viewParentEl(searchView);
+        searchView = searchView.parent;
+        if (depDef.flags & 4 /* Self */) {
+            searchView = null;
+        }
+    }
+    var value = startView.root.injector.get(depDef.token, NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR);
+    if (value !== NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR ||
+        notFoundValue === NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR) {
+        // Return the value from the root element injector when
+        // - it provides it
+        //   (value !== NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR)
+        // - the module injector should not be checked
+        //   (notFoundValue === NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR)
+        return value;
+    }
+    return startView.root.ngModule.injector.get(depDef.token, notFoundValue);
+}
+function findCompView(view, elDef, allowPrivateServices) {
+    var compView;
+    if (allowPrivateServices) {
+        compView = asElementData(view, elDef.nodeIndex).componentView;
+    }
+    else {
+        compView = view;
+        while (compView.parent && !isComponentView(compView)) {
+            compView = compView.parent;
+        }
+    }
+    return compView;
+}
+function updateProp(view, providerData, def, bindingIdx, value, changes) {
+    if (def.flags & 32768 /* Component */) {
+        var compView = asElementData(view, def.parent.nodeIndex).componentView;
+        if (compView.def.flags & 2 /* OnPush */) {
+            compView.state |= 8 /* ChecksEnabled */;
+        }
+    }
+    var binding = def.bindings[bindingIdx];
+    var propName = binding.name;
+    // Note: This is still safe with Closure Compiler as
+    // the user passed in the property name as an object has to `providerDef`,
+    // so Closure Compiler will have renamed the property correctly already.
+    providerData.instance[propName] = value;
+    if (def.flags & 524288 /* OnChanges */) {
+        changes = changes || {};
+        var oldValue = WrappedValue.unwrap(view.oldValues[def.bindingIndex + bindingIdx]);
+        var binding_1 = def.bindings[bindingIdx];
+        changes[binding_1.nonMinifiedName] =
+            new SimpleChange(oldValue, value, (view.state & 2 /* FirstCheck */) !== 0);
+    }
+    view.oldValues[def.bindingIndex + bindingIdx] = value;
+    return changes;
+}
+// This function calls the ngAfterContentCheck, ngAfterContentInit,
+// ngAfterViewCheck, and ngAfterViewInit lifecycle hooks (depending on the node
+// flags in lifecycle). Unlike ngDoCheck, ngOnChanges and ngOnInit, which are
+// called during a pre-order traversal of the view tree (that is calling the
+// parent hooks before the child hooks) these events are sent in using a
+// post-order traversal of the tree (children before parents). This changes the
+// meaning of initIndex in the view state. For ngOnInit, initIndex tracks the
+// expected nodeIndex which a ngOnInit should be called. When sending
+// ngAfterContentInit and ngAfterViewInit it is the expected count of
+// ngAfterContentInit or ngAfterViewInit methods that have been called. This
+// ensure that despite being called recursively or after picking up after an
+// exception, the ngAfterContentInit or ngAfterViewInit will be called on the
+// correct nodes. Consider for example, the following (where E is an element
+// and D is a directive)
+//  Tree:       pre-order index  post-order index
+//    E1        0                6
+//      E2      1                1
+//       D3     2                0
+//      E4      3                5
+//       E5     4                4
+//        E6    5                2
+//        E7    6                3
+// As can be seen, the post-order index has an unclear relationship to the
+// pre-order index (postOrderIndex === preOrderIndex - parentCount +
+// childCount). Since number of calls to ngAfterContentInit and ngAfterViewInit
+// are stable (will be the same for the same view regardless of exceptions or
+// recursion) we just need to count them which will roughly correspond to the
+// post-order index (it skips elements and directives that do not have
+// lifecycle hooks).
+//
+// For example, if an exception is raised in the E6.onAfterViewInit() the
+// initIndex is left at 3 (by shouldCallLifecycleInitHook() which set it to
+// initIndex + 1). When checkAndUpdateView() is called again D3, E2 and E6 will
+// not have their ngAfterViewInit() called but, starting with E7, the rest of
+// the view will begin getting ngAfterViewInit() called until a check and
+// pass is complete.
+//
+// This algorthim also handles recursion. Consider if E4's ngAfterViewInit()
+// indirectly calls E1's ChangeDetectorRef.detectChanges(). The expected
+// initIndex is set to 6, the recusive checkAndUpdateView() starts walk again.
+// D3, E2, E6, E7, E5 and E4 are skipped, ngAfterViewInit() is called on E1.
+// When the recursion returns the initIndex will be 7 so E1 is skipped as it
+// has already been called in the recursively called checkAnUpdateView().
+function callLifecycleHooksChildrenFirst(view, lifecycles) {
+    if (!(view.def.nodeFlags & lifecycles)) {
+        return;
+    }
+    var nodes = view.def.nodes;
+    var initIndex = 0;
+    for (var i = 0; i < nodes.length; i++) {
+        var nodeDef = nodes[i];
+        var parent_1 = nodeDef.parent;
+        if (!parent_1 && nodeDef.flags & lifecycles) {
+            // matching root node (e.g. a pipe)
+            callProviderLifecycles(view, i, nodeDef.flags & lifecycles, initIndex++);
+        }
+        if ((nodeDef.childFlags & lifecycles) === 0) {
+            // no child matches one of the lifecycles
+            i += nodeDef.childCount;
+        }
+        while (parent_1 && (parent_1.flags & 1 /* TypeElement */) &&
+            i === parent_1.nodeIndex + parent_1.childCount) {
+            // last child of an element
+            if (parent_1.directChildFlags & lifecycles) {
+                initIndex = callElementProvidersLifecycles(view, parent_1, lifecycles, initIndex);
+            }
+            parent_1 = parent_1.parent;
+        }
+    }
+}
+function callElementProvidersLifecycles(view, elDef, lifecycles, initIndex) {
+    for (var i = elDef.nodeIndex + 1; i <= elDef.nodeIndex + elDef.childCount; i++) {
+        var nodeDef = view.def.nodes[i];
+        if (nodeDef.flags & lifecycles) {
+            callProviderLifecycles(view, i, nodeDef.flags & lifecycles, initIndex++);
+        }
+        // only visit direct children
+        i += nodeDef.childCount;
+    }
+    return initIndex;
+}
+function callProviderLifecycles(view, index, lifecycles, initIndex) {
+    var providerData = asProviderData(view, index);
+    if (!providerData) {
+        return;
+    }
+    var provider = providerData.instance;
+    if (!provider) {
+        return;
+    }
+    Services.setCurrentNode(view, index);
+    if (lifecycles & 1048576 /* AfterContentInit */ &&
+        shouldCallLifecycleInitHook(view, 512 /* InitState_CallingAfterContentInit */, initIndex)) {
+        provider.ngAfterContentInit();
+    }
+    if (lifecycles & 2097152 /* AfterContentChecked */) {
+        provider.ngAfterContentChecked();
+    }
+    if (lifecycles & 4194304 /* AfterViewInit */ &&
+        shouldCallLifecycleInitHook(view, 768 /* InitState_CallingAfterViewInit */, initIndex)) {
+        provider.ngAfterViewInit();
+    }
+    if (lifecycles & 8388608 /* AfterViewChecked */) {
+        provider.ngAfterViewChecked();
+    }
+    if (lifecycles & 131072 /* OnDestroy */) {
+        provider.ngOnDestroy();
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var ComponentFactoryResolver$1 = /** @class */ (function (_super) {
+    __extends(ComponentFactoryResolver, _super);
+    /**
+     * @param ngModule The NgModuleRef to which all resolved factories are bound.
+     */
+    function ComponentFactoryResolver(ngModule) {
+        var _this = _super.call(this) || this;
+        _this.ngModule = ngModule;
+        return _this;
+    }
+    ComponentFactoryResolver.prototype.resolveComponentFactory = function (component) {
+        ngDevMode && assertComponentType(component);
+        var componentDef = getComponentDef(component);
+        return new ComponentFactory$1(componentDef, this.ngModule);
+    };
+    return ComponentFactoryResolver;
+}(ComponentFactoryResolver));
+function toRefArray(map) {
+    var array = [];
+    for (var nonMinified in map) {
+        if (map.hasOwnProperty(nonMinified)) {
+            var minified = map[nonMinified];
+            array.push({ propName: minified, templateName: nonMinified });
+        }
+    }
+    return array;
+}
+/**
+ * A change detection scheduler token for {@link RootContext}. This token is the default value used
+ * for the default `RootContext` found in the {@link ROOT_CONTEXT} token.
+ */
+var SCHEDULER = new InjectionToken('SCHEDULER_TOKEN', {
+    providedIn: 'root',
+    factory: function () { return defaultScheduler; },
+});
+function createChainedInjector(rootViewInjector, moduleInjector) {
+    return {
+        get: function (token, notFoundValue, flags) {
+            var value = rootViewInjector.get(token, NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR, flags);
+            if (value !== NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR ||
+                notFoundValue === NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR) {
+                // Return the value from the root element injector when
+                // - it provides it
+                //   (value !== NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR)
+                // - the module injector should not be checked
+                //   (notFoundValue === NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR)
+                return value;
+            }
+            return moduleInjector.get(token, notFoundValue, flags);
+        }
+    };
+}
+/**
+ * Render3 implementation of {@link viewEngine_ComponentFactory}.
+ */
+var ComponentFactory$1 = /** @class */ (function (_super) {
+    __extends(ComponentFactory, _super);
+    /**
+     * @param componentDef The component definition.
+     * @param ngModule The NgModuleRef to which the factory is bound.
+     */
+    function ComponentFactory(componentDef, ngModule) {
+        var _this = _super.call(this) || this;
+        _this.componentDef = componentDef;
+        _this.ngModule = ngModule;
+        _this.componentType = componentDef.type;
+        _this.selector = stringifyCSSSelectorList(componentDef.selectors);
+        _this.ngContentSelectors =
+            componentDef.ngContentSelectors ? componentDef.ngContentSelectors : [];
+        _this.isBoundToModule = !!ngModule;
+        return _this;
+    }
+    Object.defineProperty(ComponentFactory.prototype, "inputs", {
+        get: function () {
+            return toRefArray(this.componentDef.inputs);
+        },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(ComponentFactory.prototype, "outputs", {
+        get: function () {
+            return toRefArray(this.componentDef.outputs);
+        },
+        enumerable: true,
+        configurable: true
+    });
+    ComponentFactory.prototype.create = function (injector, projectableNodes, rootSelectorOrNode, ngModule) {
+        ngModule = ngModule || this.ngModule;
+        var rootViewInjector = ngModule ? createChainedInjector(injector, ngModule.injector) : injector;
+        var rendererFactory = rootViewInjector.get(RendererFactory2, domRendererFactory3);
+        var sanitizer = rootViewInjector.get(Sanitizer, null);
+        var hostRenderer = rendererFactory.createRenderer(null, this.componentDef);
+        var hostRNode = rootSelectorOrNode ?
+            locateHostElement(hostRenderer, rootSelectorOrNode, this.componentDef.encapsulation) :
+            // Determine a tag name used for creating host elements when this component is created
+            // dynamically. Default to 'div' if this component did not specify any tag name in its
+            // selector.
+            elementCreate(this.componentDef.selectors[0][0] || 'div', rendererFactory.createRenderer(null, this.componentDef), null);
+        var rootFlags = this.componentDef.onPush ? 64 /* Dirty */ | 512 /* IsRoot */ :
+            16 /* CheckAlways */ | 512 /* IsRoot */;
+        // Check whether this Component needs to be isolated from other components, i.e. whether it
+        // should be placed into its own (empty) root context or existing root context should be used.
+        // Note: this is internal-only convention and might change in the future, so it should not be
+        // relied upon externally.
+        var isIsolated = typeof rootSelectorOrNode === 'string' &&
+            /^#root-ng-internal-isolated-\d+/.test(rootSelectorOrNode);
+        var rootContext = createRootContext();
+        // Create the root view. Uses empty TView and ContentTemplate.
+        var rootTView = createTView(0 /* Root */, -1, null, 1, 0, null, null, null, null, null);
+        var rootLView = createLView(null, rootTView, rootContext, rootFlags, null, null, rendererFactory, hostRenderer, sanitizer, rootViewInjector);
+        var addVersion = rootSelectorOrNode && hostRNode ? VERSION.full : null;
+        // rootView is the parent when bootstrapping
+        // TODO(misko): it looks like we are entering view here but we don't really need to as
+        // `renderView` does that. However as the code is written it is needed because
+        // `createRootComponentView` and `createRootComponent` both read global state. Fixing those
+        // issues would allow us to drop this.
+        enterView(rootLView, null);
+        var component;
+        var tElementNode;
+        try {
+            var componentView = createRootComponentView(hostRNode, this.componentDef, rootLView, rendererFactory, hostRenderer, addVersion, null);
+            tElementNode = getTNode(rootLView[TVIEW], 0);
+            if (projectableNodes) {
+                // projectable nodes can be passed as array of arrays or an array of iterables (ngUpgrade
+                // case). Here we do normalize passed data structure to be an array of arrays to avoid
+                // complex checks down the line.
+                tElementNode.projection =
+                    projectableNodes.map(function (nodesforSlot) { return Array.from(nodesforSlot); });
+            }
+            // TODO: should LifecycleHooksFeature and other host features be generated by the compiler and
+            // executed here?
+            // Angular 5 reference: https://stackblitz.com/edit/lifecycle-hooks-vcref
+            component = createRootComponent(componentView, this.componentDef, rootLView, rootContext, [LifecycleHooksFeature]);
+            renderView(rootTView, rootLView, null);
+        }
+        finally {
+            leaveView();
+        }
+        var componentRef = new ComponentRef$1(this.componentType, component, createElementRef(ElementRef, tElementNode, rootLView), rootLView, tElementNode);
+        if (!rootSelectorOrNode || isIsolated) {
+            // The host element of the internal or isolated root view is attached to the component's host
+            // view node.
+            componentRef.hostView._tViewNode.child = tElementNode;
+        }
+        return componentRef;
+    };
+    return ComponentFactory;
+}(ComponentFactory));
+var componentFactoryResolver = new ComponentFactoryResolver$1();
+/**
+ * Creates a ComponentFactoryResolver and stores it on the injector. Or, if the
+ * ComponentFactoryResolver
+ * already exists, retrieves the existing ComponentFactoryResolver.
+ *
+ * @returns The ComponentFactoryResolver instance to use
+ */
+function injectComponentFactoryResolver() {
+    return componentFactoryResolver;
+}
+/**
+ * Represents an instance of a Component created via a {@link ComponentFactory}.
+ *
+ * `ComponentRef` provides access to the Component Instance as well other objects related to this
+ * Component Instance and allows you to destroy the Component Instance via the {@link #destroy}
+ * method.
+ *
+ */
+var ComponentRef$1 = /** @class */ (function (_super) {
+    __extends(ComponentRef, _super);
+    function ComponentRef(componentType, instance, location, _rootLView, _tNode) {
+        var _this = _super.call(this) || this;
+        _this.location = location;
+        _this._rootLView = _rootLView;
+        _this._tNode = _tNode;
+        _this.destroyCbs = [];
+        _this.instance = instance;
+        _this.hostView = _this.changeDetectorRef = new RootViewRef(_rootLView);
+        _this.hostView._tViewNode = assignTViewNodeToLView(_rootLView[TVIEW], null, -1, _rootLView);
+        _this.componentType = componentType;
+        return _this;
+    }
+    Object.defineProperty(ComponentRef.prototype, "injector", {
+        get: function () { return new NodeInjector(this._tNode, this._rootLView); },
+        enumerable: true,
+        configurable: true
+    });
+    ComponentRef.prototype.destroy = function () {
+        if (this.destroyCbs) {
+            this.destroyCbs.forEach(function (fn) { return fn(); });
+            this.destroyCbs = null;
+            !this.hostView.destroyed && this.hostView.destroy();
+        }
+    };
+    ComponentRef.prototype.onDestroy = function (callback) {
+        if (this.destroyCbs) {
+            this.destroyCbs.push(callback);
+        }
+    };
+    return ComponentRef;
+}(ComponentRef));
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * NOTE: changes to the `ngI18nClosureMode` name must be synced with `compiler-cli/src/tooling.ts`.
+ */
+if (typeof ngI18nClosureMode === 'undefined') {
+    // These property accesses can be ignored because ngI18nClosureMode will be set to false
+    // when optimizing code and the whole if statement will be dropped.
+    // Make sure to refer to ngI18nClosureMode as ['ngI18nClosureMode'] for closure.
+    // NOTE: we need to have it in IIFE so that the tree-shaker is happy.
+    (function () {
+        // tslint:disable-next-line:no-toplevel-property-access
+        _global['ngI18nClosureMode'] =
+            // TODO(FW-1250): validate that this actually, you know, works.
+            // tslint:disable-next-line:no-toplevel-property-access
+            typeof goog !== 'undefined' && typeof goog.getMsg === 'function';
+    })();
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+// THIS CODE IS GENERATED - DO NOT MODIFY
+// See angular/tools/gulp-tasks/cldr/extract.js
+var u = undefined;
+function plural(n) {
+    var i = Math.floor(Math.abs(n)), v = n.toString().replace(/^[^.]*\.?/, '').length;
+    if (i === 1 && v === 0)
+        return 1;
+    return 5;
+}
+var localeEn = [
+    'en',
+    [['a', 'p'], ['AM', 'PM'], u],
+    [['AM', 'PM'], u, u],
+    [
+        ['S', 'M', 'T', 'W', 'T', 'F', 'S'], ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+        ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+        ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+    ],
+    u,
+    [
+        ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'],
+        ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+        [
+            'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+            'October', 'November', 'December'
+        ]
+    ],
+    u,
+    [['B', 'A'], ['BC', 'AD'], ['Before Christ', 'Anno Domini']],
+    0,
+    [6, 0],
+    ['M/d/yy', 'MMM d, y', 'MMMM d, y', 'EEEE, MMMM d, y'],
+    ['h:mm a', 'h:mm:ss a', 'h:mm:ss a z', 'h:mm:ss a zzzz'],
+    ['{1}, {0}', u, '{1} \'at\' {0}', u],
+    ['.', ',', ';', '%', '+', '-', 'E', '×', '‰', '∞', 'NaN', ':'],
+    ['#,##0.###', '#,##0%', '¤#,##0.00', '#E0'],
+    'USD',
+    '$',
+    'US Dollar',
+    {},
+    plural
+];
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * This const is used to store the locale data registered with `registerLocaleData`
+ */
+var LOCALE_DATA = {};
+/**
+ * Register locale data to be used internally by Angular. See the
+ * ["I18n guide"](guide/i18n#i18n-pipes) to know how to import additional locale data.
+ *
+ * The signature `registerLocaleData(data: any, extraData?: any)` is deprecated since v5.1
+ */
+function registerLocaleData(data, localeId, extraData) {
+    if (typeof localeId !== 'string') {
+        extraData = localeId;
+        localeId = data[LocaleDataIndex.LocaleId];
+    }
+    localeId = localeId.toLowerCase().replace(/_/g, '-');
+    LOCALE_DATA[localeId] = data;
+    if (extraData) {
+        LOCALE_DATA[localeId][LocaleDataIndex.ExtraData] = extraData;
+    }
+}
+/**
+ * Finds the locale data for a given locale.
+ *
+ * @param locale The locale code.
+ * @returns The locale data.
+ * @see [Internationalization (i18n) Guide](https://angular.io/guide/i18n)
+ */
+function findLocaleData(locale) {
+    var normalizedLocale = normalizeLocale(locale);
+    var match = getLocaleData(normalizedLocale);
+    if (match) {
+        return match;
+    }
+    // let's try to find a parent locale
+    var parentLocale = normalizedLocale.split('-')[0];
+    match = getLocaleData(parentLocale);
+    if (match) {
+        return match;
+    }
+    if (parentLocale === 'en') {
+        return localeEn;
+    }
+    throw new Error("Missing locale data for the locale \"" + locale + "\".");
+}
+/**
+ * Retrieves the default currency code for the given locale.
+ *
+ * The default is defined as the first currency which is still in use.
+ *
+ * @param locale The code of the locale whose currency code we want.
+ * @returns The code of the default currency for the given locale.
+ *
+ */
+function getLocaleCurrencyCode(locale) {
+    var data = findLocaleData(locale);
+    return data[LocaleDataIndex.CurrencyCode] || null;
+}
+/**
+ * Retrieves the plural function used by ICU expressions to determine the plural case to use
+ * for a given locale.
+ * @param locale A locale code for the locale format rules to use.
+ * @returns The plural function for the locale.
+ * @see `NgPlural`
+ * @see [Internationalization (i18n) Guide](https://angular.io/guide/i18n)
+ */
+function getLocalePluralCase(locale) {
+    var data = findLocaleData(locale);
+    return data[LocaleDataIndex.PluralCase];
+}
+/**
+ * Helper function to get the given `normalizedLocale` from `LOCALE_DATA`
+ * or from the global `ng.common.locale`.
+ */
+function getLocaleData(normalizedLocale) {
+    if (!(normalizedLocale in LOCALE_DATA)) {
+        LOCALE_DATA[normalizedLocale] = _global.ng && _global.ng.common && _global.ng.common.locales &&
+            _global.ng.common.locales[normalizedLocale];
+    }
+    return LOCALE_DATA[normalizedLocale];
+}
+/**
+ * Helper function to remove all the locale data from `LOCALE_DATA`.
+ */
+function unregisterAllLocaleData() {
+    LOCALE_DATA = {};
+}
+/**
+ * Index of each type of locale data from the locale data array
+ */
+var LocaleDataIndex;
+(function (LocaleDataIndex) {
+    LocaleDataIndex[LocaleDataIndex["LocaleId"] = 0] = "LocaleId";
+    LocaleDataIndex[LocaleDataIndex["DayPeriodsFormat"] = 1] = "DayPeriodsFormat";
+    LocaleDataIndex[LocaleDataIndex["DayPeriodsStandalone"] = 2] = "DayPeriodsStandalone";
+    LocaleDataIndex[LocaleDataIndex["DaysFormat"] = 3] = "DaysFormat";
+    LocaleDataIndex[LocaleDataIndex["DaysStandalone"] = 4] = "DaysStandalone";
+    LocaleDataIndex[LocaleDataIndex["MonthsFormat"] = 5] = "MonthsFormat";
+    LocaleDataIndex[LocaleDataIndex["MonthsStandalone"] = 6] = "MonthsStandalone";
+    LocaleDataIndex[LocaleDataIndex["Eras"] = 7] = "Eras";
+    LocaleDataIndex[LocaleDataIndex["FirstDayOfWeek"] = 8] = "FirstDayOfWeek";
+    LocaleDataIndex[LocaleDataIndex["WeekendRange"] = 9] = "WeekendRange";
+    LocaleDataIndex[LocaleDataIndex["DateFormat"] = 10] = "DateFormat";
+    LocaleDataIndex[LocaleDataIndex["TimeFormat"] = 11] = "TimeFormat";
+    LocaleDataIndex[LocaleDataIndex["DateTimeFormat"] = 12] = "DateTimeFormat";
+    LocaleDataIndex[LocaleDataIndex["NumberSymbols"] = 13] = "NumberSymbols";
+    LocaleDataIndex[LocaleDataIndex["NumberFormats"] = 14] = "NumberFormats";
+    LocaleDataIndex[LocaleDataIndex["CurrencyCode"] = 15] = "CurrencyCode";
+    LocaleDataIndex[LocaleDataIndex["CurrencySymbol"] = 16] = "CurrencySymbol";
+    LocaleDataIndex[LocaleDataIndex["CurrencyName"] = 17] = "CurrencyName";
+    LocaleDataIndex[LocaleDataIndex["Currencies"] = 18] = "Currencies";
+    LocaleDataIndex[LocaleDataIndex["PluralCase"] = 19] = "PluralCase";
+    LocaleDataIndex[LocaleDataIndex["ExtraData"] = 20] = "ExtraData";
+})(LocaleDataIndex || (LocaleDataIndex = {}));
+/**
+ * Returns the canonical form of a locale name - lowercase with `_` replaced with `-`.
+ */
+function normalizeLocale(locale) {
+    return locale.toLowerCase().replace(/_/g, '-');
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * Returns the plural case based on the locale
+ */
+function getPluralCase(value, locale) {
+    var plural = getLocalePluralCase(locale)(value);
+    switch (plural) {
+        case 0:
+            return 'zero';
+        case 1:
+            return 'one';
+        case 2:
+            return 'two';
+        case 3:
+            return 'few';
+        case 4:
+            return 'many';
+        default:
+            return 'other';
+    }
+}
+/**
+ * The locale id that the application is using by default (for translations and ICU expressions).
+ */
+var DEFAULT_LOCALE_ID = 'en-US';
+/**
+ * USD currency code that the application uses by default for CurrencyPipe when no
+ * DEFAULT_CURRENCY_CODE is provided.
+ */
+var USD_CURRENCY_CODE = 'USD';
+
+var MARKER = "\uFFFD";
+var ICU_BLOCK_REGEXP = /^\s*(�\d+:?\d*�)\s*,\s*(select|plural)\s*,/;
+var SUBTEMPLATE_REGEXP = /�\/?\*(\d+:\d+)�/gi;
+var PH_REGEXP = /�(\/?[#*!]\d+):?\d*�/gi;
+var BINDING_REGEXP = /�(\d+):?\d*�/gi;
+var ICU_REGEXP = /({\s*�\d+:?\d*�\s*,\s*\S{6}\s*,[\s\S]*})/gi;
+// i18nPostprocess consts
+var ROOT_TEMPLATE_ID = 0;
+var PP_MULTI_VALUE_PLACEHOLDERS_REGEXP = /\[(�.+?�?)\]/;
+var PP_PLACEHOLDERS_REGEXP = /\[(�.+?�?)\]|(�\/?\*\d+:\d+�)/g;
+var PP_ICU_VARS_REGEXP = /({\s*)(VAR_(PLURAL|SELECT)(_\d+)?)(\s*,)/g;
+var PP_ICU_PLACEHOLDERS_REGEXP = /{([A-Z0-9_]+)}/g;
+var PP_ICUS_REGEXP = /�I18N_EXP_(ICU(_\d+)?)�/g;
+var PP_CLOSE_TEMPLATE_REGEXP = /\/\*/;
+var PP_TEMPLATE_ID_REGEXP = /\d+\:(\d+)/;
+/**
+ * Breaks pattern into strings and top level {...} blocks.
+ * Can be used to break a message into text and ICU expressions, or to break an ICU expression into
+ * keys and cases.
+ * Original code from closure library, modified for Angular.
+ *
+ * @param pattern (sub)Pattern to be broken.
+ *
+ */
+function extractParts(pattern) {
+    if (!pattern) {
+        return [];
+    }
+    var prevPos = 0;
+    var braceStack = [];
+    var results = [];
+    var braces = /[{}]/g;
+    // lastIndex doesn't get set to 0 so we have to.
+    braces.lastIndex = 0;
+    var match;
+    while (match = braces.exec(pattern)) {
+        var pos = match.index;
+        if (match[0] == '}') {
+            braceStack.pop();
+            if (braceStack.length == 0) {
+                // End of the block.
+                var block = pattern.substring(prevPos, pos);
+                if (ICU_BLOCK_REGEXP.test(block)) {
+                    results.push(parseICUBlock(block));
+                }
+                else {
+                    results.push(block);
+                }
+                prevPos = pos + 1;
+            }
+        }
+        else {
+            if (braceStack.length == 0) {
+                var substring_1 = pattern.substring(prevPos, pos);
+                results.push(substring_1);
+                prevPos = pos + 1;
+            }
+            braceStack.push('{');
+        }
+    }
+    var substring = pattern.substring(prevPos);
+    results.push(substring);
+    return results;
+}
+/**
+ * Parses text containing an ICU expression and produces a JSON object for it.
+ * Original code from closure library, modified for Angular.
+ *
+ * @param pattern Text containing an ICU expression that needs to be parsed.
+ *
+ */
+function parseICUBlock(pattern) {
+    var cases = [];
+    var values = [];
+    var icuType = 1 /* plural */;
+    var mainBinding = 0;
+    pattern = pattern.replace(ICU_BLOCK_REGEXP, function (str, binding, type) {
+        if (type === 'select') {
+            icuType = 0 /* select */;
+        }
+        else {
+            icuType = 1 /* plural */;
+        }
+        mainBinding = parseInt(binding.substr(1), 10);
+        return '';
+    });
+    var parts = extractParts(pattern);
+    // Looking for (key block)+ sequence. One of the keys has to be "other".
+    for (var pos = 0; pos < parts.length;) {
+        var key = parts[pos++].trim();
+        if (icuType === 1 /* plural */) {
+            // Key can be "=x", we just want "x"
+            key = key.replace(/\s*(?:=)?(\w+)\s*/, '$1');
+        }
+        if (key.length) {
+            cases.push(key);
+        }
+        var blocks = extractParts(parts[pos++]);
+        if (cases.length > values.length) {
+            values.push(blocks);
+        }
+    }
+    // TODO(ocombe): support ICU expressions in attributes, see #21615
+    return { type: icuType, mainBinding: mainBinding, cases: cases, values: values };
+}
+/**
+ * Removes everything inside the sub-templates of a message.
+ */
+function removeInnerTemplateTranslation(message) {
+    var match;
+    var res = '';
+    var index = 0;
+    var inTemplate = false;
+    var tagMatched;
+    while ((match = SUBTEMPLATE_REGEXP.exec(message)) !== null) {
+        if (!inTemplate) {
+            res += message.substring(index, match.index + match[0].length);
+            tagMatched = match[1];
+            inTemplate = true;
+        }
+        else {
+            if (match[0] === MARKER + "/*" + tagMatched + MARKER) {
+                index = match.index;
+                inTemplate = false;
+            }
+        }
+    }
+    ngDevMode &&
+        assertEqual(inTemplate, false, "Tag mismatch: unable to find the end of the sub-template in the translation \"" + message + "\"");
+    res += message.substr(index);
+    return res;
+}
+/**
+ * Extracts a part of a message and removes the rest.
+ *
+ * This method is used for extracting a part of the message associated with a template. A translated
+ * message can span multiple templates.
+ *
+ * Example:
+ * ```
+ * <div i18n>Translate <span *ngIf>me</span>!</div>
+ * ```
+ *
+ * @param message The message to crop
+ * @param subTemplateIndex Index of the sub-template to extract. If undefined it returns the
+ * external template and removes all sub-templates.
+ */
+function getTranslationForTemplate(message, subTemplateIndex) {
+    if (typeof subTemplateIndex !== 'number') {
+        // We want the root template message, ignore all sub-templates
+        return removeInnerTemplateTranslation(message);
+    }
+    else {
+        // We want a specific sub-template
+        var start = message.indexOf(":" + subTemplateIndex + MARKER) + 2 + subTemplateIndex.toString().length;
+        var end = message.search(new RegExp(MARKER + "\\/\\*\\d+:" + subTemplateIndex + MARKER));
+        return removeInnerTemplateTranslation(message.substring(start, end));
+    }
+}
+/**
+ * Generate the OpCodes to update the bindings of a string.
+ *
+ * @param str The string containing the bindings.
+ * @param destinationNode Index of the destination node which will receive the binding.
+ * @param attrName Name of the attribute, if the string belongs to an attribute.
+ * @param sanitizeFn Sanitization function used to sanitize the string after update, if necessary.
+ */
+function generateBindingUpdateOpCodes(str, destinationNode, attrName, sanitizeFn) {
+    if (sanitizeFn === void 0) { sanitizeFn = null; }
+    var updateOpCodes = [null, null]; // Alloc space for mask and size
+    var textParts = str.split(BINDING_REGEXP);
+    var mask = 0;
+    for (var j = 0; j < textParts.length; j++) {
+        var textValue = textParts[j];
+        if (j & 1) {
+            // Odd indexes are bindings
+            var bindingIndex = parseInt(textValue, 10);
+            updateOpCodes.push(-1 - bindingIndex);
+            mask = mask | toMaskBit(bindingIndex);
+        }
+        else if (textValue !== '') {
+            // Even indexes are text
+            updateOpCodes.push(textValue);
+        }
+    }
+    updateOpCodes.push(destinationNode << 2 /* SHIFT_REF */ |
+        (attrName ? 1 /* Attr */ : 0 /* Text */));
+    if (attrName) {
+        updateOpCodes.push(attrName, sanitizeFn);
+    }
+    updateOpCodes[0] = mask;
+    updateOpCodes[1] = updateOpCodes.length - 2;
+    return updateOpCodes;
+}
+function getBindingMask(icuExpression, mask) {
+    if (mask === void 0) { mask = 0; }
+    mask = mask | toMaskBit(icuExpression.mainBinding);
+    var match;
+    for (var i = 0; i < icuExpression.values.length; i++) {
+        var valueArr = icuExpression.values[i];
+        for (var j = 0; j < valueArr.length; j++) {
+            var value = valueArr[j];
+            if (typeof value === 'string') {
+                while (match = BINDING_REGEXP.exec(value)) {
+                    mask = mask | toMaskBit(parseInt(match[1], 10));
+                }
+            }
+            else {
+                mask = getBindingMask(value, mask);
+            }
+        }
+    }
+    return mask;
+}
+var i18nIndexStack = [];
+var i18nIndexStackPointer = -1;
+/**
+ * Convert binding index to mask bit.
+ *
+ * Each index represents a single bit on the bit-mask. Because bit-mask only has 32 bits, we make
+ * the 32nd bit share all masks for all bindings higher than 32. Since it is extremely rare to have
+ * more than 32 bindings this will be hit very rarely. The downside of hitting this corner case is
+ * that we will execute binding code more often than necessary. (penalty of performance)
+ */
+function toMaskBit(bindingIndex) {
+    return 1 << Math.min(bindingIndex, 31);
+}
+var parentIndexStack = [];
+/**
+ * Marks a block of text as translatable.
+ *
+ * The instructions `i18nStart` and `i18nEnd` mark the translation block in the template.
+ * The translation `message` is the value which is locale specific. The translation string may
+ * contain placeholders which associate inner elements and sub-templates within the translation.
+ *
+ * The translation `message` placeholders are:
+ * - `�{index}(:{block})�`: *Binding Placeholder*: Marks a location where an expression will be
+ *   interpolated into. The placeholder `index` points to the expression binding index. An optional
+ *   `block` that matches the sub-template in which it was declared.
+ * - `�#{index}(:{block})�`/`�/#{index}(:{block})�`: *Element Placeholder*:  Marks the beginning
+ *   and end of DOM element that were embedded in the original translation block. The placeholder
+ *   `index` points to the element index in the template instructions set. An optional `block` that
+ *   matches the sub-template in which it was declared.
+ * - `�!{index}(:{block})�`/`�/!{index}(:{block})�`: *Projection Placeholder*:  Marks the
+ *   beginning and end of <ng-content> that was embedded in the original translation block.
+ *   The placeholder `index` points to the element index in the template instructions set.
+ *   An optional `block` that matches the sub-template in which it was declared.
+ * - `�*{index}:{block}�`/`�/*{index}:{block}�`: *Sub-template Placeholder*: Sub-templates must be
+ *   split up and translated separately in each angular template function. The `index` points to the
+ *   `template` instruction index. A `block` that matches the sub-template in which it was declared.
+ *
+ * @param index A unique index of the translation in the static block.
+ * @param message The translation message.
+ * @param subTemplateIndex Optional sub-template index in the `message`.
+ *
+ * @codeGenApi
+ */
+function ɵɵi18nStart(index, message, subTemplateIndex) {
+    var tView = getTView();
+    ngDevMode && assertDefined(tView, "tView should be defined");
+    i18nIndexStack[++i18nIndexStackPointer] = index;
+    // We need to delay projections until `i18nEnd`
+    setDelayProjection(true);
+    if (tView.firstCreatePass && tView.data[index + HEADER_OFFSET] === null) {
+        i18nStartFirstPass(getLView(), tView, index, message, subTemplateIndex);
+    }
+}
+// Count for the number of vars that will be allocated for each i18n block.
+// It is global because this is used in multiple functions that include loops and recursive calls.
+// This is reset to 0 when `i18nStartFirstPass` is called.
+var i18nVarsCount;
+/**
+ * See `i18nStart` above.
+ */
+function i18nStartFirstPass(lView, tView, index, message, subTemplateIndex) {
+    var startIndex = tView.blueprint.length - HEADER_OFFSET;
+    i18nVarsCount = 0;
+    var previousOrParentTNode = getPreviousOrParentTNode();
+    var parentTNode = getIsParent() ? previousOrParentTNode : previousOrParentTNode && previousOrParentTNode.parent;
+    var parentIndex = parentTNode && parentTNode !== lView[T_HOST] ? parentTNode.index - HEADER_OFFSET : index;
+    var parentIndexPointer = 0;
+    parentIndexStack[parentIndexPointer] = parentIndex;
+    var createOpCodes = [];
+    // If the previous node wasn't the direct parent then we have a translation without top level
+    // element and we need to keep a reference of the previous element if there is one
+    if (index > 0 && previousOrParentTNode !== parentTNode) {
+        // Create an OpCode to select the previous TNode
+        createOpCodes.push(previousOrParentTNode.index << 3 /* SHIFT_REF */ | 0 /* Select */);
+    }
+    var updateOpCodes = [];
+    var icuExpressions = [];
+    var templateTranslation = getTranslationForTemplate(message, subTemplateIndex);
+    var msgParts = replaceNgsp(templateTranslation).split(PH_REGEXP);
+    for (var i = 0; i < msgParts.length; i++) {
+        var value = msgParts[i];
+        if (i & 1) {
+            // Odd indexes are placeholders (elements and sub-templates)
+            if (value.charAt(0) === '/') {
+                // It is a closing tag
+                if (value.charAt(1) === "#" /* ELEMENT */) {
+                    var phIndex = parseInt(value.substr(2), 10);
+                    parentIndex = parentIndexStack[--parentIndexPointer];
+                    createOpCodes.push(phIndex << 3 /* SHIFT_REF */ | 5 /* ElementEnd */);
+                }
+            }
+            else {
+                var phIndex = parseInt(value.substr(1), 10);
+                // The value represents a placeholder that we move to the designated index
+                createOpCodes.push(phIndex << 3 /* SHIFT_REF */ | 0 /* Select */, parentIndex << 17 /* SHIFT_PARENT */ | 1 /* AppendChild */);
+                if (value.charAt(0) === "#" /* ELEMENT */) {
+                    parentIndexStack[++parentIndexPointer] = parentIndex = phIndex;
+                }
+            }
+        }
+        else {
+            // Even indexes are text (including bindings & ICU expressions)
+            var parts = extractParts(value);
+            for (var j = 0; j < parts.length; j++) {
+                if (j & 1) {
+                    // Odd indexes are ICU expressions
+                    // Create the comment node that will anchor the ICU expression
+                    var icuNodeIndex = startIndex + i18nVarsCount++;
+                    createOpCodes.push(COMMENT_MARKER, ngDevMode ? "ICU " + icuNodeIndex : '', icuNodeIndex, parentIndex << 17 /* SHIFT_PARENT */ | 1 /* AppendChild */);
+                    // Update codes for the ICU expression
+                    var icuExpression = parts[j];
+                    var mask = getBindingMask(icuExpression);
+                    icuStart(icuExpressions, icuExpression, icuNodeIndex, icuNodeIndex);
+                    // Since this is recursive, the last TIcu that was pushed is the one we want
+                    var tIcuIndex = icuExpressions.length - 1;
+                    updateOpCodes.push(toMaskBit(icuExpression.mainBinding), // mask of the main binding
+                    3, // skip 3 opCodes if not changed
+                    -1 - icuExpression.mainBinding, icuNodeIndex << 2 /* SHIFT_REF */ | 2 /* IcuSwitch */, tIcuIndex, mask, // mask of all the bindings of this ICU expression
+                    2, // skip 2 opCodes if not changed
+                    icuNodeIndex << 2 /* SHIFT_REF */ | 3 /* IcuUpdate */, tIcuIndex);
+                }
+                else if (parts[j] !== '') {
+                    var text = parts[j];
+                    // Even indexes are text (including bindings)
+                    var hasBinding = text.match(BINDING_REGEXP);
+                    // Create text nodes
+                    var textNodeIndex = startIndex + i18nVarsCount++;
+                    createOpCodes.push(
+                    // If there is a binding, the value will be set during update
+                    hasBinding ? '' : text, textNodeIndex, parentIndex << 17 /* SHIFT_PARENT */ | 1 /* AppendChild */);
+                    if (hasBinding) {
+                        addAllToArray(generateBindingUpdateOpCodes(text, textNodeIndex), updateOpCodes);
+                    }
+                }
+            }
+        }
+    }
+    if (i18nVarsCount > 0) {
+        allocExpando(tView, lView, i18nVarsCount);
+    }
+    ngDevMode &&
+        attachI18nOpCodesDebug(createOpCodes, updateOpCodes, icuExpressions.length ? icuExpressions : null, lView);
+    // NOTE: local var needed to properly assert the type of `TI18n`.
+    var tI18n = {
+        vars: i18nVarsCount,
+        create: createOpCodes,
+        update: updateOpCodes,
+        icus: icuExpressions.length ? icuExpressions : null,
+    };
+    tView.data[index + HEADER_OFFSET] = tI18n;
+}
+function appendI18nNode(tView, tNode, parentTNode, previousTNode, lView) {
+    ngDevMode && ngDevMode.rendererMoveNode++;
+    var nextNode = tNode.next;
+    if (!previousTNode) {
+        previousTNode = parentTNode;
+    }
+    // Re-organize node tree to put this node in the correct position.
+    if (previousTNode === parentTNode && tNode !== parentTNode.child) {
+        tNode.next = parentTNode.child;
+        parentTNode.child = tNode;
+    }
+    else if (previousTNode !== parentTNode && tNode !== previousTNode.next) {
+        tNode.next = previousTNode.next;
+        previousTNode.next = tNode;
+    }
+    else {
+        tNode.next = null;
+    }
+    if (parentTNode !== lView[T_HOST]) {
+        tNode.parent = parentTNode;
+    }
+    // If tNode was moved around, we might need to fix a broken link.
+    var cursor = tNode.next;
+    while (cursor) {
+        if (cursor.next === tNode) {
+            cursor.next = nextNode;
+        }
+        cursor = cursor.next;
+    }
+    // If the placeholder to append is a projection, we need to move the projected nodes instead
+    if (tNode.type === 1 /* Projection */) {
+        applyProjection(tView, lView, tNode);
+        return tNode;
+    }
+    appendChild(tView, lView, getNativeByTNode(tNode, lView), tNode);
+    var slotValue = lView[tNode.index];
+    if (tNode.type !== 0 /* Container */ && isLContainer(slotValue)) {
+        // Nodes that inject ViewContainerRef also have a comment node that should be moved
+        appendChild(tView, lView, slotValue[NATIVE], tNode);
+    }
+    return tNode;
+}
+/**
+ * Handles message string post-processing for internationalization.
+ *
+ * Handles message string post-processing by transforming it from intermediate
+ * format (that might contain some markers that we need to replace) to the final
+ * form, consumable by i18nStart instruction. Post processing steps include:
+ *
+ * 1. Resolve all multi-value cases (like [�*1:1��#2:1�|�#4:1�|�5�])
+ * 2. Replace all ICU vars (like "VAR_PLURAL")
+ * 3. Replace all placeholders used inside ICUs in a form of {PLACEHOLDER}
+ * 4. Replace all ICU references with corresponding values (like �ICU_EXP_ICU_1�)
+ *    in case multiple ICUs have the same placeholder name
+ *
+ * @param message Raw translation string for post processing
+ * @param replacements Set of replacements that should be applied
+ *
+ * @returns Transformed string that can be consumed by i18nStart instruction
+ *
+ * @codeGenApi
+ */
+function ɵɵi18nPostprocess(message, replacements) {
+    if (replacements === void 0) { replacements = {}; }
+    /**
+     * Step 1: resolve all multi-value placeholders like [�#5�|�*1:1��#2:1�|�#4:1�]
+     *
+     * Note: due to the way we process nested templates (BFS), multi-value placeholders are typically
+     * grouped by templates, for example: [�#5�|�#6�|�#1:1�|�#3:2�] where �#5� and �#6� belong to root
+     * template, �#1:1� belong to nested template with index 1 and �#1:2� - nested template with index
+     * 3. However in real templates the order might be different: i.e. �#1:1� and/or �#3:2� may go in
+     * front of �#6�. The post processing step restores the right order by keeping track of the
+     * template id stack and looks for placeholders that belong to the currently active template.
+     */
+    var result = message;
+    if (PP_MULTI_VALUE_PLACEHOLDERS_REGEXP.test(message)) {
+        var matches_1 = {};
+        var templateIdsStack_1 = [ROOT_TEMPLATE_ID];
+        result = result.replace(PP_PLACEHOLDERS_REGEXP, function (m, phs, tmpl) {
+            var content = phs || tmpl;
+            var placeholders = matches_1[content] || [];
+            if (!placeholders.length) {
+                content.split('|').forEach(function (placeholder) {
+                    var match = placeholder.match(PP_TEMPLATE_ID_REGEXP);
+                    var templateId = match ? parseInt(match[1], 10) : ROOT_TEMPLATE_ID;
+                    var isCloseTemplateTag = PP_CLOSE_TEMPLATE_REGEXP.test(placeholder);
+                    placeholders.push([templateId, isCloseTemplateTag, placeholder]);
+                });
+                matches_1[content] = placeholders;
+            }
+            if (!placeholders.length) {
+                throw new Error("i18n postprocess: unmatched placeholder - " + content);
+            }
+            var currentTemplateId = templateIdsStack_1[templateIdsStack_1.length - 1];
+            var idx = 0;
+            // find placeholder index that matches current template id
+            for (var i = 0; i < placeholders.length; i++) {
+                if (placeholders[i][0] === currentTemplateId) {
+                    idx = i;
+                    break;
+                }
+            }
+            // update template id stack based on the current tag extracted
+            var _a = __read(placeholders[idx], 3), templateId = _a[0], isCloseTemplateTag = _a[1], placeholder = _a[2];
+            if (isCloseTemplateTag) {
+                templateIdsStack_1.pop();
+            }
+            else if (currentTemplateId !== templateId) {
+                templateIdsStack_1.push(templateId);
+            }
+            // remove processed tag from the list
+            placeholders.splice(idx, 1);
+            return placeholder;
+        });
+    }
+    // return current result if no replacements specified
+    if (!Object.keys(replacements).length) {
+        return result;
+    }
+    /**
+     * Step 2: replace all ICU vars (like "VAR_PLURAL")
+     */
+    result = result.replace(PP_ICU_VARS_REGEXP, function (match, start, key, _type, _idx, end) {
+        return replacements.hasOwnProperty(key) ? "" + start + replacements[key] + end : match;
+    });
+    /**
+     * Step 3: replace all placeholders used inside ICUs in a form of {PLACEHOLDER}
+     */
+    result = result.replace(PP_ICU_PLACEHOLDERS_REGEXP, function (match, key) {
+        return replacements.hasOwnProperty(key) ? replacements[key] : match;
+    });
+    /**
+     * Step 4: replace all ICU references with corresponding values (like �ICU_EXP_ICU_1�) in case
+     * multiple ICUs have the same placeholder name
+     */
+    result = result.replace(PP_ICUS_REGEXP, function (match, key) {
+        if (replacements.hasOwnProperty(key)) {
+            var list = replacements[key];
+            if (!list.length) {
+                throw new Error("i18n postprocess: unmatched ICU - " + match + " with key: " + key);
+            }
+            return list.shift();
+        }
+        return match;
+    });
+    return result;
+}
+/**
+ * Translates a translation block marked by `i18nStart` and `i18nEnd`. It inserts the text/ICU nodes
+ * into the render tree, moves the placeholder nodes and removes the deleted nodes.
+ *
+ * @codeGenApi
+ */
+function ɵɵi18nEnd() {
+    var lView = getLView();
+    var tView = getTView();
+    ngDevMode && assertDefined(tView, "tView should be defined");
+    i18nEndFirstPass(tView, lView);
+    // Stop delaying projections
+    setDelayProjection(false);
+}
+/**
+ * See `i18nEnd` above.
+ */
+function i18nEndFirstPass(tView, lView) {
+    ngDevMode && assertEqual(getBindingIndex(), tView.bindingStartIndex, 'i18nEnd should be called before any binding');
+    var rootIndex = i18nIndexStack[i18nIndexStackPointer--];
+    var tI18n = tView.data[rootIndex + HEADER_OFFSET];
+    ngDevMode && assertDefined(tI18n, "You should call i18nStart before i18nEnd");
+    // Find the last node that was added before `i18nEnd`
+    var lastCreatedNode = getPreviousOrParentTNode();
+    // Read the instructions to insert/move/remove DOM elements
+    var visitedNodes = readCreateOpCodes(rootIndex, tI18n.create, tView, lView);
+    // Remove deleted nodes
+    var index = rootIndex + 1;
+    while (index <= lastCreatedNode.index - HEADER_OFFSET) {
+        if (visitedNodes.indexOf(index) === -1) {
+            removeNode(tView, lView, index, /* markAsDetached */ true);
+        }
+        // Check if an element has any local refs and skip them
+        var tNode = getTNode(tView, index);
+        if (tNode && (tNode.type === 3 /* Element */ || tNode.type === 4 /* ElementContainer */) &&
+            tNode.localNames !== null) {
+            // Divide by 2 to get the number of local refs,
+            // since they are stored as an array that also includes directive indexes,
+            // i.e. ["localRef", directiveIndex, ...]
+            index += tNode.localNames.length >> 1;
+        }
+        index++;
+    }
+}
+/**
+ * Creates and stores the dynamic TNode, and unhooks it from the tree for now.
+ */
+function createDynamicNodeAtIndex(tView, lView, index, type, native, name) {
+    var previousOrParentTNode = getPreviousOrParentTNode();
+    ngDevMode && assertDataInRange(lView, index + HEADER_OFFSET);
+    lView[index + HEADER_OFFSET] = native;
+    var tNode = getOrCreateTNode(tView, lView[T_HOST], index, type, name, null);
+    // We are creating a dynamic node, the previous tNode might not be pointing at this node.
+    // We will link ourselves into the tree later with `appendI18nNode`.
+    if (previousOrParentTNode && previousOrParentTNode.next === tNode) {
+        previousOrParentTNode.next = null;
+    }
+    return tNode;
+}
+function readCreateOpCodes(index, createOpCodes, tView, lView) {
+    var renderer = lView[RENDERER];
+    var currentTNode = null;
+    var previousTNode = null;
+    var visitedNodes = [];
+    for (var i = 0; i < createOpCodes.length; i++) {
+        var opCode = createOpCodes[i];
+        if (typeof opCode == 'string') {
+            var textRNode = createTextNode(opCode, renderer);
+            var textNodeIndex = createOpCodes[++i];
+            ngDevMode && ngDevMode.rendererCreateTextNode++;
+            previousTNode = currentTNode;
+            currentTNode =
+                createDynamicNodeAtIndex(tView, lView, textNodeIndex, 3 /* Element */, textRNode, null);
+            visitedNodes.push(textNodeIndex);
+            setIsNotParent();
+        }
+        else if (typeof opCode == 'number') {
+            switch (opCode & 7 /* MASK_OPCODE */) {
+                case 1 /* AppendChild */:
+                    var destinationNodeIndex = opCode >>> 17 /* SHIFT_PARENT */;
+                    var destinationTNode = void 0;
+                    if (destinationNodeIndex === index) {
+                        // If the destination node is `i18nStart`, we don't have a
+                        // top-level node and we should use the host node instead
+                        destinationTNode = lView[T_HOST];
+                    }
+                    else {
+                        destinationTNode = getTNode(tView, destinationNodeIndex);
+                    }
+                    ngDevMode &&
+                        assertDefined(currentTNode, "You need to create or select a node before you can insert it into the DOM");
+                    previousTNode =
+                        appendI18nNode(tView, currentTNode, destinationTNode, previousTNode, lView);
+                    break;
+                case 0 /* Select */:
+                    var nodeIndex = opCode >>> 3 /* SHIFT_REF */;
+                    visitedNodes.push(nodeIndex);
+                    previousTNode = currentTNode;
+                    currentTNode = getTNode(tView, nodeIndex);
+                    if (currentTNode) {
+                        setPreviousOrParentTNode(currentTNode, currentTNode.type === 3 /* Element */);
+                    }
+                    break;
+                case 5 /* ElementEnd */:
+                    var elementIndex = opCode >>> 3 /* SHIFT_REF */;
+                    previousTNode = currentTNode = getTNode(tView, elementIndex);
+                    setPreviousOrParentTNode(currentTNode, false);
+                    break;
+                case 4 /* Attr */:
+                    var elementNodeIndex = opCode >>> 3 /* SHIFT_REF */;
+                    var attrName = createOpCodes[++i];
+                    var attrValue = createOpCodes[++i];
+                    // This code is used for ICU expressions only, since we don't support
+                    // directives/components in ICUs, we don't need to worry about inputs here
+                    elementAttributeInternal(elementNodeIndex, attrName, attrValue, tView, lView);
+                    break;
+                default:
+                    throw new Error("Unable to determine the type of mutate operation for \"" + opCode + "\"");
+            }
+        }
+        else {
+            switch (opCode) {
+                case COMMENT_MARKER:
+                    var commentValue = createOpCodes[++i];
+                    var commentNodeIndex = createOpCodes[++i];
+                    ngDevMode && assertEqual(typeof commentValue, 'string', "Expected \"" + commentValue + "\" to be a comment node value");
+                    var commentRNode = renderer.createComment(commentValue);
+                    ngDevMode && ngDevMode.rendererCreateComment++;
+                    previousTNode = currentTNode;
+                    currentTNode = createDynamicNodeAtIndex(tView, lView, commentNodeIndex, 5 /* IcuContainer */, commentRNode, null);
+                    visitedNodes.push(commentNodeIndex);
+                    attachPatchData(commentRNode, lView);
+                    currentTNode.activeCaseIndex = null;
+                    // We will add the case nodes later, during the update phase
+                    setIsNotParent();
+                    break;
+                case ELEMENT_MARKER:
+                    var tagNameValue = createOpCodes[++i];
+                    var elementNodeIndex = createOpCodes[++i];
+                    ngDevMode && assertEqual(typeof tagNameValue, 'string', "Expected \"" + tagNameValue + "\" to be an element node tag name");
+                    var elementRNode = renderer.createElement(tagNameValue);
+                    ngDevMode && ngDevMode.rendererCreateElement++;
+                    previousTNode = currentTNode;
+                    currentTNode = createDynamicNodeAtIndex(tView, lView, elementNodeIndex, 3 /* Element */, elementRNode, tagNameValue);
+                    visitedNodes.push(elementNodeIndex);
+                    break;
+                default:
+                    throw new Error("Unable to determine the type of mutate operation for \"" + opCode + "\"");
+            }
+        }
+    }
+    setIsNotParent();
+    return visitedNodes;
+}
+function readUpdateOpCodes(updateOpCodes, icus, bindingsStartIndex, changeMask, tView, lView, bypassCheckBit) {
+    if (bypassCheckBit === void 0) { bypassCheckBit = false; }
+    var caseCreated = false;
+    for (var i = 0; i < updateOpCodes.length; i++) {
+        // bit code to check if we should apply the next update
+        var checkBit = updateOpCodes[i];
+        // Number of opCodes to skip until next set of update codes
+        var skipCodes = updateOpCodes[++i];
+        if (bypassCheckBit || (checkBit & changeMask)) {
+            // The value has been updated since last checked
+            var value = '';
+            for (var j = i + 1; j <= (i + skipCodes); j++) {
+                var opCode = updateOpCodes[j];
+                if (typeof opCode == 'string') {
+                    value += opCode;
+                }
+                else if (typeof opCode == 'number') {
+                    if (opCode < 0) {
+                        // It's a binding index whose value is negative
+                        value += renderStringify(lView[bindingsStartIndex - opCode]);
+                    }
+                    else {
+                        var nodeIndex = opCode >>> 2 /* SHIFT_REF */;
+                        var tIcuIndex = void 0;
+                        var tIcu = void 0;
+                        var icuTNode = void 0;
+                        switch (opCode & 3 /* MASK_OPCODE */) {
+                            case 1 /* Attr */:
+                                var propName = updateOpCodes[++j];
+                                var sanitizeFn = updateOpCodes[++j];
+                                elementPropertyInternal(tView, lView, nodeIndex, propName, value, sanitizeFn);
+                                break;
+                            case 0 /* Text */:
+                                textBindingInternal(lView, nodeIndex, value);
+                                break;
+                            case 2 /* IcuSwitch */:
+                                tIcuIndex = updateOpCodes[++j];
+                                tIcu = icus[tIcuIndex];
+                                icuTNode = getTNode(tView, nodeIndex);
+                                // If there is an active case, delete the old nodes
+                                if (icuTNode.activeCaseIndex !== null) {
+                                    var removeCodes = tIcu.remove[icuTNode.activeCaseIndex];
+                                    for (var k = 0; k < removeCodes.length; k++) {
+                                        var removeOpCode = removeCodes[k];
+                                        switch (removeOpCode & 7 /* MASK_OPCODE */) {
+                                            case 3 /* Remove */:
+                                                var nodeIndex_1 = removeOpCode >>> 3 /* SHIFT_REF */;
+                                                // Remove DOM element, but do *not* mark TNode as detached, since we are
+                                                // just switching ICU cases (while keeping the same TNode), so a DOM element
+                                                // representing a new ICU case will be re-created.
+                                                removeNode(tView, lView, nodeIndex_1, /* markAsDetached */ false);
+                                                break;
+                                            case 6 /* RemoveNestedIcu */:
+                                                var nestedIcuNodeIndex = removeCodes[k + 1] >>> 3 /* SHIFT_REF */;
+                                                var nestedIcuTNode = getTNode(tView, nestedIcuNodeIndex);
+                                                var activeIndex = nestedIcuTNode.activeCaseIndex;
+                                                if (activeIndex !== null) {
+                                                    var nestedIcuTIndex = removeOpCode >>> 3 /* SHIFT_REF */;
+                                                    var nestedTIcu = icus[nestedIcuTIndex];
+                                                    addAllToArray(nestedTIcu.remove[activeIndex], removeCodes);
+                                                }
+                                                break;
+                                        }
+                                    }
+                                }
+                                // Update the active caseIndex
+                                var caseIndex = getCaseIndex(tIcu, value);
+                                icuTNode.activeCaseIndex = caseIndex !== -1 ? caseIndex : null;
+                                if (caseIndex > -1) {
+                                    // Add the nodes for the new case
+                                    readCreateOpCodes(-1, tIcu.create[caseIndex], tView, lView);
+                                    caseCreated = true;
+                                }
+                                break;
+                            case 3 /* IcuUpdate */:
+                                tIcuIndex = updateOpCodes[++j];
+                                tIcu = icus[tIcuIndex];
+                                icuTNode = getTNode(tView, nodeIndex);
+                                if (icuTNode.activeCaseIndex !== null) {
+                                    readUpdateOpCodes(tIcu.update[icuTNode.activeCaseIndex], icus, bindingsStartIndex, changeMask, tView, lView, caseCreated);
+                                }
+                                break;
+                        }
+                    }
+                }
+            }
+        }
+        i += skipCodes;
+    }
+}
+function removeNode(tView, lView, index, markAsDetached) {
+    var removedPhTNode = getTNode(tView, index);
+    var removedPhRNode = getNativeByIndex(index, lView);
+    if (removedPhRNode) {
+        nativeRemoveNode(lView[RENDERER], removedPhRNode);
+    }
+    var slotValue = load(lView, index);
+    if (isLContainer(slotValue)) {
+        var lContainer = slotValue;
+        if (removedPhTNode.type !== 0 /* Container */) {
+            nativeRemoveNode(lView[RENDERER], lContainer[NATIVE]);
+        }
+    }
+    if (markAsDetached) {
+        // Define this node as detached to avoid projecting it later
+        removedPhTNode.flags |= 64 /* isDetached */;
+    }
+    ngDevMode && ngDevMode.rendererRemoveNode++;
+}
+/**
+ *
+ * Use this instruction to create a translation block that doesn't contain any placeholder.
+ * It calls both {@link i18nStart} and {@link i18nEnd} in one instruction.
+ *
+ * The translation `message` is the value which is locale specific. The translation string may
+ * contain placeholders which associate inner elements and sub-templates within the translation.
+ *
+ * The translation `message` placeholders are:
+ * - `�{index}(:{block})�`: *Binding Placeholder*: Marks a location where an expression will be
+ *   interpolated into. The placeholder `index` points to the expression binding index. An optional
+ *   `block` that matches the sub-template in which it was declared.
+ * - `�#{index}(:{block})�`/`�/#{index}(:{block})�`: *Element Placeholder*:  Marks the beginning
+ *   and end of DOM element that were embedded in the original translation block. The placeholder
+ *   `index` points to the element index in the template instructions set. An optional `block` that
+ *   matches the sub-template in which it was declared.
+ * - `�*{index}:{block}�`/`�/*{index}:{block}�`: *Sub-template Placeholder*: Sub-templates must be
+ *   split up and translated separately in each angular template function. The `index` points to the
+ *   `template` instruction index. A `block` that matches the sub-template in which it was declared.
+ *
+ * @param index A unique index of the translation in the static block.
+ * @param message The translation message.
+ * @param subTemplateIndex Optional sub-template index in the `message`.
+ *
+ * @codeGenApi
+ */
+function ɵɵi18n(index, message, subTemplateIndex) {
+    ɵɵi18nStart(index, message, subTemplateIndex);
+    ɵɵi18nEnd();
+}
+/**
+ * Marks a list of attributes as translatable.
+ *
+ * @param index A unique index in the static block
+ * @param values
+ *
+ * @codeGenApi
+ */
+function ɵɵi18nAttributes(index, values) {
+    var lView = getLView();
+    var tView = getTView();
+    ngDevMode && assertDefined(tView, "tView should be defined");
+    i18nAttributesFirstPass(lView, tView, index, values);
+}
+/**
+ * See `i18nAttributes` above.
+ */
+function i18nAttributesFirstPass(lView, tView, index, values) {
+    var previousElement = getPreviousOrParentTNode();
+    var previousElementIndex = previousElement.index - HEADER_OFFSET;
+    var updateOpCodes = [];
+    for (var i = 0; i < values.length; i += 2) {
+        var attrName = values[i];
+        var message = values[i + 1];
+        var parts = message.split(ICU_REGEXP);
+        for (var j = 0; j < parts.length; j++) {
+            var value = parts[j];
+            if (j & 1) {
+                // Odd indexes are ICU expressions
+                // TODO(ocombe): support ICU expressions in attributes
+                throw new Error('ICU expressions are not yet supported in attributes');
+            }
+            else if (value !== '') {
+                // Even indexes are text (including bindings)
+                var hasBinding = !!value.match(BINDING_REGEXP);
+                if (hasBinding) {
+                    if (tView.firstCreatePass && tView.data[index + HEADER_OFFSET] === null) {
+                        addAllToArray(generateBindingUpdateOpCodes(value, previousElementIndex, attrName), updateOpCodes);
+                    }
+                }
+                else {
+                    var tNode = getTNode(tView, previousElementIndex);
+                    // Set attributes for Elements only, for other types (like ElementContainer),
+                    // only set inputs below
+                    if (tNode.type === 3 /* Element */) {
+                        elementAttributeInternal(previousElementIndex, attrName, value, tView, lView);
+                    }
+                    // Check if that attribute is a directive input
+                    var dataValue = tNode.inputs !== null && tNode.inputs[attrName];
+                    if (dataValue) {
+                        setInputsForProperty(tView, lView, dataValue, attrName, value);
+                        if (ngDevMode) {
+                            var element = getNativeByIndex(previousElementIndex, lView);
+                            setNgReflectProperties(lView, element, tNode.type, dataValue, value);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (tView.firstCreatePass && tView.data[index + HEADER_OFFSET] === null) {
+        tView.data[index + HEADER_OFFSET] = updateOpCodes;
+    }
+}
+var changeMask = 0;
+var shiftsCounter = 0;
+/**
+ * Stores the values of the bindings during each update cycle in order to determine if we need to
+ * update the translated nodes.
+ *
+ * @param value The binding's value
+ * @returns This function returns itself so that it may be chained
+ * (e.g. `i18nExp(ctx.name)(ctx.title)`)
+ *
+ * @codeGenApi
+ */
+function ɵɵi18nExp(value) {
+    var lView = getLView();
+    if (bindingUpdated(lView, nextBindingIndex(), value)) {
+        changeMask = changeMask | (1 << shiftsCounter);
+    }
+    shiftsCounter++;
+    return ɵɵi18nExp;
+}
+/**
+ * Updates a translation block or an i18n attribute when the bindings have changed.
+ *
+ * @param index Index of either {@link i18nStart} (translation block) or {@link i18nAttributes}
+ * (i18n attribute) on which it should update the content.
+ *
+ * @codeGenApi
+ */
+function ɵɵi18nApply(index) {
+    if (shiftsCounter) {
+        var tView = getTView();
+        ngDevMode && assertDefined(tView, "tView should be defined");
+        var tI18n = tView.data[index + HEADER_OFFSET];
+        var updateOpCodes = void 0;
+        var icus = null;
+        if (Array.isArray(tI18n)) {
+            updateOpCodes = tI18n;
+        }
+        else {
+            updateOpCodes = tI18n.update;
+            icus = tI18n.icus;
+        }
+        var bindingsStartIndex = getBindingIndex() - shiftsCounter - 1;
+        var lView = getLView();
+        readUpdateOpCodes(updateOpCodes, icus, bindingsStartIndex, changeMask, tView, lView);
+        // Reset changeMask & maskBit to default for the next update cycle
+        changeMask = 0;
+        shiftsCounter = 0;
+    }
+}
+/**
+ * Returns the index of the current case of an ICU expression depending on the main binding value
+ *
+ * @param icuExpression
+ * @param bindingValue The value of the main binding used by this ICU expression
+ */
+function getCaseIndex(icuExpression, bindingValue) {
+    var index = icuExpression.cases.indexOf(bindingValue);
+    if (index === -1) {
+        switch (icuExpression.type) {
+            case 1 /* plural */: {
+                var resolvedCase = getPluralCase(bindingValue, getLocaleId());
+                index = icuExpression.cases.indexOf(resolvedCase);
+                if (index === -1 && resolvedCase !== 'other') {
+                    index = icuExpression.cases.indexOf('other');
+                }
+                break;
+            }
+            case 0 /* select */: {
+                index = icuExpression.cases.indexOf('other');
+                break;
+            }
+        }
+    }
+    return index;
+}
+/**
+ * Generate the OpCodes for ICU expressions.
+ *
+ * @param tIcus
+ * @param icuExpression
+ * @param startIndex
+ * @param expandoStartIndex
+ */
+function icuStart(tIcus, icuExpression, startIndex, expandoStartIndex) {
+    var createCodes = [];
+    var removeCodes = [];
+    var updateCodes = [];
+    var vars = [];
+    var childIcus = [];
+    for (var i = 0; i < icuExpression.values.length; i++) {
+        // Each value is an array of strings & other ICU expressions
+        var valueArr = icuExpression.values[i];
+        var nestedIcus = [];
+        for (var j = 0; j < valueArr.length; j++) {
+            var value = valueArr[j];
+            if (typeof value !== 'string') {
+                // It is an nested ICU expression
+                var icuIndex = nestedIcus.push(value) - 1;
+                // Replace nested ICU expression by a comment node
+                valueArr[j] = "<!--\uFFFD" + icuIndex + "\uFFFD-->";
+            }
+        }
+        var icuCase = parseIcuCase(valueArr.join(''), startIndex, nestedIcus, tIcus, expandoStartIndex);
+        createCodes.push(icuCase.create);
+        removeCodes.push(icuCase.remove);
+        updateCodes.push(icuCase.update);
+        vars.push(icuCase.vars);
+        childIcus.push(icuCase.childIcus);
+    }
+    var tIcu = {
+        type: icuExpression.type,
+        vars: vars,
+        childIcus: childIcus,
+        cases: icuExpression.cases,
+        create: createCodes,
+        remove: removeCodes,
+        update: updateCodes
+    };
+    tIcus.push(tIcu);
+    // Adding the maximum possible of vars needed (based on the cases with the most vars)
+    i18nVarsCount += Math.max.apply(Math, __spread(vars));
+}
+/**
+ * Transforms a string template into an HTML template and a list of instructions used to update
+ * attributes or nodes that contain bindings.
+ *
+ * @param unsafeHtml The string to parse
+ * @param parentIndex
+ * @param nestedIcus
+ * @param tIcus
+ * @param expandoStartIndex
+ */
+function parseIcuCase(unsafeHtml, parentIndex, nestedIcus, tIcus, expandoStartIndex) {
+    var inertBodyHelper = new InertBodyHelper(getDocument());
+    var inertBodyElement = inertBodyHelper.getInertBodyElement(unsafeHtml);
+    if (!inertBodyElement) {
+        throw new Error('Unable to generate inert body element');
+    }
+    var wrapper = getTemplateContent(inertBodyElement) || inertBodyElement;
+    var opCodes = { vars: 0, childIcus: [], create: [], remove: [], update: [] };
+    parseNodes(wrapper.firstChild, opCodes, parentIndex, nestedIcus, tIcus, expandoStartIndex);
+    return opCodes;
+}
+var NESTED_ICU = /�(\d+)�/;
+/**
+ * Parses a node, its children and its siblings, and generates the mutate & update OpCodes.
+ *
+ * @param currentNode The first node to parse
+ * @param icuCase The data for the ICU expression case that contains those nodes
+ * @param parentIndex Index of the current node's parent
+ * @param nestedIcus Data for the nested ICU expressions that this case contains
+ * @param tIcus Data for all ICU expressions of the current message
+ * @param expandoStartIndex Expando start index for the current ICU expression
+ */
+function parseNodes(currentNode, icuCase, parentIndex, nestedIcus, tIcus, expandoStartIndex) {
+    if (currentNode) {
+        var nestedIcusToCreate = [];
+        while (currentNode) {
+            var nextNode = currentNode.nextSibling;
+            var newIndex = expandoStartIndex + ++icuCase.vars;
+            switch (currentNode.nodeType) {
+                case Node.ELEMENT_NODE:
+                    var element = currentNode;
+                    var tagName = element.tagName.toLowerCase();
+                    if (!VALID_ELEMENTS.hasOwnProperty(tagName)) {
+                        // This isn't a valid element, we won't create an element for it
+                        icuCase.vars--;
+                    }
+                    else {
+                        icuCase.create.push(ELEMENT_MARKER, tagName, newIndex, parentIndex << 17 /* SHIFT_PARENT */ | 1 /* AppendChild */);
+                        var elAttrs = element.attributes;
+                        for (var i = 0; i < elAttrs.length; i++) {
+                            var attr = elAttrs.item(i);
+                            var lowerAttrName = attr.name.toLowerCase();
+                            var hasBinding_1 = !!attr.value.match(BINDING_REGEXP);
+                            // we assume the input string is safe, unless it's using a binding
+                            if (hasBinding_1) {
+                                if (VALID_ATTRS.hasOwnProperty(lowerAttrName)) {
+                                    if (URI_ATTRS[lowerAttrName]) {
+                                        addAllToArray(generateBindingUpdateOpCodes(attr.value, newIndex, attr.name, _sanitizeUrl), icuCase.update);
+                                    }
+                                    else if (SRCSET_ATTRS[lowerAttrName]) {
+                                        addAllToArray(generateBindingUpdateOpCodes(attr.value, newIndex, attr.name, sanitizeSrcset), icuCase.update);
+                                    }
+                                    else {
+                                        addAllToArray(generateBindingUpdateOpCodes(attr.value, newIndex, attr.name), icuCase.update);
+                                    }
+                                }
+                                else {
+                                    ngDevMode &&
+                                        console.warn("WARNING: ignoring unsafe attribute value " + lowerAttrName + " on element " + tagName + " (see http://g.co/ng/security#xss)");
+                                }
+                            }
+                            else {
+                                icuCase.create.push(newIndex << 3 /* SHIFT_REF */ | 4 /* Attr */, attr.name, attr.value);
+                            }
+                        }
+                        // Parse the children of this node (if any)
+                        parseNodes(currentNode.firstChild, icuCase, newIndex, nestedIcus, tIcus, expandoStartIndex);
+                        // Remove the parent node after the children
+                        icuCase.remove.push(newIndex << 3 /* SHIFT_REF */ | 3 /* Remove */);
+                    }
+                    break;
+                case Node.TEXT_NODE:
+                    var value = currentNode.textContent || '';
+                    var hasBinding = value.match(BINDING_REGEXP);
+                    icuCase.create.push(hasBinding ? '' : value, newIndex, parentIndex << 17 /* SHIFT_PARENT */ | 1 /* AppendChild */);
+                    icuCase.remove.push(newIndex << 3 /* SHIFT_REF */ | 3 /* Remove */);
+                    if (hasBinding) {
+                        addAllToArray(generateBindingUpdateOpCodes(value, newIndex), icuCase.update);
+                    }
+                    break;
+                case Node.COMMENT_NODE:
+                    // Check if the comment node is a placeholder for a nested ICU
+                    var match = NESTED_ICU.exec(currentNode.textContent || '');
+                    if (match) {
+                        var nestedIcuIndex = parseInt(match[1], 10);
+                        var newLocal = ngDevMode ? "nested ICU " + nestedIcuIndex : '';
+                        // Create the comment node that will anchor the ICU expression
+                        icuCase.create.push(COMMENT_MARKER, newLocal, newIndex, parentIndex << 17 /* SHIFT_PARENT */ | 1 /* AppendChild */);
+                        var nestedIcu = nestedIcus[nestedIcuIndex];
+                        nestedIcusToCreate.push([nestedIcu, newIndex]);
+                    }
+                    else {
+                        // We do not handle any other type of comment
+                        icuCase.vars--;
+                    }
+                    break;
+                default:
+                    // We do not handle any other type of element
+                    icuCase.vars--;
+            }
+            currentNode = nextNode;
+        }
+        for (var i = 0; i < nestedIcusToCreate.length; i++) {
+            var nestedIcu = nestedIcusToCreate[i][0];
+            var nestedIcuNodeIndex = nestedIcusToCreate[i][1];
+            icuStart(tIcus, nestedIcu, nestedIcuNodeIndex, expandoStartIndex + icuCase.vars);
+            // Since this is recursive, the last TIcu that was pushed is the one we want
+            var nestTIcuIndex = tIcus.length - 1;
+            icuCase.vars += Math.max.apply(Math, __spread(tIcus[nestTIcuIndex].vars));
+            icuCase.childIcus.push(nestTIcuIndex);
+            var mask = getBindingMask(nestedIcu);
+            icuCase.update.push(toMaskBit(nestedIcu.mainBinding), // mask of the main binding
+            3, // skip 3 opCodes if not changed
+            -1 - nestedIcu.mainBinding, nestedIcuNodeIndex << 2 /* SHIFT_REF */ | 2 /* IcuSwitch */, nestTIcuIndex, mask, // mask of all the bindings of this ICU expression
+            2, // skip 2 opCodes if not changed
+            nestedIcuNodeIndex << 2 /* SHIFT_REF */ | 3 /* IcuUpdate */, nestTIcuIndex);
+            icuCase.remove.push(nestTIcuIndex << 3 /* SHIFT_REF */ | 6 /* RemoveNestedIcu */, nestedIcuNodeIndex << 3 /* SHIFT_REF */ | 3 /* Remove */);
+        }
+    }
+}
+/**
+ * Angular Dart introduced &ngsp; as a placeholder for non-removable space, see:
+ * https://github.com/dart-lang/angular/blob/0bb611387d29d65b5af7f9d2515ab571fd3fbee4/_tests/test/compiler/preserve_whitespace_test.dart#L25-L32
+ * In Angular Dart &ngsp; is converted to the 0xE500 PUA (Private Use Areas) unicode character
+ * and later on replaced by a space. We are re-implementing the same idea here, since translations
+ * might contain this special character.
+ */
+var NGSP_UNICODE_REGEXP = /\uE500/g;
+function replaceNgsp(value) {
+    return value.replace(NGSP_UNICODE_REGEXP, ' ');
+}
+/**
+ * The locale id that the application is currently using (for translations and ICU expressions).
+ * This is the ivy version of `LOCALE_ID` that was defined as an injection token for the view engine
+ * but is now defined as a global value.
+ */
+var LOCALE_ID = DEFAULT_LOCALE_ID;
+/**
+ * Sets the locale id that will be used for translations and ICU expressions.
+ * This is the ivy version of `LOCALE_ID` that was defined as an injection token for the view engine
+ * but is now defined as a global value.
+ *
+ * @param localeId
+ */
+function setLocaleId(localeId) {
+    assertDefined(localeId, "Expected localeId to be defined");
+    if (typeof localeId === 'string') {
+        LOCALE_ID = localeId.toLowerCase().replace(/_/g, '-');
+    }
+}
+/**
+ * Gets the locale id that will be used for translations and ICU expressions.
+ * This is the ivy version of `LOCALE_ID` that was defined as an injection token for the view engine
+ * but is now defined as a global value.
+ */
+function getLocaleId() {
+    return LOCALE_ID;
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * Map of module-id to the corresponding NgModule.
+ * - In pre Ivy we track NgModuleFactory,
+ * - In post Ivy we track the NgModuleType
+ */
+var modules = new Map();
+/**
+ * Registers a loaded module. Should only be called from generated NgModuleFactory code.
+ * @publicApi
+ */
+function registerModuleFactory(id, factory) {
+    var existing = modules.get(id);
+    assertSameOrNotExisting(id, existing && existing.moduleType, factory.moduleType);
+    modules.set(id, factory);
+}
+function assertSameOrNotExisting(id, type, incoming) {
+    if (type && type !== incoming) {
+        throw new Error("Duplicate module registered for " + id + " - " + stringify(type) + " vs " + stringify(type.name));
+    }
+}
+function registerNgModuleType(ngModuleType) {
+    if (ngModuleType.ɵmod.id !== null) {
+        var id = ngModuleType.ɵmod.id;
+        var existing = modules.get(id);
+        assertSameOrNotExisting(id, existing, ngModuleType);
+        modules.set(id, ngModuleType);
+    }
+    var imports = ngModuleType.ɵmod.imports;
+    if (imports instanceof Function) {
+        imports = imports();
+    }
+    if (imports) {
+        imports.forEach(function (i) { return registerNgModuleType(i); });
+    }
+}
+function clearModulesForTest() {
+    modules.clear();
+}
+function getRegisteredNgModuleType(id) {
+    return modules.get(id) || autoRegisterModuleById[id];
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var COMPONENT_FACTORY_RESOLVER = {
+    provide: ComponentFactoryResolver,
+    useClass: ComponentFactoryResolver$1,
+    deps: [NgModuleRef],
+};
+var NgModuleRef$1 = /** @class */ (function (_super) {
+    __extends(NgModuleRef$1, _super);
+    function NgModuleRef$1(ngModuleType, _parent) {
+        var _this = _super.call(this) || this;
+        _this._parent = _parent;
+        // tslint:disable-next-line:require-internal-with-underscore
+        _this._bootstrapComponents = [];
+        _this.injector = _this;
+        _this.destroyCbs = [];
+        var ngModuleDef = getNgModuleDef(ngModuleType);
+        ngDevMode && assertDefined(ngModuleDef, "NgModule '" + stringify(ngModuleType) + "' is not a subtype of 'NgModuleType'.");
+        var ngLocaleIdDef = getNgLocaleIdDef(ngModuleType);
+        if (ngLocaleIdDef) {
+            setLocaleId(ngLocaleIdDef);
+        }
+        _this._bootstrapComponents = maybeUnwrapFn(ngModuleDef.bootstrap);
+        var additionalProviders = [
+            {
+                provide: NgModuleRef,
+                useValue: _this,
+            },
+            COMPONENT_FACTORY_RESOLVER
+        ];
+        _this._r3Injector = createInjector(ngModuleType, _parent, additionalProviders, stringify(ngModuleType));
+        _this.instance = _this.get(ngModuleType);
+        return _this;
+    }
+    NgModuleRef$1.prototype.get = function (token, notFoundValue, injectFlags) {
+        if (notFoundValue === void 0) { notFoundValue = Injector.THROW_IF_NOT_FOUND; }
+        if (injectFlags === void 0) { injectFlags = InjectFlags.Default; }
+        if (token === Injector || token === NgModuleRef || token === INJECTOR) {
+            return this;
+        }
+        return this._r3Injector.get(token, notFoundValue, injectFlags);
+    };
+    Object.defineProperty(NgModuleRef$1.prototype, "componentFactoryResolver", {
+        get: function () {
+            return this.get(ComponentFactoryResolver);
+        },
+        enumerable: true,
+        configurable: true
+    });
+    NgModuleRef$1.prototype.destroy = function () {
+        ngDevMode && assertDefined(this.destroyCbs, 'NgModule already destroyed');
+        var injector = this._r3Injector;
+        !injector.destroyed && injector.destroy();
+        this.destroyCbs.forEach(function (fn) { return fn(); });
+        this.destroyCbs = null;
+    };
+    NgModuleRef$1.prototype.onDestroy = function (callback) {
+        ngDevMode && assertDefined(this.destroyCbs, 'NgModule already destroyed');
+        this.destroyCbs.push(callback);
+    };
+    return NgModuleRef$1;
+}(NgModuleRef));
+var NgModuleFactory$1 = /** @class */ (function (_super) {
+    __extends(NgModuleFactory, _super);
+    function NgModuleFactory(moduleType) {
+        var _this = _super.call(this) || this;
+        _this.moduleType = moduleType;
+        var ngModuleDef = getNgModuleDef(moduleType);
+        if (ngModuleDef !== null) {
+            // Register the NgModule with Angular's module registry. The location (and hence timing) of
+            // this call is critical to ensure this works correctly (modules get registered when expected)
+            // without bloating bundles (modules are registered when otherwise not referenced).
+            //
+            // In View Engine, registration occurs in the .ngfactory.js file as a side effect. This has
+            // several practical consequences:
+            //
+            // - If an .ngfactory file is not imported from, the module won't be registered (and can be
+            //   tree shaken).
+            // - If an .ngfactory file is imported from, the module will be registered even if an instance
+            //   is not actually created (via `create` below).
+            // - Since an .ngfactory file in View Engine references the .ngfactory files of the NgModule's
+            //   imports,
+            //
+            // In Ivy, things are a bit different. .ngfactory files still exist for compatibility, but are
+            // not a required API to use - there are other ways to obtain an NgModuleFactory for a given
+            // NgModule. Thus, relying on a side effect in the .ngfactory file is not sufficient. Instead,
+            // the side effect of registration is added here, in the constructor of NgModuleFactory,
+            // ensuring no matter how a factory is created, the module is registered correctly.
+            //
+            // An alternative would be to include the registration side effect inline following the actual
+            // NgModule definition. This also has the correct timing, but breaks tree-shaking - modules
+            // will be registered and retained even if they're otherwise never referenced.
+            registerNgModuleType(moduleType);
+        }
+        return _this;
+    }
+    NgModuleFactory.prototype.create = function (parentInjector) {
+        return new NgModuleRef$1(this.moduleType, parentInjector);
+    };
+    return NgModuleFactory;
+}(NgModuleFactory));
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * Adds decorator, constructor, and property metadata to a given type via static metadata fields
+ * on the type.
+ *
+ * These metadata fields can later be read with Angular's `ReflectionCapabilities` API.
+ *
+ * Calls to `setClassMetadata` can be marked as pure, resulting in the metadata assignments being
+ * tree-shaken away during production builds.
+ */
+function setClassMetadata(type, decorators, ctorParameters, propDecorators) {
+    return noSideEffects(function () {
+        var _a;
+        var clazz = type;
+        // We determine whether a class has its own metadata by taking the metadata from the parent
+        // constructor and checking whether it's the same as the subclass metadata below. We can't use
+        // `hasOwnProperty` here because it doesn't work correctly in IE10 for static fields that are
+        // defined by TS. See https://github.com/angular/angular/pull/28439#issuecomment-459349218.
+        var parentPrototype = clazz.prototype ? Object.getPrototypeOf(clazz.prototype) : null;
+        var parentConstructor = parentPrototype && parentPrototype.constructor;
+        if (decorators !== null) {
+            if (clazz.decorators !== undefined &&
+                (!parentConstructor || parentConstructor.decorators !== clazz.decorators)) {
+                (_a = clazz.decorators).push.apply(_a, __spread(decorators));
+            }
+            else {
+                clazz.decorators = decorators;
+            }
+        }
+        if (ctorParameters !== null) {
+            // Rather than merging, clobber the existing parameters. If other projects exist which use
+            // tsickle-style annotations and reflect over them in the same way, this could cause issues,
+            // but that is vanishingly unlikely.
+            clazz.ctorParameters = ctorParameters;
+        }
+        if (propDecorators !== null) {
+            // The property decorator objects are merged as it is possible different fields have different
+            // decorator types. Decorators on individual fields are not merged, as it's also incredibly
+            // unlikely that a field will be decorated both with an Angular decorator and a non-Angular
+            // decorator that's also been downleveled.
+            if (clazz.propDecorators !== undefined &&
+                (!parentConstructor || parentConstructor.propDecorators !== clazz.propDecorators)) {
+                clazz.propDecorators = __assign(__assign({}, clazz.propDecorators), propDecorators);
+            }
+            else {
+                clazz.propDecorators = propDecorators;
+            }
+        }
+    });
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * Bindings for pure functions are stored after regular bindings.
+ *
+ * |-------decls------|---------vars---------|                 |----- hostVars (dir1) ------|
+ * ------------------------------------------------------------------------------------------
+ * | nodes/refs/pipes | bindings | fn slots  | injector | dir1 | host bindings | host slots |
+ * ------------------------------------------------------------------------------------------
+ *                    ^                      ^
+ *      TView.bindingStartIndex      TView.expandoStartIndex
+ *
+ * Pure function instructions are given an offset from the binding root. Adding the offset to the
+ * binding root gives the first index where the bindings are stored. In component views, the binding
+ * root is the bindingStartIndex. In host bindings, the binding root is the expandoStartIndex +
+ * any directive instances + any hostVars in directives evaluated before it.
+ *
+ * See VIEW_DATA.md for more information about host binding resolution.
+ */
+/**
+ * If the value hasn't been saved, calls the pure function to store and return the
+ * value. If it has been saved, returns the saved value.
+ *
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn Function that returns a value
+ * @param thisArg Optional calling context of pureFn
+ * @returns value
+ *
+ * @codeGenApi
+ */
+function ɵɵpureFunction0(slotOffset, pureFn, thisArg) {
+    var bindingIndex = getBindingRoot() + slotOffset;
+    var lView = getLView();
+    return lView[bindingIndex] === NO_CHANGE ?
+        updateBinding(lView, bindingIndex, thisArg ? pureFn.call(thisArg) : pureFn()) :
+        getBinding(lView, bindingIndex);
+}
+/**
+ * If the value of the provided exp has changed, calls the pure function to return
+ * an updated value. Or if the value has not changed, returns cached value.
+ *
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn Function that returns an updated value
+ * @param exp Updated expression value
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ *
+ * @codeGenApi
+ */
+function ɵɵpureFunction1(slotOffset, pureFn, exp, thisArg) {
+    return pureFunction1Internal(getLView(), getBindingRoot(), slotOffset, pureFn, exp, thisArg);
+}
+/**
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn
+ * @param exp1
+ * @param exp2
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ *
+ * @codeGenApi
+ */
+function ɵɵpureFunction2(slotOffset, pureFn, exp1, exp2, thisArg) {
+    return pureFunction2Internal(getLView(), getBindingRoot(), slotOffset, pureFn, exp1, exp2, thisArg);
+}
+/**
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn
+ * @param exp1
+ * @param exp2
+ * @param exp3
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ *
+ * @codeGenApi
+ */
+function ɵɵpureFunction3(slotOffset, pureFn, exp1, exp2, exp3, thisArg) {
+    return pureFunction3Internal(getLView(), getBindingRoot(), slotOffset, pureFn, exp1, exp2, exp3, thisArg);
+}
+/**
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn
+ * @param exp1
+ * @param exp2
+ * @param exp3
+ * @param exp4
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ *
+ * @codeGenApi
+ */
+function ɵɵpureFunction4(slotOffset, pureFn, exp1, exp2, exp3, exp4, thisArg) {
+    return pureFunction4Internal(getLView(), getBindingRoot(), slotOffset, pureFn, exp1, exp2, exp3, exp4, thisArg);
+}
+/**
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn
+ * @param exp1
+ * @param exp2
+ * @param exp3
+ * @param exp4
+ * @param exp5
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ *
+ * @codeGenApi
+ */
+function ɵɵpureFunction5(slotOffset, pureFn, exp1, exp2, exp3, exp4, exp5, thisArg) {
+    var bindingIndex = getBindingRoot() + slotOffset;
+    var lView = getLView();
+    var different = bindingUpdated4(lView, bindingIndex, exp1, exp2, exp3, exp4);
+    return bindingUpdated(lView, bindingIndex + 4, exp5) || different ?
+        updateBinding(lView, bindingIndex + 5, thisArg ? pureFn.call(thisArg, exp1, exp2, exp3, exp4, exp5) :
+            pureFn(exp1, exp2, exp3, exp4, exp5)) :
+        getBinding(lView, bindingIndex + 5);
+}
+/**
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn
+ * @param exp1
+ * @param exp2
+ * @param exp3
+ * @param exp4
+ * @param exp5
+ * @param exp6
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ *
+ * @codeGenApi
+ */
+function ɵɵpureFunction6(slotOffset, pureFn, exp1, exp2, exp3, exp4, exp5, exp6, thisArg) {
+    var bindingIndex = getBindingRoot() + slotOffset;
+    var lView = getLView();
+    var different = bindingUpdated4(lView, bindingIndex, exp1, exp2, exp3, exp4);
+    return bindingUpdated2(lView, bindingIndex + 4, exp5, exp6) || different ?
+        updateBinding(lView, bindingIndex + 6, thisArg ?
+            pureFn.call(thisArg, exp1, exp2, exp3, exp4, exp5, exp6) :
+            pureFn(exp1, exp2, exp3, exp4, exp5, exp6)) :
+        getBinding(lView, bindingIndex + 6);
+}
+/**
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn
+ * @param exp1
+ * @param exp2
+ * @param exp3
+ * @param exp4
+ * @param exp5
+ * @param exp6
+ * @param exp7
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ *
+ * @codeGenApi
+ */
+function ɵɵpureFunction7(slotOffset, pureFn, exp1, exp2, exp3, exp4, exp5, exp6, exp7, thisArg) {
+    var bindingIndex = getBindingRoot() + slotOffset;
+    var lView = getLView();
+    var different = bindingUpdated4(lView, bindingIndex, exp1, exp2, exp3, exp4);
+    return bindingUpdated3(lView, bindingIndex + 4, exp5, exp6, exp7) || different ?
+        updateBinding(lView, bindingIndex + 7, thisArg ?
+            pureFn.call(thisArg, exp1, exp2, exp3, exp4, exp5, exp6, exp7) :
+            pureFn(exp1, exp2, exp3, exp4, exp5, exp6, exp7)) :
+        getBinding(lView, bindingIndex + 7);
+}
+/**
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn
+ * @param exp1
+ * @param exp2
+ * @param exp3
+ * @param exp4
+ * @param exp5
+ * @param exp6
+ * @param exp7
+ * @param exp8
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ *
+ * @codeGenApi
+ */
+function ɵɵpureFunction8(slotOffset, pureFn, exp1, exp2, exp3, exp4, exp5, exp6, exp7, exp8, thisArg) {
+    var bindingIndex = getBindingRoot() + slotOffset;
+    var lView = getLView();
+    var different = bindingUpdated4(lView, bindingIndex, exp1, exp2, exp3, exp4);
+    return bindingUpdated4(lView, bindingIndex + 4, exp5, exp6, exp7, exp8) || different ?
+        updateBinding(lView, bindingIndex + 8, thisArg ?
+            pureFn.call(thisArg, exp1, exp2, exp3, exp4, exp5, exp6, exp7, exp8) :
+            pureFn(exp1, exp2, exp3, exp4, exp5, exp6, exp7, exp8)) :
+        getBinding(lView, bindingIndex + 8);
+}
+/**
+ * pureFunction instruction that can support any number of bindings.
+ *
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn A pure function that takes binding values and builds an object or array
+ * containing those values.
+ * @param exps An array of binding values
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ *
+ * @codeGenApi
+ */
+function ɵɵpureFunctionV(slotOffset, pureFn, exps, thisArg) {
+    return pureFunctionVInternal(getLView(), getBindingRoot(), slotOffset, pureFn, exps, thisArg);
+}
+/**
+ * If the value of the provided exp has changed, calls the pure function to return
+ * an updated value. Or if the value has not changed, returns cached value.
+ *
+ * @param lView LView in which the function is being executed.
+ * @param bindingRoot Binding root index.
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn Function that returns an updated value
+ * @param exp Updated expression value
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ */
+function pureFunction1Internal(lView, bindingRoot, slotOffset, pureFn, exp, thisArg) {
+    var bindingIndex = bindingRoot + slotOffset;
+    return bindingUpdated(lView, bindingIndex, exp) ?
+        updateBinding(lView, bindingIndex + 1, thisArg ? pureFn.call(thisArg, exp) : pureFn(exp)) :
+        getBinding(lView, bindingIndex + 1);
+}
+/**
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param lView LView in which the function is being executed.
+ * @param bindingRoot Binding root index.
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn
+ * @param exp1
+ * @param exp2
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ */
+function pureFunction2Internal(lView, bindingRoot, slotOffset, pureFn, exp1, exp2, thisArg) {
+    var bindingIndex = bindingRoot + slotOffset;
+    return bindingUpdated2(lView, bindingIndex, exp1, exp2) ?
+        updateBinding(lView, bindingIndex + 2, thisArg ? pureFn.call(thisArg, exp1, exp2) : pureFn(exp1, exp2)) :
+        getBinding(lView, bindingIndex + 2);
+}
+/**
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param lView LView in which the function is being executed.
+ * @param bindingRoot Binding root index.
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn
+ * @param exp1
+ * @param exp2
+ * @param exp3
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ */
+function pureFunction3Internal(lView, bindingRoot, slotOffset, pureFn, exp1, exp2, exp3, thisArg) {
+    var bindingIndex = bindingRoot + slotOffset;
+    return bindingUpdated3(lView, bindingIndex, exp1, exp2, exp3) ?
+        updateBinding(lView, bindingIndex + 3, thisArg ? pureFn.call(thisArg, exp1, exp2, exp3) : pureFn(exp1, exp2, exp3)) :
+        getBinding(lView, bindingIndex + 3);
+}
+/**
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param lView LView in which the function is being executed.
+ * @param bindingRoot Binding root index.
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn
+ * @param exp1
+ * @param exp2
+ * @param exp3
+ * @param exp4
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ *
+ */
+function pureFunction4Internal(lView, bindingRoot, slotOffset, pureFn, exp1, exp2, exp3, exp4, thisArg) {
+    var bindingIndex = bindingRoot + slotOffset;
+    return bindingUpdated4(lView, bindingIndex, exp1, exp2, exp3, exp4) ?
+        updateBinding(lView, bindingIndex + 4, thisArg ? pureFn.call(thisArg, exp1, exp2, exp3, exp4) : pureFn(exp1, exp2, exp3, exp4)) :
+        getBinding(lView, bindingIndex + 4);
+}
+/**
+ * pureFunction instruction that can support any number of bindings.
+ *
+ * If the value of any provided exp has changed, calls the pure function to return
+ * an updated value. Or if no values have changed, returns cached value.
+ *
+ * @param lView LView in which the function is being executed.
+ * @param bindingRoot Binding root index.
+ * @param slotOffset the offset from binding root to the reserved slot
+ * @param pureFn A pure function that takes binding values and builds an object or array
+ * containing those values.
+ * @param exps An array of binding values
+ * @param thisArg Optional calling context of pureFn
+ * @returns Updated or cached value
+ */
+function pureFunctionVInternal(lView, bindingRoot, slotOffset, pureFn, exps, thisArg) {
+    var bindingIndex = bindingRoot + slotOffset;
+    var different = false;
+    for (var i = 0; i < exps.length; i++) {
+        bindingUpdated(lView, bindingIndex++, exps[i]) && (different = true);
+    }
+    return different ? updateBinding(lView, bindingIndex, pureFn.apply(thisArg, exps)) :
+        getBinding(lView, bindingIndex);
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * Create a pipe.
+ *
+ * @param index Pipe index where the pipe will be stored.
+ * @param pipeName The name of the pipe
+ * @returns T the instance of the pipe.
+ *
+ * @codeGenApi
+ */
+function ɵɵpipe(index, pipeName) {
+    var tView = getTView();
+    var pipeDef;
+    var adjustedIndex = index + HEADER_OFFSET;
+    if (tView.firstCreatePass) {
+        pipeDef = getPipeDef$1(pipeName, tView.pipeRegistry);
+        tView.data[adjustedIndex] = pipeDef;
+        if (pipeDef.onDestroy) {
+            (tView.destroyHooks || (tView.destroyHooks = [])).push(adjustedIndex, pipeDef.onDestroy);
+        }
+    }
+    else {
+        pipeDef = tView.data[adjustedIndex];
+    }
+    var pipeFactory = pipeDef.factory || (pipeDef.factory = getFactoryDef(pipeDef.type, true));
+    var pipeInstance = pipeFactory();
+    store(tView, getLView(), index, pipeInstance);
+    return pipeInstance;
+}
+/**
+ * Searches the pipe registry for a pipe with the given name. If one is found,
+ * returns the pipe. Otherwise, an error is thrown because the pipe cannot be resolved.
+ *
+ * @param name Name of pipe to resolve
+ * @param registry Full list of available pipes
+ * @returns Matching PipeDef
+ */
+function getPipeDef$1(name, registry) {
+    if (registry) {
+        for (var i = registry.length - 1; i >= 0; i--) {
+            var pipeDef = registry[i];
+            if (name === pipeDef.name) {
+                return pipeDef;
+            }
+        }
+    }
+    throw new Error("The pipe '" + name + "' could not be found!");
+}
+/**
+ * Invokes a pipe with 1 arguments.
+ *
+ * This instruction acts as a guard to {@link PipeTransform#transform} invoking
+ * the pipe only when an input to the pipe changes.
+ *
+ * @param index Pipe index where the pipe was stored on creation.
+ * @param slotOffset the offset in the reserved slot space
+ * @param v1 1st argument to {@link PipeTransform#transform}.
+ *
+ * @codeGenApi
+ */
+function ɵɵpipeBind1(index, slotOffset, v1) {
+    var lView = getLView();
+    var pipeInstance = load(lView, index);
+    return unwrapValue$1(lView, isPure(lView, index) ?
+        pureFunction1Internal(lView, getBindingRoot(), slotOffset, pipeInstance.transform, v1, pipeInstance) :
+        pipeInstance.transform(v1));
+}
+/**
+ * Invokes a pipe with 2 arguments.
+ *
+ * This instruction acts as a guard to {@link PipeTransform#transform} invoking
+ * the pipe only when an input to the pipe changes.
+ *
+ * @param index Pipe index where the pipe was stored on creation.
+ * @param slotOffset the offset in the reserved slot space
+ * @param v1 1st argument to {@link PipeTransform#transform}.
+ * @param v2 2nd argument to {@link PipeTransform#transform}.
+ *
+ * @codeGenApi
+ */
+function ɵɵpipeBind2(index, slotOffset, v1, v2) {
+    var lView = getLView();
+    var pipeInstance = load(lView, index);
+    return unwrapValue$1(lView, isPure(lView, index) ?
+        pureFunction2Internal(lView, getBindingRoot(), slotOffset, pipeInstance.transform, v1, v2, pipeInstance) :
+        pipeInstance.transform(v1, v2));
+}
+/**
+ * Invokes a pipe with 3 arguments.
+ *
+ * This instruction acts as a guard to {@link PipeTransform#transform} invoking
+ * the pipe only when an input to the pipe changes.
+ *
+ * @param index Pipe index where the pipe was stored on creation.
+ * @param slotOffset the offset in the reserved slot space
+ * @param v1 1st argument to {@link PipeTransform#transform}.
+ * @param v2 2nd argument to {@link PipeTransform#transform}.
+ * @param v3 4rd argument to {@link PipeTransform#transform}.
+ *
+ * @codeGenApi
+ */
+function ɵɵpipeBind3(index, slotOffset, v1, v2, v3) {
+    var lView = getLView();
+    var pipeInstance = load(lView, index);
+    return unwrapValue$1(lView, isPure(lView, index) ? pureFunction3Internal(lView, getBindingRoot(), slotOffset, pipeInstance.transform, v1, v2, v3, pipeInstance) :
+        pipeInstance.transform(v1, v2, v3));
+}
+/**
+ * Invokes a pipe with 4 arguments.
+ *
+ * This instruction acts as a guard to {@link PipeTransform#transform} invoking
+ * the pipe only when an input to the pipe changes.
+ *
+ * @param index Pipe index where the pipe was stored on creation.
+ * @param slotOffset the offset in the reserved slot space
+ * @param v1 1st argument to {@link PipeTransform#transform}.
+ * @param v2 2nd argument to {@link PipeTransform#transform}.
+ * @param v3 3rd argument to {@link PipeTransform#transform}.
+ * @param v4 4th argument to {@link PipeTransform#transform}.
+ *
+ * @codeGenApi
+ */
+function ɵɵpipeBind4(index, slotOffset, v1, v2, v3, v4) {
+    var lView = getLView();
+    var pipeInstance = load(lView, index);
+    return unwrapValue$1(lView, isPure(lView, index) ? pureFunction4Internal(lView, getBindingRoot(), slotOffset, pipeInstance.transform, v1, v2, v3, v4, pipeInstance) :
+        pipeInstance.transform(v1, v2, v3, v4));
+}
+/**
+ * Invokes a pipe with variable number of arguments.
+ *
+ * This instruction acts as a guard to {@link PipeTransform#transform} invoking
+ * the pipe only when an input to the pipe changes.
+ *
+ * @param index Pipe index where the pipe was stored on creation.
+ * @param slotOffset the offset in the reserved slot space
+ * @param values Array of arguments to pass to {@link PipeTransform#transform} method.
+ *
+ * @codeGenApi
+ */
+function ɵɵpipeBindV(index, slotOffset, values) {
+    var lView = getLView();
+    var pipeInstance = load(lView, index);
+    return unwrapValue$1(lView, isPure(lView, index) ?
+        pureFunctionVInternal(lView, getBindingRoot(), slotOffset, pipeInstance.transform, values, pipeInstance) :
+        pipeInstance.transform.apply(pipeInstance, values));
+}
+function isPure(lView, index) {
+    return lView[TVIEW].data[index + HEADER_OFFSET].pure;
+}
+/**
+ * Unwrap the output of a pipe transformation.
+ * In order to trick change detection into considering that the new value is always different from
+ * the old one, the old value is overwritten by NO_CHANGE.
+ *
+ * @param newValue the pipe transformation output.
+ */
+function unwrapValue$1(lView, newValue) {
+    if (WrappedValue.isWrapped(newValue)) {
+        newValue = WrappedValue.unwrap(newValue);
+        // The NO_CHANGE value needs to be written at the index where the impacted binding value is
+        // stored
+        var bindingToInvalidateIdx = getBindingIndex();
+        lView[bindingToInvalidateIdx] = NO_CHANGE;
+    }
+    return newValue;
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * Use in components with the `@Output` directive to emit custom events
+ * synchronously or asynchronously, and register handlers for those events
+ * by subscribing to an instance.
+ *
+ * @usageNotes
+ *
+ * Extends
+ * [RxJS `Subject`](https://rxjs.dev/api/index/class/Subject)
+ * for Angular by adding the `emit()` method.
+ *
+ * In the following example, a component defines two output properties
+ * that create event emitters. When the title is clicked, the emitter
+ * emits an open or close event to toggle the current visibility state.
+ *
+ * ```html
+ * @Component({
+ *   selector: 'zippy',
+ *   template: `
+ *   <div class="zippy">
+ *     <div (click)="toggle()">Toggle</div>
+ *     <div [hidden]="!visible">
+ *       <ng-content></ng-content>
+ *     </div>
+ *  </div>`})
+ * export class Zippy {
+ *   visible: boolean = true;
+ *   @Output() open: EventEmitter<any> = new EventEmitter();
+ *   @Output() close: EventEmitter<any> = new EventEmitter();
+ *
+ *   toggle() {
+ *     this.visible = !this.visible;
+ *     if (this.visible) {
+ *       this.open.emit(null);
+ *     } else {
+ *       this.close.emit(null);
+ *     }
+ *   }
+ * }
+ * ```
+ *
+ * Access the event object with the `$event` argument passed to the output event
+ * handler:
+ *
+ * ```html
+ * <zippy (open)="onOpen($event)" (close)="onClose($event)"></zippy>
+ * ```
+ *
+ * @see [Observables in Angular](guide/observables-in-angular)
+ * @publicApi
+ */
+var EventEmitter = /** @class */ (function (_super) {
+    __extends(EventEmitter, _super);
+    /**
+     * Creates an instance of this class that can
+     * deliver events synchronously or asynchronously.
+     *
+     * @param isAsync When true, deliver events asynchronously.
+     *
+     */
+    function EventEmitter(isAsync) {
+        if (isAsync === void 0) { isAsync = false; }
+        var _this = _super.call(this) || this;
+        _this.__isAsync = isAsync;
+        return _this;
+    }
+    /**
+     * Emits an event containing a given value.
+     * @param value The value to emit.
+     */
+    EventEmitter.prototype.emit = function (value) { _super.prototype.next.call(this, value); };
+    /**
+     * Registers handlers for events emitted by this instance.
+     * @param generatorOrNext When supplied, a custom handler for emitted events.
+     * @param error When supplied, a custom handler for an error notification
+     * from this emitter.
+     * @param complete When supplied, a custom handler for a completion
+     * notification from this emitter.
+     */
+    EventEmitter.prototype.subscribe = function (generatorOrNext, error, complete) {
+        var schedulerFn;
+        var errorFn = function (err) { return null; };
+        var completeFn = function () { return null; };
+        if (generatorOrNext && typeof generatorOrNext === 'object') {
+            schedulerFn = this.__isAsync ? function (value) {
+                setTimeout(function () { return generatorOrNext.next(value); });
+            } : function (value) { generatorOrNext.next(value); };
+            if (generatorOrNext.error) {
+                errorFn = this.__isAsync ? function (err) { setTimeout(function () { return generatorOrNext.error(err); }); } :
+                    function (err) { generatorOrNext.error(err); };
+            }
+            if (generatorOrNext.complete) {
+                completeFn = this.__isAsync ? function () { setTimeout(function () { return generatorOrNext.complete(); }); } :
+                    function () { generatorOrNext.complete(); };
+            }
+        }
+        else {
+            schedulerFn = this.__isAsync ? function (value) { setTimeout(function () { return generatorOrNext(value); }); } :
+                function (value) { generatorOrNext(value); };
+            if (error) {
+                errorFn =
+                    this.__isAsync ? function (err) { setTimeout(function () { return error(err); }); } : function (err) { error(err); };
+            }
+            if (complete) {
+                completeFn =
+                    this.__isAsync ? function () { setTimeout(function () { return complete(); }); } : function () { complete(); };
+            }
+        }
+        var sink = _super.prototype.subscribe.call(this, schedulerFn, errorFn, completeFn);
+        if (generatorOrNext instanceof Subscription) {
+            generatorOrNext.add(sink);
+        }
+        return sink;
+    };
+    return EventEmitter;
+}(Subject));
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+function symbolIterator() {
+    return this._results[getSymbolIterator()]();
+}
+/**
+ * An unmodifiable list of items that Angular keeps up to date when the state
+ * of the application changes.
+ *
+ * The type of object that {@link ViewChildren}, {@link ContentChildren}, and {@link QueryList}
+ * provide.
+ *
+ * Implements an iterable interface, therefore it can be used in both ES6
+ * javascript `for (var i of items)` loops as well as in Angular templates with
+ * `*ngFor="let i of myList"`.
+ *
+ * Changes can be observed by subscribing to the changes `Observable`.
+ *
+ * NOTE: In the future this class will implement an `Observable` interface.
+ *
+ * @usageNotes
+ * ### Example
+ * ```typescript
+ * @Component({...})
+ * class Container {
+ *   @ViewChildren(Item) items:QueryList<Item>;
+ * }
+ * ```
+ *
+ * @publicApi
+ */
+var QueryList = /** @class */ (function () {
+    function QueryList() {
+        this.dirty = true;
+        this._results = [];
+        this.changes = new EventEmitter();
+        this.length = 0;
+        // This function should be declared on the prototype, but doing so there will cause the class
+        // declaration to have side-effects and become not tree-shakable. For this reason we do it in
+        // the constructor.
+        // [getSymbolIterator()](): Iterator<T> { ... }
+        var symbol = getSymbolIterator();
+        var proto = QueryList.prototype;
+        if (!proto[symbol])
+            proto[symbol] = symbolIterator;
+    }
+    /**
+     * See
+     * [Array.map](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map)
+     */
+    QueryList.prototype.map = function (fn) { return this._results.map(fn); };
+    /**
+     * See
+     * [Array.filter](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/filter)
+     */
+    QueryList.prototype.filter = function (fn) {
+        return this._results.filter(fn);
+    };
+    /**
+     * See
+     * [Array.find](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/find)
+     */
+    QueryList.prototype.find = function (fn) {
+        return this._results.find(fn);
+    };
+    /**
+     * See
+     * [Array.reduce](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce)
+     */
+    QueryList.prototype.reduce = function (fn, init) {
+        return this._results.reduce(fn, init);
+    };
+    /**
+     * See
+     * [Array.forEach](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/forEach)
+     */
+    QueryList.prototype.forEach = function (fn) { this._results.forEach(fn); };
+    /**
+     * See
+     * [Array.some](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/some)
+     */
+    QueryList.prototype.some = function (fn) {
+        return this._results.some(fn);
+    };
+    /**
+     * Returns a copy of the internal results list as an Array.
+     */
+    QueryList.prototype.toArray = function () { return this._results.slice(); };
+    QueryList.prototype.toString = function () { return this._results.toString(); };
+    /**
+     * Updates the stored data of the query list, and resets the `dirty` flag to `false`, so that
+     * on change detection, it will not notify of changes to the queries, unless a new change
+     * occurs.
+     *
+     * @param resultsTree The query results to store
+     */
+    QueryList.prototype.reset = function (resultsTree) {
+        this._results = flatten(resultsTree);
+        this.dirty = false;
+        this.length = this._results.length;
+        this.last = this._results[this.length - 1];
+        this.first = this._results[0];
+    };
+    /**
+     * Triggers a change event by emitting on the `changes` {@link EventEmitter}.
+     */
+    QueryList.prototype.notifyOnChanges = function () { this.changes.emit(this); };
+    /** internal */
+    QueryList.prototype.setDirty = function () { this.dirty = true; };
+    /** internal */
+    QueryList.prototype.destroy = function () {
+        this.changes.complete();
+        this.changes.unsubscribe();
+    };
+    return QueryList;
+}());
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+// Note: This hack is necessary so we don't erroneously get a circular dependency
+// failure based on types.
+var unusedValueExportToPlacateAjd$7 = 1;
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+// Note: This hack is necessary so we don't erroneously get a circular dependency
+// failure based on types.
+var unusedValueExportToPlacateAjd$8 = 1;
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var unusedValueToPlacateAjd$2 = unusedValueExportToPlacateAjd$7 + unusedValueExportToPlacateAjd$2 + unusedValueExportToPlacateAjd$4 + unusedValueExportToPlacateAjd$8;
+var LQuery_ = /** @class */ (function () {
+    function LQuery_(queryList) {
+        this.queryList = queryList;
+        this.matches = null;
+    }
+    LQuery_.prototype.clone = function () { return new LQuery_(this.queryList); };
+    LQuery_.prototype.setDirty = function () { this.queryList.setDirty(); };
+    return LQuery_;
+}());
+var LQueries_ = /** @class */ (function () {
+    function LQueries_(queries) {
+        if (queries === void 0) { queries = []; }
+        this.queries = queries;
+    }
+    LQueries_.prototype.createEmbeddedView = function (tView) {
+        var tQueries = tView.queries;
+        if (tQueries !== null) {
+            var noOfInheritedQueries = tView.contentQueries !== null ? tView.contentQueries[0] : tQueries.length;
+            var viewLQueries = [];
+            // An embedded view has queries propagated from a declaration view at the beginning of the
+            // TQueries collection and up until a first content query declared in the embedded view. Only
+            // propagated LQueries are created at this point (LQuery corresponding to declared content
+            // queries will be instantiated from the content query instructions for each directive).
+            for (var i = 0; i < noOfInheritedQueries; i++) {
+                var tQuery = tQueries.getByIndex(i);
+                var parentLQuery = this.queries[tQuery.indexInDeclarationView];
+                viewLQueries.push(parentLQuery.clone());
+            }
+            return new LQueries_(viewLQueries);
+        }
+        return null;
+    };
+    LQueries_.prototype.insertView = function (tView) { this.dirtyQueriesWithMatches(tView); };
+    LQueries_.prototype.detachView = function (tView) { this.dirtyQueriesWithMatches(tView); };
+    LQueries_.prototype.dirtyQueriesWithMatches = function (tView) {
+        for (var i = 0; i < this.queries.length; i++) {
+            if (getTQuery(tView, i).matches !== null) {
+                this.queries[i].setDirty();
+            }
+        }
+    };
+    return LQueries_;
+}());
+var TQueryMetadata_ = /** @class */ (function () {
+    function TQueryMetadata_(predicate, descendants, isStatic, read) {
+        if (read === void 0) { read = null; }
+        this.predicate = predicate;
+        this.descendants = descendants;
+        this.isStatic = isStatic;
+        this.read = read;
+    }
+    return TQueryMetadata_;
+}());
+var TQueries_ = /** @class */ (function () {
+    function TQueries_(queries) {
+        if (queries === void 0) { queries = []; }
+        this.queries = queries;
+    }
+    TQueries_.prototype.elementStart = function (tView, tNode) {
+        ngDevMode && assertFirstCreatePass(tView, 'Queries should collect results on the first template pass only');
+        for (var i = 0; i < this.queries.length; i++) {
+            this.queries[i].elementStart(tView, tNode);
+        }
+    };
+    TQueries_.prototype.elementEnd = function (tNode) {
+        for (var i = 0; i < this.queries.length; i++) {
+            this.queries[i].elementEnd(tNode);
+        }
+    };
+    TQueries_.prototype.embeddedTView = function (tNode) {
+        var queriesForTemplateRef = null;
+        for (var i = 0; i < this.length; i++) {
+            var childQueryIndex = queriesForTemplateRef !== null ? queriesForTemplateRef.length : 0;
+            var tqueryClone = this.getByIndex(i).embeddedTView(tNode, childQueryIndex);
+            if (tqueryClone) {
+                tqueryClone.indexInDeclarationView = i;
+                if (queriesForTemplateRef !== null) {
+                    queriesForTemplateRef.push(tqueryClone);
+                }
+                else {
+                    queriesForTemplateRef = [tqueryClone];
+                }
+            }
+        }
+        return queriesForTemplateRef !== null ? new TQueries_(queriesForTemplateRef) : null;
+    };
+    TQueries_.prototype.template = function (tView, tNode) {
+        ngDevMode && assertFirstCreatePass(tView, 'Queries should collect results on the first template pass only');
+        for (var i = 0; i < this.queries.length; i++) {
+            this.queries[i].template(tView, tNode);
+        }
+    };
+    TQueries_.prototype.getByIndex = function (index) {
+        ngDevMode && assertDataInRange(this.queries, index);
+        return this.queries[index];
+    };
+    Object.defineProperty(TQueries_.prototype, "length", {
+        get: function () { return this.queries.length; },
+        enumerable: true,
+        configurable: true
+    });
+    TQueries_.prototype.track = function (tquery) { this.queries.push(tquery); };
+    return TQueries_;
+}());
+var TQuery_ = /** @class */ (function () {
+    function TQuery_(metadata, nodeIndex) {
+        if (nodeIndex === void 0) { nodeIndex = -1; }
+        this.metadata = metadata;
+        this.matches = null;
+        this.indexInDeclarationView = -1;
+        this.crossesNgTemplate = false;
+        /**
+         * A flag indicating if a given query still applies to nodes it is crossing. We use this flag
+         * (alongside with _declarationNodeIndex) to know when to stop applying content queries to
+         * elements in a template.
+         */
+        this._appliesToNextNode = true;
+        this._declarationNodeIndex = nodeIndex;
+    }
+    TQuery_.prototype.elementStart = function (tView, tNode) {
+        if (this.isApplyingToNode(tNode)) {
+            this.matchTNode(tView, tNode);
+        }
+    };
+    TQuery_.prototype.elementEnd = function (tNode) {
+        if (this._declarationNodeIndex === tNode.index) {
+            this._appliesToNextNode = false;
+        }
+    };
+    TQuery_.prototype.template = function (tView, tNode) { this.elementStart(tView, tNode); };
+    TQuery_.prototype.embeddedTView = function (tNode, childQueryIndex) {
+        if (this.isApplyingToNode(tNode)) {
+            this.crossesNgTemplate = true;
+            // A marker indicating a `<ng-template>` element (a placeholder for query results from
+            // embedded views created based on this `<ng-template>`).
+            this.addMatch(-tNode.index, childQueryIndex);
+            return new TQuery_(this.metadata);
+        }
+        return null;
+    };
+    TQuery_.prototype.isApplyingToNode = function (tNode) {
+        if (this._appliesToNextNode && this.metadata.descendants === false) {
+            return this._declarationNodeIndex === (tNode.parent ? tNode.parent.index : -1);
+        }
+        return this._appliesToNextNode;
+    };
+    TQuery_.prototype.matchTNode = function (tView, tNode) {
+        if (Array.isArray(this.metadata.predicate)) {
+            var localNames = this.metadata.predicate;
+            for (var i = 0; i < localNames.length; i++) {
+                this.matchTNodeWithReadOption(tView, tNode, getIdxOfMatchingSelector(tNode, localNames[i]));
+            }
+        }
+        else {
+            var typePredicate = this.metadata.predicate;
+            if (typePredicate === TemplateRef) {
+                if (tNode.type === 0 /* Container */) {
+                    this.matchTNodeWithReadOption(tView, tNode, -1);
+                }
+            }
+            else {
+                this.matchTNodeWithReadOption(tView, tNode, locateDirectiveOrProvider(tNode, tView, typePredicate, false, false));
+            }
+        }
+    };
+    TQuery_.prototype.matchTNodeWithReadOption = function (tView, tNode, nodeMatchIdx) {
+        if (nodeMatchIdx !== null) {
+            var read = this.metadata.read;
+            if (read !== null) {
+                if (read === ElementRef || read === ViewContainerRef ||
+                    read === TemplateRef && tNode.type === 0 /* Container */) {
+                    this.addMatch(tNode.index, -2);
+                }
+                else {
+                    var directiveOrProviderIdx = locateDirectiveOrProvider(tNode, tView, read, false, false);
+                    if (directiveOrProviderIdx !== null) {
+                        this.addMatch(tNode.index, directiveOrProviderIdx);
+                    }
+                }
+            }
+            else {
+                this.addMatch(tNode.index, nodeMatchIdx);
+            }
+        }
+    };
+    TQuery_.prototype.addMatch = function (tNodeIdx, matchIdx) {
+        if (this.matches === null) {
+            this.matches = [tNodeIdx, matchIdx];
+        }
+        else {
+            this.matches.push(tNodeIdx, matchIdx);
+        }
+    };
+    return TQuery_;
+}());
+/**
+ * Iterates over local names for a given node and returns directive index
+ * (or -1 if a local name points to an element).
+ *
+ * @param tNode static data of a node to check
+ * @param selector selector to match
+ * @returns directive index, -1 or null if a selector didn't match any of the local names
+ */
+function getIdxOfMatchingSelector(tNode, selector) {
+    var localNames = tNode.localNames;
+    if (localNames !== null) {
+        for (var i = 0; i < localNames.length; i += 2) {
+            if (localNames[i] === selector) {
+                return localNames[i + 1];
+            }
+        }
+    }
+    return null;
+}
+function createResultByTNodeType(tNode, currentView) {
+    if (tNode.type === 3 /* Element */ || tNode.type === 4 /* ElementContainer */) {
+        return createElementRef(ElementRef, tNode, currentView);
+    }
+    else if (tNode.type === 0 /* Container */) {
+        return createTemplateRef(TemplateRef, ElementRef, tNode, currentView);
+    }
+    return null;
+}
+function createResultForNode(lView, tNode, matchingIdx, read) {
+    if (matchingIdx === -1) {
+        // if read token and / or strategy is not specified, detect it using appropriate tNode type
+        return createResultByTNodeType(tNode, lView);
+    }
+    else if (matchingIdx === -2) {
+        // read a special token from a node injector
+        return createSpecialToken(lView, tNode, read);
+    }
+    else {
+        // read a token
+        return getNodeInjectable(lView, lView[TVIEW], matchingIdx, tNode);
+    }
+}
+function createSpecialToken(lView, tNode, read) {
+    if (read === ElementRef) {
+        return createElementRef(ElementRef, tNode, lView);
+    }
+    else if (read === TemplateRef) {
+        return createTemplateRef(TemplateRef, ElementRef, tNode, lView);
+    }
+    else if (read === ViewContainerRef) {
+        ngDevMode && assertNodeOfPossibleTypes(tNode, 3 /* Element */, 0 /* Container */, 4 /* ElementContainer */);
+        return createContainerRef(ViewContainerRef, ElementRef, tNode, lView);
+    }
+    else {
+        ngDevMode &&
+            throwError("Special token to read should be one of ElementRef, TemplateRef or ViewContainerRef but got " + stringify(read) + ".");
+    }
+}
+/**
+ * A helper function that creates query results for a given view. This function is meant to do the
+ * processing once and only once for a given view instance (a set of results for a given view
+ * doesn't change).
+ */
+function materializeViewResults(tView, lView, tQuery, queryIndex) {
+    var lQuery = lView[QUERIES].queries[queryIndex];
+    if (lQuery.matches === null) {
+        var tViewData = tView.data;
+        var tQueryMatches = tQuery.matches;
+        var result = [];
+        for (var i = 0; i < tQueryMatches.length; i += 2) {
+            var matchedNodeIdx = tQueryMatches[i];
+            if (matchedNodeIdx < 0) {
+                // we at the <ng-template> marker which might have results in views created based on this
+                // <ng-template> - those results will be in separate views though, so here we just leave
+                // null as a placeholder
+                result.push(null);
+            }
+            else {
+                ngDevMode && assertDataInRange(tViewData, matchedNodeIdx);
+                var tNode = tViewData[matchedNodeIdx];
+                result.push(createResultForNode(lView, tNode, tQueryMatches[i + 1], tQuery.metadata.read));
+            }
+        }
+        lQuery.matches = result;
+    }
+    return lQuery.matches;
+}
+/**
+ * A helper function that collects (already materialized) query results from a tree of views,
+ * starting with a provided LView.
+ */
+function collectQueryResults(tView, lView, queryIndex, result) {
+    var tQuery = tView.queries.getByIndex(queryIndex);
+    var tQueryMatches = tQuery.matches;
+    if (tQueryMatches !== null) {
+        var lViewResults = materializeViewResults(tView, lView, tQuery, queryIndex);
+        for (var i = 0; i < tQueryMatches.length; i += 2) {
+            var tNodeIdx = tQueryMatches[i];
+            if (tNodeIdx > 0) {
+                var viewResult = lViewResults[i / 2];
+                ngDevMode && assertDefined(viewResult, 'materialized query result should be defined');
+                result.push(viewResult);
+            }
+            else {
+                var childQueryIndex = tQueryMatches[i + 1];
+                var declarationLContainer = lView[-tNodeIdx];
+                ngDevMode && assertLContainer(declarationLContainer);
+                // collect matches for views inserted in this container
+                for (var i_1 = CONTAINER_HEADER_OFFSET; i_1 < declarationLContainer.length; i_1++) {
+                    var embeddedLView = declarationLContainer[i_1];
+                    if (embeddedLView[DECLARATION_LCONTAINER] === embeddedLView[PARENT]) {
+                        collectQueryResults(embeddedLView[TVIEW], embeddedLView, childQueryIndex, result);
+                    }
+                }
+                // collect matches for views created from this declaration container and inserted into
+                // different containers
+                if (declarationLContainer[MOVED_VIEWS] !== null) {
+                    var embeddedLViews = declarationLContainer[MOVED_VIEWS];
+                    for (var i_2 = 0; i_2 < embeddedLViews.length; i_2++) {
+                        var embeddedLView = embeddedLViews[i_2];
+                        collectQueryResults(embeddedLView[TVIEW], embeddedLView, childQueryIndex, result);
+                    }
+                }
+            }
+        }
+    }
+    return result;
+}
+/**
+ * Refreshes a query by combining matches from all active views and removing matches from deleted
+ * views.
+ *
+ * @returns `true` if a query got dirty during change detection or if this is a static query
+ * resolving in creation mode, `false` otherwise.
+ *
+ * @codeGenApi
+ */
+function ɵɵqueryRefresh(queryList) {
+    var lView = getLView();
+    var tView = getTView();
+    var queryIndex = getCurrentQueryIndex();
+    setCurrentQueryIndex(queryIndex + 1);
+    var tQuery = getTQuery(tView, queryIndex);
+    if (queryList.dirty && (isCreationMode(lView) === tQuery.metadata.isStatic)) {
+        if (tQuery.matches === null) {
+            queryList.reset([]);
+        }
+        else {
+            var result = tQuery.crossesNgTemplate ?
+                collectQueryResults(tView, lView, queryIndex, []) :
+                materializeViewResults(tView, lView, tQuery, queryIndex);
+            queryList.reset(result);
+            queryList.notifyOnChanges();
+        }
+        return true;
+    }
+    return false;
+}
+/**
+ * Creates new QueryList for a static view query.
+ *
+ * @param predicate The type for which the query will search
+ * @param descend Whether or not to descend into children
+ * @param read What to save in the query
+ *
+ * @codeGenApi
+ */
+function ɵɵstaticViewQuery(predicate, descend, read) {
+    viewQueryInternal(getTView(), getLView(), predicate, descend, read, true);
+}
+/**
+ * Creates new QueryList, stores the reference in LView and returns QueryList.
+ *
+ * @param predicate The type for which the query will search
+ * @param descend Whether or not to descend into children
+ * @param read What to save in the query
+ *
+ * @codeGenApi
+ */
+function ɵɵviewQuery(predicate, descend, read) {
+    viewQueryInternal(getTView(), getLView(), predicate, descend, read, false);
+}
+function viewQueryInternal(tView, lView, predicate, descend, read, isStatic) {
+    if (tView.firstCreatePass) {
+        createTQuery(tView, new TQueryMetadata_(predicate, descend, isStatic, read), -1);
+        if (isStatic) {
+            tView.staticViewQueries = true;
+        }
+    }
+    createLQuery(tView, lView);
+}
+/**
+ * Registers a QueryList, associated with a content query, for later refresh (part of a view
+ * refresh).
+ *
+ * @param directiveIndex Current directive index
+ * @param predicate The type for which the query will search
+ * @param descend Whether or not to descend into children
+ * @param read What to save in the query
+ * @returns QueryList<T>
+ *
+ * @codeGenApi
+ */
+function ɵɵcontentQuery(directiveIndex, predicate, descend, read) {
+    contentQueryInternal(getTView(), getLView(), predicate, descend, read, false, getPreviousOrParentTNode(), directiveIndex);
+}
+/**
+ * Registers a QueryList, associated with a static content query, for later refresh
+ * (part of a view refresh).
+ *
+ * @param directiveIndex Current directive index
+ * @param predicate The type for which the query will search
+ * @param descend Whether or not to descend into children
+ * @param read What to save in the query
+ * @returns QueryList<T>
+ *
+ * @codeGenApi
+ */
+function ɵɵstaticContentQuery(directiveIndex, predicate, descend, read) {
+    contentQueryInternal(getTView(), getLView(), predicate, descend, read, true, getPreviousOrParentTNode(), directiveIndex);
+}
+function contentQueryInternal(tView, lView, predicate, descend, read, isStatic, tNode, directiveIndex) {
+    if (tView.firstCreatePass) {
+        createTQuery(tView, new TQueryMetadata_(predicate, descend, isStatic, read), tNode.index);
+        saveContentQueryAndDirectiveIndex(tView, directiveIndex);
+        if (isStatic) {
+            tView.staticContentQueries = true;
+        }
+    }
+    createLQuery(tView, lView);
+}
+/**
+ * Loads a QueryList corresponding to the current view or content query.
+ *
+ * @codeGenApi
+ */
+function ɵɵloadQuery() {
+    return loadQueryInternal(getLView(), getCurrentQueryIndex());
+}
+function loadQueryInternal(lView, queryIndex) {
+    ngDevMode &&
+        assertDefined(lView[QUERIES], 'LQueries should be defined when trying to load a query');
+    ngDevMode && assertDataInRange(lView[QUERIES].queries, queryIndex);
+    return lView[QUERIES].queries[queryIndex].queryList;
+}
+function createLQuery(tView, lView) {
+    var queryList = new QueryList();
+    storeCleanupWithContext(tView, lView, queryList, queryList.destroy);
+    if (lView[QUERIES] === null)
+        lView[QUERIES] = new LQueries_();
+    lView[QUERIES].queries.push(new LQuery_(queryList));
+}
+function createTQuery(tView, metadata, nodeIndex) {
+    if (tView.queries === null)
+        tView.queries = new TQueries_();
+    tView.queries.track(new TQuery_(metadata, nodeIndex));
+}
+function saveContentQueryAndDirectiveIndex(tView, directiveIndex) {
+    var tViewContentQueries = tView.contentQueries || (tView.contentQueries = []);
+    var lastSavedDirectiveIndex = tView.contentQueries.length ? tViewContentQueries[tViewContentQueries.length - 1] : -1;
+    if (directiveIndex !== lastSavedDirectiveIndex) {
+        tViewContentQueries.push(tView.queries.length - 1, directiveIndex);
+    }
+}
+function getTQuery(tView, index) {
+    ngDevMode && assertDefined(tView.queries, 'TQueries must be defined to retrieve a TQuery');
+    return tView.queries.getByIndex(index);
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * Retrieves `TemplateRef` instance from `Injector` when a local reference is placed on the
+ * `<ng-template>` element.
+ *
+ * @codeGenApi
+ */
+function ɵɵtemplateRefExtractor(tNode, currentView) {
+    return createTemplateRef(TemplateRef, ElementRef, tNode, currentView);
+}
+/**
+ * Returns the appropriate `ChangeDetectorRef` for a pipe.
+ *
+ * @codeGenApi
+ */
+function ɵɵinjectPipeChangeDetectorRef(flags) {
+    if (flags === void 0) { flags = InjectFlags.Default; }
+    var value = injectChangeDetectorRef(true);
+    if (value == null && !(flags & InjectFlags.Optional)) {
+        throw new Error("No provider for ChangeDetectorRef!");
+    }
+    else {
+        return value;
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var ɵ0$d = function () { return ({
+    'ɵɵattribute': ɵɵattribute,
+    'ɵɵattributeInterpolate1': ɵɵattributeInterpolate1,
+    'ɵɵattributeInterpolate2': ɵɵattributeInterpolate2,
+    'ɵɵattributeInterpolate3': ɵɵattributeInterpolate3,
+    'ɵɵattributeInterpolate4': ɵɵattributeInterpolate4,
+    'ɵɵattributeInterpolate5': ɵɵattributeInterpolate5,
+    'ɵɵattributeInterpolate6': ɵɵattributeInterpolate6,
+    'ɵɵattributeInterpolate7': ɵɵattributeInterpolate7,
+    'ɵɵattributeInterpolate8': ɵɵattributeInterpolate8,
+    'ɵɵattributeInterpolateV': ɵɵattributeInterpolateV,
+    'ɵɵdefineComponent': ɵɵdefineComponent,
+    'ɵɵdefineDirective': ɵɵdefineDirective,
+    'ɵɵdefineInjectable': ɵɵdefineInjectable,
+    'ɵɵdefineInjector': ɵɵdefineInjector,
+    'ɵɵdefineNgModule': ɵɵdefineNgModule,
+    'ɵɵdefinePipe': ɵɵdefinePipe,
+    'ɵɵdirectiveInject': ɵɵdirectiveInject,
+    'ɵɵgetFactoryOf': ɵɵgetFactoryOf,
+    'ɵɵgetInheritedFactory': ɵɵgetInheritedFactory,
+    'ɵɵinject': ɵɵinject,
+    'ɵɵinjectAttribute': ɵɵinjectAttribute,
+    'ɵɵinvalidFactory': ɵɵinvalidFactory,
+    'ɵɵinvalidFactoryDep': ɵɵinvalidFactoryDep,
+    'ɵɵinjectPipeChangeDetectorRef': ɵɵinjectPipeChangeDetectorRef,
+    'ɵɵtemplateRefExtractor': ɵɵtemplateRefExtractor,
+    'ɵɵNgOnChangesFeature': ɵɵNgOnChangesFeature,
+    'ɵɵProvidersFeature': ɵɵProvidersFeature,
+    'ɵɵCopyDefinitionFeature': ɵɵCopyDefinitionFeature,
+    'ɵɵInheritDefinitionFeature': ɵɵInheritDefinitionFeature,
+    'ɵɵcontainer': ɵɵcontainer,
+    'ɵɵnextContext': ɵɵnextContext,
+    'ɵɵcontainerRefreshStart': ɵɵcontainerRefreshStart,
+    'ɵɵcontainerRefreshEnd': ɵɵcontainerRefreshEnd,
+    'ɵɵnamespaceHTML': ɵɵnamespaceHTML,
+    'ɵɵnamespaceMathML': ɵɵnamespaceMathML,
+    'ɵɵnamespaceSVG': ɵɵnamespaceSVG,
+    'ɵɵenableBindings': ɵɵenableBindings,
+    'ɵɵdisableBindings': ɵɵdisableBindings,
+    'ɵɵelementStart': ɵɵelementStart,
+    'ɵɵelementEnd': ɵɵelementEnd,
+    'ɵɵelement': ɵɵelement,
+    'ɵɵelementContainerStart': ɵɵelementContainerStart,
+    'ɵɵelementContainerEnd': ɵɵelementContainerEnd,
+    'ɵɵelementContainer': ɵɵelementContainer,
+    'ɵɵpureFunction0': ɵɵpureFunction0,
+    'ɵɵpureFunction1': ɵɵpureFunction1,
+    'ɵɵpureFunction2': ɵɵpureFunction2,
+    'ɵɵpureFunction3': ɵɵpureFunction3,
+    'ɵɵpureFunction4': ɵɵpureFunction4,
+    'ɵɵpureFunction5': ɵɵpureFunction5,
+    'ɵɵpureFunction6': ɵɵpureFunction6,
+    'ɵɵpureFunction7': ɵɵpureFunction7,
+    'ɵɵpureFunction8': ɵɵpureFunction8,
+    'ɵɵpureFunctionV': ɵɵpureFunctionV,
+    'ɵɵgetCurrentView': ɵɵgetCurrentView,
+    'ɵɵrestoreView': ɵɵrestoreView,
+    'ɵɵlistener': ɵɵlistener,
+    'ɵɵprojection': ɵɵprojection,
+    'ɵɵupdateSyntheticHostBinding': ɵɵupdateSyntheticHostBinding,
+    'ɵɵcomponentHostSyntheticListener': ɵɵcomponentHostSyntheticListener,
+    'ɵɵpipeBind1': ɵɵpipeBind1,
+    'ɵɵpipeBind2': ɵɵpipeBind2,
+    'ɵɵpipeBind3': ɵɵpipeBind3,
+    'ɵɵpipeBind4': ɵɵpipeBind4,
+    'ɵɵpipeBindV': ɵɵpipeBindV,
+    'ɵɵprojectionDef': ɵɵprojectionDef,
+    'ɵɵhostProperty': ɵɵhostProperty,
+    'ɵɵproperty': ɵɵproperty,
+    'ɵɵpropertyInterpolate': ɵɵpropertyInterpolate,
+    'ɵɵpropertyInterpolate1': ɵɵpropertyInterpolate1,
+    'ɵɵpropertyInterpolate2': ɵɵpropertyInterpolate2,
+    'ɵɵpropertyInterpolate3': ɵɵpropertyInterpolate3,
+    'ɵɵpropertyInterpolate4': ɵɵpropertyInterpolate4,
+    'ɵɵpropertyInterpolate5': ɵɵpropertyInterpolate5,
+    'ɵɵpropertyInterpolate6': ɵɵpropertyInterpolate6,
+    'ɵɵpropertyInterpolate7': ɵɵpropertyInterpolate7,
+    'ɵɵpropertyInterpolate8': ɵɵpropertyInterpolate8,
+    'ɵɵpropertyInterpolateV': ɵɵpropertyInterpolateV,
+    'ɵɵpipe': ɵɵpipe,
+    'ɵɵqueryRefresh': ɵɵqueryRefresh,
+    'ɵɵviewQuery': ɵɵviewQuery,
+    'ɵɵstaticViewQuery': ɵɵstaticViewQuery,
+    'ɵɵstaticContentQuery': ɵɵstaticContentQuery,
+    'ɵɵloadQuery': ɵɵloadQuery,
+    'ɵɵcontentQuery': ɵɵcontentQuery,
+    'ɵɵreference': ɵɵreference,
+    'ɵɵclassMap': ɵɵclassMap,
+    'ɵɵclassMapInterpolate1': ɵɵclassMapInterpolate1,
+    'ɵɵclassMapInterpolate2': ɵɵclassMapInterpolate2,
+    'ɵɵclassMapInterpolate3': ɵɵclassMapInterpolate3,
+    'ɵɵclassMapInterpolate4': ɵɵclassMapInterpolate4,
+    'ɵɵclassMapInterpolate5': ɵɵclassMapInterpolate5,
+    'ɵɵclassMapInterpolate6': ɵɵclassMapInterpolate6,
+    'ɵɵclassMapInterpolate7': ɵɵclassMapInterpolate7,
+    'ɵɵclassMapInterpolate8': ɵɵclassMapInterpolate8,
+    'ɵɵclassMapInterpolateV': ɵɵclassMapInterpolateV,
+    'ɵɵstyleMap': ɵɵstyleMap,
+    'ɵɵstyleProp': ɵɵstyleProp,
+    'ɵɵstylePropInterpolate1': ɵɵstylePropInterpolate1,
+    'ɵɵstylePropInterpolate2': ɵɵstylePropInterpolate2,
+    'ɵɵstylePropInterpolate3': ɵɵstylePropInterpolate3,
+    'ɵɵstylePropInterpolate4': ɵɵstylePropInterpolate4,
+    'ɵɵstylePropInterpolate5': ɵɵstylePropInterpolate5,
+    'ɵɵstylePropInterpolate6': ɵɵstylePropInterpolate6,
+    'ɵɵstylePropInterpolate7': ɵɵstylePropInterpolate7,
+    'ɵɵstylePropInterpolate8': ɵɵstylePropInterpolate8,
+    'ɵɵstylePropInterpolateV': ɵɵstylePropInterpolateV,
+    'ɵɵstyleSanitizer': ɵɵstyleSanitizer,
+    'ɵɵclassProp': ɵɵclassProp,
+    'ɵɵselect': ɵɵselect,
+    'ɵɵadvance': ɵɵadvance,
+    'ɵɵtemplate': ɵɵtemplate,
+    'ɵɵtext': ɵɵtext,
+    'ɵɵtextInterpolate': ɵɵtextInterpolate,
+    'ɵɵtextInterpolate1': ɵɵtextInterpolate1,
+    'ɵɵtextInterpolate2': ɵɵtextInterpolate2,
+    'ɵɵtextInterpolate3': ɵɵtextInterpolate3,
+    'ɵɵtextInterpolate4': ɵɵtextInterpolate4,
+    'ɵɵtextInterpolate5': ɵɵtextInterpolate5,
+    'ɵɵtextInterpolate6': ɵɵtextInterpolate6,
+    'ɵɵtextInterpolate7': ɵɵtextInterpolate7,
+    'ɵɵtextInterpolate8': ɵɵtextInterpolate8,
+    'ɵɵtextInterpolateV': ɵɵtextInterpolateV,
+    'ɵɵembeddedViewStart': ɵɵembeddedViewStart,
+    'ɵɵembeddedViewEnd': ɵɵembeddedViewEnd,
+    'ɵɵi18n': ɵɵi18n,
+    'ɵɵi18nAttributes': ɵɵi18nAttributes,
+    'ɵɵi18nExp': ɵɵi18nExp,
+    'ɵɵi18nStart': ɵɵi18nStart,
+    'ɵɵi18nEnd': ɵɵi18nEnd,
+    'ɵɵi18nApply': ɵɵi18nApply,
+    'ɵɵi18nPostprocess': ɵɵi18nPostprocess,
+    'ɵɵresolveWindow': ɵɵresolveWindow,
+    'ɵɵresolveDocument': ɵɵresolveDocument,
+    'ɵɵresolveBody': ɵɵresolveBody,
+    'ɵɵsetComponentScope': ɵɵsetComponentScope,
+    'ɵɵsetNgModuleScope': ɵɵsetNgModuleScope,
+    'ɵɵsanitizeHtml': ɵɵsanitizeHtml,
+    'ɵɵsanitizeStyle': ɵɵsanitizeStyle,
+    'ɵɵdefaultStyleSanitizer': ɵɵdefaultStyleSanitizer,
+    'ɵɵsanitizeResourceUrl': ɵɵsanitizeResourceUrl,
+    'ɵɵsanitizeScript': ɵɵsanitizeScript,
+    'ɵɵsanitizeUrl': ɵɵsanitizeUrl,
+    'ɵɵsanitizeUrlOrResourceUrl': ɵɵsanitizeUrlOrResourceUrl,
+}); };
+/**
+ * A mapping of the @angular/core API surface used in generated expressions to the actual symbols.
+ *
+ * This should be kept up to date with the public exports of @angular/core.
+ */
+var angularCoreEnv = (ɵ0$d)();
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var EMPTY_ARRAY$5 = [];
+var moduleQueue = [];
+/**
+ * Enqueues moduleDef to be checked later to see if scope can be set on its
+ * component declarations.
+ */
+function enqueueModuleForDelayedScoping(moduleType, ngModule) {
+    moduleQueue.push({ moduleType: moduleType, ngModule: ngModule });
+}
+var flushingModuleQueue = false;
+/**
+ * Loops over queued module definitions, if a given module definition has all of its
+ * declarations resolved, it dequeues that module definition and sets the scope on
+ * its declarations.
+ */
+function flushModuleScopingQueueAsMuchAsPossible() {
+    if (!flushingModuleQueue) {
+        flushingModuleQueue = true;
+        try {
+            for (var i = moduleQueue.length - 1; i >= 0; i--) {
+                var _a = moduleQueue[i], moduleType = _a.moduleType, ngModule = _a.ngModule;
+                if (ngModule.declarations && ngModule.declarations.every(isResolvedDeclaration)) {
+                    // dequeue
+                    moduleQueue.splice(i, 1);
+                    setScopeOnDeclaredComponents(moduleType, ngModule);
+                }
+            }
+        }
+        finally {
+            flushingModuleQueue = false;
+        }
+    }
+}
+/**
+ * Returns truthy if a declaration has resolved. If the declaration happens to be
+ * an array of declarations, it will recurse to check each declaration in that array
+ * (which may also be arrays).
+ */
+function isResolvedDeclaration(declaration) {
+    if (Array.isArray(declaration)) {
+        return declaration.every(isResolvedDeclaration);
+    }
+    return !!resolveForwardRef(declaration);
+}
+/**
+ * Compiles a module in JIT mode.
+ *
+ * This function automatically gets called when a class has a `@NgModule` decorator.
+ */
+function compileNgModule(moduleType, ngModule) {
+    if (ngModule === void 0) { ngModule = {}; }
+    compileNgModuleDefs(moduleType, ngModule);
+    // Because we don't know if all declarations have resolved yet at the moment the
+    // NgModule decorator is executing, we're enqueueing the setting of module scope
+    // on its declarations to be run at a later time when all declarations for the module,
+    // including forward refs, have resolved.
+    enqueueModuleForDelayedScoping(moduleType, ngModule);
+}
+/**
+ * Compiles and adds the `ɵmod` and `ɵinj` properties to the module class.
+ *
+ * It's possible to compile a module via this API which will allow duplicate declarations in its
+ * root.
+ */
+function compileNgModuleDefs(moduleType, ngModule, allowDuplicateDeclarationsInRoot) {
+    if (allowDuplicateDeclarationsInRoot === void 0) { allowDuplicateDeclarationsInRoot = false; }
+    ngDevMode && assertDefined(moduleType, 'Required value moduleType');
+    ngDevMode && assertDefined(ngModule, 'Required value ngModule');
+    var declarations = flatten(ngModule.declarations || EMPTY_ARRAY$5);
+    var ngModuleDef = null;
+    Object.defineProperty(moduleType, NG_MOD_DEF, {
+        configurable: true,
+        get: function () {
+            if (ngModuleDef === null) {
+                if (ngDevMode && ngModule.imports && ngModule.imports.indexOf(moduleType) > -1) {
+                    // We need to assert this immediately, because allowing it to continue will cause it to
+                    // go into an infinite loop before we've reached the point where we throw all the errors.
+                    throw new Error("'" + stringifyForError(moduleType) + "' module can't import itself");
+                }
+                ngModuleDef = getCompilerFacade().compileNgModule(angularCoreEnv, "ng:///" + moduleType.name + "/\u0275mod.js", {
+                    type: moduleType,
+                    bootstrap: flatten(ngModule.bootstrap || EMPTY_ARRAY$5).map(resolveForwardRef),
+                    declarations: declarations.map(resolveForwardRef),
+                    imports: flatten(ngModule.imports || EMPTY_ARRAY$5)
+                        .map(resolveForwardRef)
+                        .map(expandModuleWithProviders),
+                    exports: flatten(ngModule.exports || EMPTY_ARRAY$5)
+                        .map(resolveForwardRef)
+                        .map(expandModuleWithProviders),
+                    schemas: ngModule.schemas ? flatten(ngModule.schemas) : null,
+                    id: ngModule.id || null,
+                });
+                // Set `schemas` on ngModuleDef to an empty array in JIT mode to indicate that runtime
+                // should verify that there are no unknown elements in a template. In AOT mode, that check
+                // happens at compile time and `schemas` information is not present on Component and Module
+                // defs after compilation (so the check doesn't happen the second time at runtime).
+                if (!ngModuleDef.schemas) {
+                    ngModuleDef.schemas = [];
+                }
+            }
+            return ngModuleDef;
+        }
+    });
+    var ngInjectorDef = null;
+    Object.defineProperty(moduleType, NG_INJ_DEF, {
+        get: function () {
+            if (ngInjectorDef === null) {
+                ngDevMode && verifySemanticsOfNgModuleDef(moduleType, allowDuplicateDeclarationsInRoot);
+                var meta = {
+                    name: moduleType.name,
+                    type: moduleType,
+                    deps: reflectDependencies(moduleType),
+                    providers: ngModule.providers || EMPTY_ARRAY$5,
+                    imports: [
+                        (ngModule.imports || EMPTY_ARRAY$5).map(resolveForwardRef),
+                        (ngModule.exports || EMPTY_ARRAY$5).map(resolveForwardRef),
+                    ],
+                };
+                ngInjectorDef = getCompilerFacade().compileInjector(angularCoreEnv, "ng:///" + moduleType.name + "/\u0275inj.js", meta);
+            }
+            return ngInjectorDef;
+        },
+        // Make the property configurable in dev mode to allow overriding in tests
+        configurable: !!ngDevMode,
+    });
+}
+function verifySemanticsOfNgModuleDef(moduleType, allowDuplicateDeclarationsInRoot, importingModule) {
+    if (verifiedNgModule.get(moduleType))
+        return;
+    verifiedNgModule.set(moduleType, true);
+    moduleType = resolveForwardRef(moduleType);
+    var ngModuleDef;
+    if (importingModule) {
+        ngModuleDef = getNgModuleDef(moduleType);
+        if (!ngModuleDef) {
+            throw new Error("Unexpected value '" + moduleType.name + "' imported by the module '" + importingModule.name + "'. Please add an @NgModule annotation.");
+        }
+    }
+    else {
+        ngModuleDef = getNgModuleDef(moduleType, true);
+    }
+    var errors = [];
+    var declarations = maybeUnwrapFn(ngModuleDef.declarations);
+    var imports = maybeUnwrapFn(ngModuleDef.imports);
+    flatten(imports).map(unwrapModuleWithProvidersImports).forEach(function (mod) {
+        verifySemanticsOfNgModuleImport(mod, moduleType);
+        verifySemanticsOfNgModuleDef(mod, false, moduleType);
+    });
+    var exports = maybeUnwrapFn(ngModuleDef.exports);
+    declarations.forEach(verifyDeclarationsHaveDefinitions);
+    declarations.forEach(verifyDirectivesHaveSelector);
+    var combinedDeclarations = __spread(declarations.map(resolveForwardRef), flatten(imports.map(computeCombinedExports)).map(resolveForwardRef));
+    exports.forEach(verifyExportsAreDeclaredOrReExported);
+    declarations.forEach(function (decl) { return verifyDeclarationIsUnique(decl, allowDuplicateDeclarationsInRoot); });
+    declarations.forEach(verifyComponentEntryComponentsIsPartOfNgModule);
+    var ngModule = getAnnotation(moduleType, 'NgModule');
+    if (ngModule) {
+        ngModule.imports &&
+            flatten(ngModule.imports).map(unwrapModuleWithProvidersImports).forEach(function (mod) {
+                verifySemanticsOfNgModuleImport(mod, moduleType);
+                verifySemanticsOfNgModuleDef(mod, false, moduleType);
+            });
+        ngModule.bootstrap && deepForEach(ngModule.bootstrap, verifyCorrectBootstrapType);
+        ngModule.bootstrap && deepForEach(ngModule.bootstrap, verifyComponentIsPartOfNgModule);
+        ngModule.entryComponents &&
+            deepForEach(ngModule.entryComponents, verifyComponentIsPartOfNgModule);
+    }
+    // Throw Error if any errors were detected.
+    if (errors.length) {
+        throw new Error(errors.join('\n'));
+    }
+    ////////////////////////////////////////////////////////////////////////////////////////////////
+    function verifyDeclarationsHaveDefinitions(type) {
+        type = resolveForwardRef(type);
+        var def = getComponentDef(type) || getDirectiveDef(type) || getPipeDef(type);
+        if (!def) {
+            errors.push("Unexpected value '" + stringifyForError(type) + "' declared by the module '" + stringifyForError(moduleType) + "'. Please add a @Pipe/@Directive/@Component annotation.");
+        }
+    }
+    function verifyDirectivesHaveSelector(type) {
+        type = resolveForwardRef(type);
+        var def = getDirectiveDef(type);
+        if (!getComponentDef(type) && def && def.selectors.length == 0) {
+            errors.push("Directive " + stringifyForError(type) + " has no selector, please add it!");
+        }
+    }
+    function verifyExportsAreDeclaredOrReExported(type) {
+        type = resolveForwardRef(type);
+        var kind = getComponentDef(type) && 'component' || getDirectiveDef(type) && 'directive' ||
+            getPipeDef(type) && 'pipe';
+        if (kind) {
+            // only checked if we are declared as Component, Directive, or Pipe
+            // Modules don't need to be declared or imported.
+            if (combinedDeclarations.lastIndexOf(type) === -1) {
+                // We are exporting something which we don't explicitly declare or import.
+                errors.push("Can't export " + kind + " " + stringifyForError(type) + " from " + stringifyForError(moduleType) + " as it was neither declared nor imported!");
+            }
+        }
+    }
+    function verifyDeclarationIsUnique(type, suppressErrors) {
+        type = resolveForwardRef(type);
+        var existingModule = ownerNgModule.get(type);
+        if (existingModule && existingModule !== moduleType) {
+            if (!suppressErrors) {
+                var modules = [existingModule, moduleType].map(stringifyForError).sort();
+                errors.push("Type " + stringifyForError(type) + " is part of the declarations of 2 modules: " + modules[0] + " and " + modules[1] + "! " +
+                    ("Please consider moving " + stringifyForError(type) + " to a higher module that imports " + modules[0] + " and " + modules[1] + ". ") +
+                    ("You can also create a new NgModule that exports and includes " + stringifyForError(type) + " then import that NgModule in " + modules[0] + " and " + modules[1] + "."));
+            }
+        }
+        else {
+            // Mark type as having owner.
+            ownerNgModule.set(type, moduleType);
+        }
+    }
+    function verifyComponentIsPartOfNgModule(type) {
+        type = resolveForwardRef(type);
+        var existingModule = ownerNgModule.get(type);
+        if (!existingModule) {
+            errors.push("Component " + stringifyForError(type) + " is not part of any NgModule or the module has not been imported into your module.");
+        }
+    }
+    function verifyCorrectBootstrapType(type) {
+        type = resolveForwardRef(type);
+        if (!getComponentDef(type)) {
+            errors.push(stringifyForError(type) + " cannot be used as an entry component.");
+        }
+    }
+    function verifyComponentEntryComponentsIsPartOfNgModule(type) {
+        type = resolveForwardRef(type);
+        if (getComponentDef(type)) {
+            // We know we are component
+            var component = getAnnotation(type, 'Component');
+            if (component && component.entryComponents) {
+                deepForEach(component.entryComponents, verifyComponentIsPartOfNgModule);
+            }
+        }
+    }
+    function verifySemanticsOfNgModuleImport(type, importingModule) {
+        type = resolveForwardRef(type);
+        if (getComponentDef(type) || getDirectiveDef(type)) {
+            throw new Error("Unexpected directive '" + type.name + "' imported by the module '" + importingModule.name + "'. Please add an @NgModule annotation.");
+        }
+        if (getPipeDef(type)) {
+            throw new Error("Unexpected pipe '" + type.name + "' imported by the module '" + importingModule.name + "'. Please add an @NgModule annotation.");
+        }
+    }
+}
+function unwrapModuleWithProvidersImports(typeOrWithProviders) {
+    typeOrWithProviders = resolveForwardRef(typeOrWithProviders);
+    return typeOrWithProviders.ngModule || typeOrWithProviders;
+}
+function getAnnotation(type, name) {
+    var annotation = null;
+    collect(type.__annotations__);
+    collect(type.decorators);
+    return annotation;
+    function collect(annotations) {
+        if (annotations) {
+            annotations.forEach(readAnnotation);
+        }
+    }
+    function readAnnotation(decorator) {
+        if (!annotation) {
+            var proto = Object.getPrototypeOf(decorator);
+            if (proto.ngMetadataName == name) {
+                annotation = decorator;
+            }
+            else if (decorator.type) {
+                var proto_1 = Object.getPrototypeOf(decorator.type);
+                if (proto_1.ngMetadataName == name) {
+                    annotation = decorator.args[0];
+                }
+            }
+        }
+    }
+}
+/**
+ * Keep track of compiled components. This is needed because in tests we often want to compile the
+ * same component with more than one NgModule. This would cause an error unless we reset which
+ * NgModule the component belongs to. We keep the list of compiled components here so that the
+ * TestBed can reset it later.
+ */
+var ownerNgModule = new Map();
+var verifiedNgModule = new Map();
+function resetCompiledComponents() {
+    ownerNgModule = new Map();
+    verifiedNgModule = new Map();
+    moduleQueue.length = 0;
+}
+/**
+ * Computes the combined declarations of explicit declarations, as well as declarations inherited by
+ * traversing the exports of imported modules.
+ * @param type
+ */
+function computeCombinedExports(type) {
+    type = resolveForwardRef(type);
+    var ngModuleDef = getNgModuleDef(type, true);
+    return __spread(flatten(maybeUnwrapFn(ngModuleDef.exports).map(function (type) {
+        var ngModuleDef = getNgModuleDef(type);
+        if (ngModuleDef) {
+            verifySemanticsOfNgModuleDef(type, false);
+            return computeCombinedExports(type);
+        }
+        else {
+            return type;
+        }
+    })));
+}
+/**
+ * Some declared components may be compiled asynchronously, and thus may not have their
+ * ɵcmp set yet. If this is the case, then a reference to the module is written into
+ * the `ngSelectorScope` property of the declared type.
+ */
+function setScopeOnDeclaredComponents(moduleType, ngModule) {
+    var declarations = flatten(ngModule.declarations || EMPTY_ARRAY$5);
+    var transitiveScopes = transitiveScopesFor(moduleType);
+    declarations.forEach(function (declaration) {
+        if (declaration.hasOwnProperty(NG_COMP_DEF)) {
+            // A `ɵcmp` field exists - go ahead and patch the component directly.
+            var component = declaration;
+            var componentDef = getComponentDef(component);
+            patchComponentDefWithScope(componentDef, transitiveScopes);
+        }
+        else if (!declaration.hasOwnProperty(NG_DIR_DEF) && !declaration.hasOwnProperty(NG_PIPE_DEF)) {
+            // Set `ngSelectorScope` for future reference when the component compilation finishes.
+            declaration.ngSelectorScope = moduleType;
+        }
+    });
+}
+/**
+ * Patch the definition of a component with directives and pipes from the compilation scope of
+ * a given module.
+ */
+function patchComponentDefWithScope(componentDef, transitiveScopes) {
+    componentDef.directiveDefs = function () {
+        return Array.from(transitiveScopes.compilation.directives)
+            .map(function (dir) {
+            return dir.hasOwnProperty(NG_COMP_DEF) ? getComponentDef(dir) : getDirectiveDef(dir);
+        })
+            .filter(function (def) { return !!def; });
+    };
+    componentDef.pipeDefs = function () {
+        return Array.from(transitiveScopes.compilation.pipes).map(function (pipe) { return getPipeDef(pipe); });
+    };
+    componentDef.schemas = transitiveScopes.schemas;
+    // Since we avoid Components/Directives/Pipes recompiling in case there are no overrides, we
+    // may face a problem where previously compiled defs available to a given Component/Directive
+    // are cached in TView and may become stale (in case any of these defs gets recompiled). In
+    // order to avoid this problem, we force fresh TView to be created.
+    componentDef.tView = null;
+}
+/**
+ * Compute the pair of transitive scopes (compilation scope and exported scope) for a given module.
+ *
+ * By default this operation is memoized and the result is cached on the module's definition. You
+ * can avoid memoization and previously stored results (if available) by providing the second
+ * argument with the `true` value (forcing transitive scopes recalculation).
+ *
+ * This function can be called on modules with components that have not fully compiled yet, but the
+ * result should not be used until they have.
+ *
+ * @param moduleType module that transitive scope should be calculated for.
+ * @param forceRecalc flag that indicates whether previously calculated and memoized values should
+ * be ignored and transitive scope to be ful

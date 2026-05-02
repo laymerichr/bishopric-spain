@@ -1,0 +1,165 @@
+__extends(NgModuleRef$1, _super);
+        function NgModuleRef$1(ngModuleType, _parent) {
+            var _this = _super.call(this) || this;
+            _this._parent = _parent;
+            // tslint:disable-next-line:require-internal-with-underscore
+            _this._bootstrapComponents = [];
+            _this.injector = _this;
+            _this.destroyCbs = [];
+            var ngModuleDef = getNgModuleDef(ngModuleType);
+            ngDevMode && assertDefined(ngModuleDef, "NgModule '" + stringify(ngModuleType) + "' is not a subtype of 'NgModuleType'.");
+            var ngLocaleIdDef = getNgLocaleIdDef(ngModuleType);
+            if (ngLocaleIdDef) {
+                setLocaleId(ngLocaleIdDef);
+            }
+            _this._bootstrapComponents = maybeUnwrapFn(ngModuleDef.bootstrap);
+            var additionalProviders = [
+                {
+                    provide: NgModuleRef,
+                    useValue: _this,
+                },
+                COMPONENT_FACTORY_RESOLVER
+            ];
+            _this._r3Injector = createInjector(ngModuleType, _parent, additionalProviders, stringify(ngModuleType));
+            _this.instance = _this.get(ngModuleType);
+            return _this;
+        }
+        NgModuleRef$1.prototype.get = function (token, notFoundValue, injectFlags) {
+            if (notFoundValue === void 0) { notFoundValue = Injector.THROW_IF_NOT_FOUND; }
+            if (injectFlags === void 0) { injectFlags = exports.InjectFlags.Default; }
+            if (token === Injector || token === NgModuleRef || token === INJECTOR) {
+                return this;
+            }
+            return this._r3Injector.get(token, notFoundValue, injectFlags);
+        };
+        Object.defineProperty(NgModuleRef$1.prototype, "componentFactoryResolver", {
+            get: function () {
+                return this.get(ComponentFactoryResolver);
+            },
+            enumerable: true,
+            configurable: true
+        });
+        NgModuleRef$1.prototype.destroy = function () {
+            ngDevMode && assertDefined(this.destroyCbs, 'NgModule already destroyed');
+            var injector = this._r3Injector;
+            !injector.destroyed && injector.destroy();
+            this.destroyCbs.forEach(function (fn) { return fn(); });
+            this.destroyCbs = null;
+        };
+        NgModuleRef$1.prototype.onDestroy = function (callback) {
+            ngDevMode && assertDefined(this.destroyCbs, 'NgModule already destroyed');
+            this.destroyCbs.push(callback);
+        };
+        return NgModuleRef$1;
+    }(NgModuleRef));
+    var NgModuleFactory$1 = /** @class */ (function (_super) {
+        __extends(NgModuleFactory, _super);
+        function NgModuleFactory(moduleType) {
+            var _this = _super.call(this) || this;
+            _this.moduleType = moduleType;
+            var ngModuleDef = getNgModuleDef(moduleType);
+            if (ngModuleDef !== null) {
+                // Register the NgModule with Angular's module registry. The location (and hence timing) of
+                // this call is critical to ensure this works correctly (modules get registered when expected)
+                // without bloating bundles (modules are registered when otherwise not referenced).
+                //
+                // In View Engine, registration occurs in the .ngfactory.js file as a side effect. This has
+                // several practical consequences:
+                //
+                // - If an .ngfactory file is not imported from, the module won't be registered (and can be
+                //   tree shaken).
+                // - If an .ngfactory file is imported from, the module will be registered even if an instance
+                //   is not actually created (via `create` below).
+                // - Since an .ngfactory file in View Engine references the .ngfactory files of the NgModule's
+                //   imports,
+                //
+                // In Ivy, things are a bit different. .ngfactory files still exist for compatibility, but are
+                // not a required API to use - there are other ways to obtain an NgModuleFactory for a given
+                // NgModule. Thus, relying on a side effect in the .ngfactory file is not sufficient. Instead,
+                // the side effect of registration is added here, in the constructor of NgModuleFactory,
+                // ensuring no matter how a factory is created, the module is registered correctly.
+                //
+                // An alternative would be to include the registration side effect inline following the actual
+                // NgModule definition. This also has the correct timing, but breaks tree-shaking - modules
+                // will be registered and retained even if they're otherwise never referenced.
+                registerNgModuleType(moduleType);
+            }
+            return _this;
+        }
+        NgModuleFactory.prototype.create = function (parentInjector) {
+            return new NgModuleRef$1(this.moduleType, parentInjector);
+        };
+        return NgModuleFactory;
+    }(NgModuleFactory));
+
+    /**
+     * @license
+     * Copyright Google Inc. All Rights Reserved.
+     *
+     * Use of this source code is governed by an MIT-style license that can be
+     * found in the LICENSE file at https://angular.io/license
+     */
+    /**
+     * Adds decorator, constructor, and property metadata to a given type via static metadata fields
+     * on the type.
+     *
+     * These metadata fields can later be read with Angular's `ReflectionCapabilities` API.
+     *
+     * Calls to `setClassMetadata` can be marked as pure, resulting in the metadata assignments being
+     * tree-shaken away during production builds.
+     */
+    function setClassMetadata(type, decorators, ctorParameters, propDecorators) {
+        return noSideEffects(function () {
+            var _a;
+            var clazz = type;
+            // We determine whether a class has its own metadata by taking the metadata from the parent
+            // constructor and checking whether it's the same as the subclass metadata below. We can't use
+            // `hasOwnProperty` here because it doesn't work correctly in IE10 for static fields that are
+            // defined by TS. See https://github.com/angular/angular/pull/28439#issuecomment-459349218.
+            var parentPrototype = clazz.prototype ? Object.getPrototypeOf(clazz.prototype) : null;
+            var parentConstructor = parentPrototype && parentPrototype.constructor;
+            if (decorators !== null) {
+                if (clazz.decorators !== undefined &&
+                    (!parentConstructor || parentConstructor.decorators !== clazz.decorators)) {
+                    (_a = clazz.decorators).push.apply(_a, __spread(decorators));
+                }
+                else {
+                    clazz.decorators = decorators;
+                }
+            }
+            if (ctorParameters !== null) {
+                // Rather than merging, clobber the existing parameters. If other projects exist which use
+                // tsickle-style annotations and reflect over them in the same way, this could cause issues,
+                // but that is vanishingly unlikely.
+                clazz.ctorParameters = ctorParameters;
+            }
+            if (propDecorators !== null) {
+                // The property decorator objects are merged as it is possible different fields have different
+                // decorator types. Decorators on individual fields are not merged, as it's also incredibly
+                // unlikely that a field will be decorated both with an Angular decorator and a non-Angular
+                // decorator that's also been downleveled.
+                if (clazz.propDecorators !== undefined &&
+                    (!parentConstructor || parentConstructor.propDecorators !== clazz.propDecorators)) {
+                    clazz.propDecorators = __assign(__assign({}, clazz.propDecorators), propDecorators);
+                }
+                else {
+                    clazz.propDecorators = propDecorators;
+                }
+            }
+        });
+    }
+
+    /**
+     * @license
+     * Copyright Google Inc. All Rights Reserved.
+     *
+     * Use of this source code is governed by an MIT-style license that can be
+     * found in the LICENSE file at https://angular.io/license
+     */
+    /**
+     * Bindings for pure functions are stored after regular bindings.
+     *
+     * |-------decls------|---------vars---------|                 |----- hostVars (dir1) ------|
+     * ------------------------------------------------------------------------------------------
+     * | nodes/refs/pipes | bindings | fn slots  | injector | dir1 | host bindings | host slots |
+    

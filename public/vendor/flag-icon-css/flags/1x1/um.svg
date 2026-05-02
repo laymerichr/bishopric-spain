@@ -1,0 +1,105 @@
+iew, element, propName, tNode) {
+    // The property is considered valid if the element matches the schema, it exists on the element
+    // or it is synthetic, and we are in a browser context (web worker nodes should be skipped).
+    if (matchingSchemas(tView, lView, tNode.tagName) || propName in element ||
+        isAnimationProp(propName)) {
+        return true;
+    }
+    // Note: `typeof Node` returns 'function' in most browsers, but on IE it is 'object' so we
+    // need to account for both here, while being careful for `typeof null` also returning 'object'.
+    return typeof Node === 'undefined' || Node === null || !(element instanceof Node);
+}
+/**
+ * @param {?} tView
+ * @param {?} lView
+ * @param {?} tagName
+ * @return {?}
+ */
+function matchingSchemas(tView, lView, tagName) {
+    /** @type {?} */
+    const schemas = tView.schemas;
+    if (schemas !== null) {
+        for (let i = 0; i < schemas.length; i++) {
+            /** @type {?} */
+            const schema = schemas[i];
+            if (schema === NO_ERRORS_SCHEMA ||
+                schema === CUSTOM_ELEMENTS_SCHEMA && tagName && tagName.indexOf('-') > -1) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+/**
+ * Logs a warning that a property is not supported on an element.
+ * @param {?} propName Name of the invalid property.
+ * @param {?} tNode Node on which we encountered the property.
+ * @return {?}
+ */
+function warnAboutUnknownProperty(propName, tNode) {
+    console.warn(`Can't bind to '${propName}' since it isn't a known property of '${tNode.tagName}'.`);
+}
+/**
+ * Instantiate a root component.
+ * @template T
+ * @param {?} tView
+ * @param {?} lView
+ * @param {?} def
+ * @return {?}
+ */
+function instantiateRootComponent(tView, lView, def) {
+    /** @type {?} */
+    const rootTNode = getPreviousOrParentTNode();
+    if (tView.firstCreatePass) {
+        if (def.providersResolver)
+            def.providersResolver(def);
+        generateExpandoInstructionBlock(tView, rootTNode, 1);
+        baseResolveDirective(tView, lView, def);
+    }
+    /** @type {?} */
+    const directive = getNodeInjectable(lView, tView, lView.length - 1, (/** @type {?} */ (rootTNode)));
+    attachPatchData(directive, lView);
+    /** @type {?} */
+    const native = getNativeByTNode(rootTNode, lView);
+    if (native) {
+        attachPatchData(native, lView);
+    }
+    return directive;
+}
+/**
+ * Resolve the matched directives on a node.
+ * @param {?} tView
+ * @param {?} lView
+ * @param {?} tNode
+ * @param {?} localRefs
+ * @return {?}
+ */
+function resolveDirectives(tView, lView, tNode, localRefs) {
+    // Please make sure to have explicit type for `exportsMap`. Inferred type triggers bug in
+    // tsickle.
+    ngDevMode && assertFirstCreatePass(tView);
+    /** @type {?} */
+    let hasDirectives = false;
+    if (getBindingsEnabled()) {
+        /** @type {?} */
+        const directiveDefs = findDirectiveDefMatches(tView, lView, tNode);
+        /** @type {?} */
+        const exportsMap = localRefs === null ? null : { '': -1 };
+        if (directiveDefs !== null) {
+            /** @type {?} */
+            let totalDirectiveHostVars = 0;
+            hasDirectives = true;
+            initTNodeFlags(tNode, tView.data.length, directiveDefs.length);
+            // When the same token is provided by several directives on the same node, some rules apply in
+            // the viewEngine:
+            // - viewProviders have priority over providers
+            // - the last directive in NgModule.declarations has priority over the previous one
+            // So to match these rules, the order in which providers are added in the arrays is very
+            // important.
+            for (let i = 0; i < directiveDefs.length; i++) {
+                /** @type {?} */
+                const def = directiveDefs[i];
+                if (def.providersResolver)
+                    def.providersResolver(def);
+            }
+            generateExpandoInstructionBlock(tView,

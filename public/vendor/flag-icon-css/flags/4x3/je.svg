@@ -1,0 +1,122 @@
+) { return getLContainerActiveIndex(this._raw_lContainer); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LContainerDebug.prototype, "hasTransplantedViews", {
+        get: function () {
+            return (this._raw_lContainer[ACTIVE_INDEX] & 1 /* HAS_TRANSPLANTED_VIEWS */) ===
+                1 /* HAS_TRANSPLANTED_VIEWS */;
+        },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LContainerDebug.prototype, "views", {
+        get: function () {
+            return this._raw_lContainer.slice(CONTAINER_HEADER_OFFSET)
+                .map(toDebug);
+        },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LContainerDebug.prototype, "parent", {
+        get: function () { return toDebug(this._raw_lContainer[PARENT]); },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LContainerDebug.prototype, "movedViews", {
+        get: function () { return this._raw_lContainer[MOVED_VIEWS]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LContainerDebug.prototype, "host", {
+        get: function () { return this._raw_lContainer[HOST]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LContainerDebug.prototype, "native", {
+        get: function () { return this._raw_lContainer[NATIVE]; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(LContainerDebug.prototype, "next", {
+        get: function () { return toDebug(this._raw_lContainer[NEXT]); },
+        enumerable: true,
+        configurable: true
+    });
+    return LContainerDebug;
+}());
+/**
+ * Return an `LView` value if found.
+ *
+ * @param value `LView` if any
+ */
+function readLViewValue(value) {
+    while (Array.isArray(value)) {
+        // This check is not quite right, as it does not take into account `StylingContext`
+        // This is why it is in debug, not in util.ts
+        if (value.length >= HEADER_OFFSET - 1)
+            return value;
+        value = value[HOST];
+    }
+    return null;
+}
+var I18NDebugItem = /** @class */ (function () {
+    function I18NDebugItem(__raw_opCode, _lView, nodeIndex, type) {
+        this.__raw_opCode = __raw_opCode;
+        this._lView = _lView;
+        this.nodeIndex = nodeIndex;
+        this.type = type;
+    }
+    Object.defineProperty(I18NDebugItem.prototype, "tNode", {
+        get: function () { return getTNode(this._lView[TVIEW], this.nodeIndex); },
+        enumerable: true,
+        configurable: true
+    });
+    return I18NDebugItem;
+}());
+/**
+ * Turns a list of "Create" & "Update" OpCodes into a human-readable list of operations for
+ * debugging purposes.
+ * @param mutateOpCodes mutation opCodes to read
+ * @param updateOpCodes update opCodes to read
+ * @param icus list of ICU expressions
+ * @param lView The view the opCodes are acting on
+ */
+function attachI18nOpCodesDebug(mutateOpCodes, updateOpCodes, icus, lView) {
+    attachDebugObject(mutateOpCodes, new I18nMutateOpCodesDebug(mutateOpCodes, lView));
+    attachDebugObject(updateOpCodes, new I18nUpdateOpCodesDebug(updateOpCodes, icus, lView));
+    if (icus) {
+        icus.forEach(function (icu) {
+            icu.create.forEach(function (icuCase) { attachDebugObject(icuCase, new I18nMutateOpCodesDebug(icuCase, lView)); });
+            icu.update.forEach(function (icuCase) {
+                attachDebugObject(icuCase, new I18nUpdateOpCodesDebug(icuCase, icus, lView));
+            });
+        });
+    }
+}
+var I18nMutateOpCodesDebug = /** @class */ (function () {
+    function I18nMutateOpCodesDebug(__raw_opCodes, __lView) {
+        this.__raw_opCodes = __raw_opCodes;
+        this.__lView = __lView;
+    }
+    Object.defineProperty(I18nMutateOpCodesDebug.prototype, "operations", {
+        /**
+         * A list of operation information about how the OpCodes will act on the view.
+         */
+        get: function () {
+            var _a = this, __lView = _a.__lView, __raw_opCodes = _a.__raw_opCodes;
+            var results = [];
+            for (var i = 0; i < __raw_opCodes.length; i++) {
+                var opCode = __raw_opCodes[i];
+                var result = void 0;
+                if (typeof opCode === 'string') {
+                    result = {
+                        __raw_opCode: opCode,
+                        type: 'Create Text Node',
+                        nodeIndex: __raw_opCodes[++i],
+                        text: opCode,
+                    };
+                }
+                if (typeof opCode === 'number') {
+                    switch (opCode & 7 /* MASK_OPCODE */) {
+                        case 1 /* Appen

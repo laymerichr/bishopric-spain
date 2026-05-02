@@ -1,0 +1,345 @@
+  if (oldValue !== newValue) {
+                setKey = newKey;
+                setValue = newValue;
+            }
+        }
+        else if (newKey === null || oldKey !== null && oldKey < (/** @type {?} */ (newKey))) {
+            // DELETE: oldKey key is missing or we did not find the oldKey in the newValue
+            // (because the keyValueArray is sorted and `newKey` is found later alphabetically).
+            // `"background" < "color"` so we need to delete `"background"` because it is not found in the
+            // new array.
+            oldIndex += 2;
+            setKey = oldKey;
+        }
+        else {
+            // CREATE: newKey's is earlier alphabetically than oldKey's (or no oldKey) => we have new key.
+            // `"color" > "background"` so we need to add `color` because it is in new array but not in
+            // old array.
+            ngDevMode && assertDefined(newKey, 'Expecting to have a valid key');
+            newIndex += 2;
+            setKey = newKey;
+            setValue = newValue;
+        }
+        if (setKey !== null) {
+            updateStyling(tView, tNode, lView, renderer, setKey, setValue, isClassBased, bindingIndex);
+        }
+        oldKey = oldIndex < oldKeyValueArray.length ? oldKeyValueArray[oldIndex] : null;
+        newKey = newIndex < newKeyValueArray.length ? newKeyValueArray[newIndex] : null;
+    }
+}
+/**
+ * Update a simple (property name) styling.
+ *
+ * This function takes `prop` and updates the DOM to that value. The function takes the binding
+ * value as well as binding priority into consideration to determine which value should be written
+ * to DOM. (For example it may be determined that there is a higher priority overwrite which blocks
+ * the DOM write, or if the value goes to `undefined` a lower priority overwrite may be consulted.)
+ *
+ * @param {?} tView Associated `TView.data` contains the linked list of binding priorities.
+ * @param {?} tNode `TNode` where the binding is located.
+ * @param {?} lView `LView` contains the values associated with other styling binding at this `TNode`.
+ * @param {?} renderer Renderer to use if any updates.
+ * @param {?} prop Either style property name or a class name.
+ * @param {?} value Either style value for `prop` or `true`/`false` if `prop` is class.
+ * @param {?} isClassBased `true` if `class` (`false` if `style`)
+ * @param {?} bindingIndex Binding index of the binding.
+ * @return {?}
+ */
+function updateStyling(tView, tNode, lView, renderer, prop, value, isClassBased, bindingIndex) {
+    if (tNode.type !== 3 /* Element */) {
+        // It is possible to have styling on non-elements (such as ng-container).
+        // This is rare, but it does happen. In such a case, just ignore the binding.
+        return;
+    }
+    /** @type {?} */
+    const tData = tView.data;
+    /** @type {?} */
+    const tRange = (/** @type {?} */ (tData[bindingIndex + 1]));
+    /** @type {?} */
+    const higherPriorityValue = getTStylingRangeNextDuplicate(tRange) ?
+        findStylingValue(tData, tNode, lView, prop, getTStylingRangeNext(tRange), isClassBased) :
+        undefined;
+    if (!isStylingValuePresent(higherPriorityValue)) {
+        // We don't have a next duplicate, or we did not find a duplicate value.
+        if (!isStylingValuePresent(value)) {
+            // We should delete current value or restore to lower priority value.
+            if (getTStylingRangePrevDuplicate(tRange)) {
+                // We have a possible prev duplicate, let's retrieve it.
+                value = findStylingValue(tData, null, lView, prop, bindingIndex, isClassBased);
+            }
+        }
+        /** @type {?} */
+        const rNode = (/** @type {?} */ (getNativeByIndex(getSelectedIndex(), lView)));
+        applyStyling(renderer, isClassBased, rNode, prop, value);
+    }
+}
+/**
+ * Search for styling value with higher priority which is overwriting current value, or a
+ * value of lower priority to which we should fall back if the value is `undefined`.
+ *
+ * When value is being applied at a location, related values need to be consulted.
+ * - If there is a higher priority binding, we should be using that one instead.
+ *   For example `<div  [style]="{color:exp1}" [style.color]="exp2">` change to `exp1`
+ *   requires that we check `exp2` to see if it is set to value other than `undefined`.
+ * - If there is a lower priority binding and we are changing to `undefined`
+ *   For example `<div  [style]="{color:exp1}" [style.color]="exp2">` change to `exp2` to
+ *   `undefined` requires that we check `exp1` (and static values) and use that as new value.
+ *
+ * NOTE: The styling stores two values.
+ * 1. The raw value which came from the application is stored at `index + 0` location. (This value
+ *    is used for dirty checking).
+ * 2. The normalized value (converted to `KeyValueArray` if map and sanitized) is stored at `index +
+ * 1`.
+ *    The advantage of storing the sanitized value is that once the value is written we don't need
+ *    to worry about sanitizing it later or keeping track of the sanitizer.
+ *
+ * @param {?} tData `TData` used for traversing the priority.
+ * @param {?} tNode `TNode` to use for resolving static styling. Also controls search direction.
+ *   - `TNode` search next and quit as soon as `isStylingValuePresent(value)` is true.
+ *      If no value found consult `tNode.residualStyle`/`tNode.residualClass` for default value.
+ *   - `null` search prev and go all the way to end. Return last value where
+ *     `isStylingValuePresent(value)` is true.
+ * @param {?} lView `LView` used for retrieving the actual values.
+ * @param {?} prop Property which we are interested in.
+ * @param {?} index Starting index in the linked list of styling bindings where the search should start.
+ * @param {?} isClassBased `true` if `class` (`false` if `style`)
+ * @return {?}
+ */
+function findStylingValue(tData, tNode, lView, prop, index, isClassBased) {
+    // `TNode` to use for resolving static styling. Also controls search direction.
+    //   - `TNode` search next and quit as soon as `isStylingValuePresent(value)` is true.
+    //      If no value found consult `tNode.residualStyle`/`tNode.residualClass` for default value.
+    //   - `null` search prev and go all the way to end. Return last value where
+    //     `isStylingValuePresent(value)` is true.
+    /** @type {?} */
+    const isPrevDirection = tNode === null;
+    /** @type {?} */
+    let value = undefined;
+    while (index > 0) {
+        /** @type {?} */
+        const rawKey = (/** @type {?} */ (tData[index]));
+        /** @type {?} */
+        const containsStatics = Array.isArray(rawKey);
+        // Unwrap the key if we contain static values.
+        /** @type {?} */
+        const key = containsStatics ? ((/** @type {?} */ (rawKey)))[1] : rawKey;
+        /** @type {?} */
+        const isStylingMap = key === null;
+        /** @type {?} */
+        let valueAtLViewIndex = lView[index + 1];
+        if (valueAtLViewIndex === NO_CHANGE) {
+            // In firstUpdatePass the styling instructions create a linked list of styling.
+            // On subsequent passes it is possible for a styling instruction to try to read a binding
+            // which
+            // has not yet executed. In that case we will find `NO_CHANGE` and we should assume that
+            // we have `undefined` (or empty array in case of styling-map instruction) instead. This
+            // allows the resolution to apply the value (which may later be overwritten when the
+            // binding actually executes.)
+            valueAtLViewIndex = isStylingMap ? EMPTY_ARRAY$3 : undefined;
+        }
+        /** @type {?} */
+        let currentValue = isStylingMap ? keyValueArrayGet(valueAtLViewIndex, prop) :
+            key === prop ? valueAtLViewIndex : undefined;
+        if (containsStatics && !isStylingValuePresent(currentValue)) {
+            currentValue = keyValueArrayGet((/** @type {?} */ (rawKey)), prop);
+        }
+        if (isStylingValuePresent(currentValue)) {
+            value = currentValue;
+            if (isPrevDirection) {
+                return value;
+            }
+        }
+        /** @type {?} */
+        const tRange = (/** @type {?} */ (tData[index + 1]));
+        index = isPrevDirection ? getTStylingRangePrev(tRange) : getTStylingRangeNext(tRange);
+    }
+    if (tNode !== null) {
+        // in case where we are going in next direction AND we did not find anything, we need to
+        // consult residual styling
+        /** @type {?} */
+        let residual = isClassBased ? tNode.residualClasses : tNode.residualStyles;
+        if (residual != null /** OR residual !=== undefined */) {
+            value = keyValueArrayGet((/** @type {?} */ (residual)), prop);
+        }
+    }
+    return value;
+}
+/**
+ * Determines if the binding value should be used (or if the value is 'undefined' and hence priority
+ * resolution should be used.)
+ *
+ * @param {?} value Binding style value.
+ * @return {?}
+ */
+function isStylingValuePresent(value) {
+    // Currently only `undefined` value is considered non-binding. That is `undefined` says I don't
+    // have an opinion as to what this binding should be and you should consult other bindings by
+    // priority to determine the valid value.
+    // This is extracted into a single function so that we have a single place to control this.
+    return value !== undefined;
+}
+/**
+ * Sanitizes or adds suffix to the value.
+ *
+ * If value is `null`/`undefined` no suffix is added
+ * @param {?} value
+ * @param {?} suffixOrSanitizer
+ * @return {?}
+ */
+function normalizeAndApplySuffixOrSanitizer(value, suffixOrSanitizer) {
+    if (value == null /** || value === undefined */) {
+        // do nothing
+    }
+    else if (typeof suffixOrSanitizer === 'function') {
+        // sanitize the value.
+        value = suffixOrSanitizer(value);
+    }
+    else if (typeof suffixOrSanitizer === 'string') {
+        value = value + suffixOrSanitizer;
+    }
+    else if (typeof value === 'object') {
+        value = stringify(unwrapSafeValue(value));
+    }
+    return value;
+}
+/**
+ * Tests if the `TNode` has input shadow.
+ *
+ * An input shadow is when a directive steals (shadows) the input by using `\@Input('style')` or
+ * `\@Input('class')` as input.
+ *
+ * @param {?} tNode `TNode` which we would like to see if it has shadow.
+ * @param {?} isClassBased `true` if `class` (`false` if `style`)
+ * @return {?}
+ */
+function hasStylingInputShadow(tNode, isClassBased) {
+    return (tNode.flags & (isClassBased ? 16 /* hasClassInput */ : 32 /* hasStyleInput */)) !== 0;
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/render3/instructions/text.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * Create static text node
+ *
+ * \@codeGenApi
+ * @param {?} index Index of the node in the data array
+ * @param {?=} value Static string value to write.
+ *
+ * @return {?}
+ */
+function ɵɵtext(index, value = '') {
+    /** @type {?} */
+    const lView = getLView();
+    /** @type {?} */
+    const tView = getTView();
+    /** @type {?} */
+    const adjustedIndex = index + HEADER_OFFSET;
+    ngDevMode && assertEqual(getBindingIndex(), tView.bindingStartIndex, 'text nodes should be created before any bindings');
+    ngDevMode && assertDataInRange(lView, adjustedIndex);
+    /** @type {?} */
+    const tNode = tView.firstCreatePass ?
+        getOrCreateTNode(tView, lView[T_HOST], index, 3 /* Element */, null, null) :
+        (/** @type {?} */ (tView.data[adjustedIndex]));
+    /** @type {?} */
+    const textNative = lView[adjustedIndex] = createTextNode(value, lView[RENDERER]);
+    appendChild(tView, lView, textNative, tNode);
+    // Text nodes are self closing.
+    setPreviousOrParentTNode(tNode, false);
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/render3/instructions/text_interpolation.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ *
+ * Update text content with a lone bound value
+ *
+ * Used when a text node has 1 interpolated value in it, an no additional text
+ * surrounds that interpolated value:
+ *
+ * ```html
+ * <div>{{v0}}</div>
+ * ```
+ *
+ * Its compiled representation is:
+ *
+ * ```ts
+ * ɵɵtextInterpolate(v0);
+ * ```
+ * @see textInterpolateV
+ * \@codeGenApi
+ * @param {?} v0
+ * @return {?} itself, so that it may be chained.
+ */
+function ɵɵtextInterpolate(v0) {
+    ɵɵtextInterpolate1('', v0, '');
+    return ɵɵtextInterpolate;
+}
+/**
+ *
+ * Update text content with single bound value surrounded by other text.
+ *
+ * Used when a text node has 1 interpolated value in it:
+ *
+ * ```html
+ * <div>prefix{{v0}}suffix</div>
+ * ```
+ *
+ * Its compiled representation is:
+ *
+ * ```ts
+ * ɵɵtextInterpolate1('prefix', v0, 'suffix');
+ * ```
+ * @see textInterpolateV
+ * \@codeGenApi
+ * @param {?} prefix
+ * @param {?} v0
+ * @param {?} suffix
+ * @return {?} itself, so that it may be chained.
+ */
+function ɵɵtextInterpolate1(prefix, v0, suffix) {
+    /** @type {?} */
+    const lView = getLView();
+    /** @type {?} */
+    const interpolated = interpolation1(lView, prefix, v0, suffix);
+    if (interpolated !== NO_CHANGE) {
+        textBindingInternal(lView, getSelectedIndex(), (/** @type {?} */ (interpolated)));
+    }
+    return ɵɵtextInterpolate1;
+}
+/**
+ *
+ * Update text content with 2 bound values surrounded by other text.
+ *
+ * Used when a text node has 2 interpolated values in it:
+ *
+ * ```html
+ * <div>prefix{{v0}}-{{v1}}suffix</div>
+ * ```
+ *
+ * Its compiled representation is:
+ *
+ * ```ts
+ * ɵɵtextInterpolate2('prefix', v0, '-', v1, 'suffix');
+ * ```
+ * @see textInterpolateV
+ * \@codeGenApi
+ * @param {?} prefix
+ * @param {?} v0
+ * @param {?} i0
+ * @param {?} v1
+ * @param {?} suffix
+ * @return {?} itself, so that it may be chained.
+ */
+function ɵɵtextInterpolate2(prefix, v0, i0, v1, suffix) {
+    /** @type {?} */
+    const lView = getLView();
+    /** @type {?} */
+    const interpolated = interpolation2(lView, prefix, v0, i0, v1, suffix);
+    if (interpolated !== NO_CHANGE) {
+        textBindingInternal(lView, getSelectedIndex(), (/** @type {?} */ (interpolated)

@@ -1,0 +1,24 @@
+ this.__lView = __lView;
+    }
+    /**
+     * A list of operation information about how the OpCodes will act on the view.
+     * @return {?}
+     */
+    get operations() {
+        const { __lView, __raw_opCodes } = this;
+        /** @type {?} */
+        const results = [];
+        for (let i = 0; i < __raw_opCodes.length; i++) {
+            /** @type {?} */
+            const opCode = __raw_opCodes[i];
+            /** @type {?} */
+            let result;
+            if (typeof opCode === 'string') {
+                result = {
+                    __raw_opCode: opCode,
+                    type: 'Create Text Node',
+                    nodeIndex: __raw_opCodes[++i],
+                    text: opCode,
+                };
+            }
+            if (typeof opCode === 'number

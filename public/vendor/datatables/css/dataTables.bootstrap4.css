@@ -1,0 +1,119 @@
+var preStmts = [];
+            if (!this.component.isHost && o.findReadVarNames(updateStmts).has(COMP_VAR.name)) {
+                preStmts.push(COMP_VAR.set(VIEW_VAR.prop('component')).toDeclStmt(this.compType));
+            }
+            updateFn = o.fn([
+                new o.FnParam(CHECK_VAR.name, o.INFERRED_TYPE),
+                new o.FnParam(VIEW_VAR.name, o.INFERRED_TYPE)
+            ], __spread(preStmts, updateStmts), o.INFERRED_TYPE);
+        }
+        else {
+            updateFn = o.NULL_EXPR;
+        }
+        return updateFn;
+    };
+    ViewBuilder.prototype.visitNgContent = function (ast, context) {
+        // ngContentDef(ngContentIndex: number, index: number): NodeDef;
+        this.nodes.push(function () { return ({
+            sourceSpan: ast.sourceSpan,
+            nodeFlags: 8 /* TypeNgContent */,
+            nodeDef: o.importExpr(Identifiers.ngContentDef).callFn([
+                o.literal(ast.ngContentIndex), o.literal(ast.index)
+            ])
+        }); });
+    };
+    ViewBuilder.prototype.visitText = function (ast, context) {
+        // Static text nodes have no check function
+        var checkIndex = -1;
+        this.nodes.push(function () { return ({
+            sourceSpan: ast.sourceSpan,
+            nodeFlags: 2 /* TypeText */,
+            nodeDef: o.importExpr(Identifiers.textDef).callFn([
+                o.literal(checkIndex),
+                o.literal(ast.ngContentIndex),
+                o.literalArr([o.literal(ast.value)]),
+            ])
+        }); });
+    };
+    ViewBuilder.prototype.visitBoundText = function (ast, context) {
+        var _this = this;
+        var nodeIndex = this.nodes.length;
+        // reserve the space in the nodeDefs array
+        this.nodes.push(null);
+        var astWithSource = ast.value;
+        var inter = astWithSource.ast;
+        var updateRendererExpressions = inter.expressions.map(function (expr, bindingIndex) { return _this._preprocessUpdateExpression({ nodeIndex: nodeIndex, bindingIndex: bindingIndex, sourceSpan: ast.sourceSpan, context: COMP_VAR, value: expr }); });
+        // Check index is the same as the node index during compilation
+        // They might only differ at runtime
+        var checkIndex = nodeIndex;
+        this.nodes[nodeIndex] = function () { return ({
+            sourceSpan: ast.sourceSpan,
+            nodeFlags: 2 /* TypeText */,
+            nodeDef: o.importExpr(Identifiers.textDef).callFn([
+                o.literal(checkIndex),
+                o.literal(ast.ngContentIndex),
+                o.literalArr(inter.strings.map(function (s) { return o.literal(s); })),
+            ]),
+            updateRenderer: updateRendererExpressions
+        }); };
+    };
+    ViewBuilder.prototype.visitEmbeddedTemplate = function (ast, context) {
+        var _this = this;
+        var nodeIndex = this.nodes.length;
+        // reserve the space in the nodeDefs array
+        this.nodes.push(null);
+        var _a = this._visitElementOrTemplate(nodeIndex, ast), flags = _a.flags, queryMatchesExpr = _a.queryMatchesExpr, hostEvents = _a.hostEvents;
+        var childVisitor = this.viewBuilderFactory(this);
+        this.children.push(childVisitor);
+        childVisitor.visitAll(ast.variables, ast.children);
+        var childCount = this.nodes.length - nodeIndex - 1;
+        // anchorDef(
+        //   flags: NodeFlags, matchedQueries: [string, QueryValueType][], ngContentIndex: number,
+        //   childCount: number, handleEventFn?: ElementHandleEventFn, templateFactory?:
+        //   ViewDefinitionFactory): NodeDef;
+        this.nodes[nodeIndex] = function () { return ({
+            sourceSpan: ast.sourceSpan,
+            nodeFlags: 1 /* TypeElement */ | flags,
+            nodeDef: o.importExpr(Identifiers.anchorDef).callFn([
+                o.literal(flags),
+                queryMatchesExpr,
+                o.literal(ast.ngContentIndex),
+                o.literal(childCount),
+                _this._createElementHandleEventFn(nodeIndex, hostEvents),
+                o.variable(childVisitor.viewName),
+            ])
+        }); };
+    };
+    ViewBuilder.prototype.visitElement = function (ast, context) {
+        var _this = this;
+        var nodeIndex = this.nodes.length;
+        // reserve the space in the nodeDefs array so we can add children
+        this.nodes.push(null);
+        // Using a null element name creates an anchor.
+        var elName = isNgContainer(ast.name) ? null : ast.name;
+        var _a = this._visitElementOrTemplate(nodeIndex, ast), flags = _a.flags, usedEvents = _a.usedEvents, queryMatchesExpr = _a.queryMatchesExpr, dirHostBindings = _a.hostBindings, hostEvents = _a.hostEvents;
+        var inputDefs = [];
+        var updateRendererExpressions = [];
+        var outputDefs = [];
+        if (elName) {
+            var hostBindings = ast.inputs
+                .map(function (inputAst) { return ({
+                context: COMP_VAR,
+                inputAst: inputAst,
+                dirAst: null,
+            }); })
+                .concat(dirHostBindings);
+            if (hostBindings.length) {
+                updateRendererExpressions =
+                    hostBindings.map(function (hostBinding, bindingIndex) { return _this._preprocessUpdateExpression({
+                        context: hostBinding.context,
+                        nodeIndex: nodeIndex,
+                        bindingIndex: bindingIndex,
+                        sourceSpan: hostBinding.inputAst.sourceSpan,
+                        value: hostBinding.inputAst.value
+                    }); });
+                inputDefs = hostBindings.map(function (hostBinding) { return elementBindingDef(hostBinding.inputAst, hostBinding.dirAst); });
+            }
+            outputDefs = usedEvents.map(function (_a) {
+                var _b = __read(_a, 2), target = _b[0], eventName = _b[1];
+                return o.literalArr([o.literal(target), o.literal

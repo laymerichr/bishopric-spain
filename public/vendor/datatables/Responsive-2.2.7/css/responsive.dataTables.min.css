@@ -1,0 +1,96 @@
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+(function (factory) {
+    if (typeof module === "object" && typeof module.exports === "object") {
+        var v = factory(require, exports);
+        if (v !== undefined) module.exports = v;
+    }
+    else if (typeof define === "function" && define.amd) {
+        define("@angular/compiler/src/ml_parser/ast", ["require", "exports", "tslib", "@angular/compiler/src/ast_path"], factory);
+    }
+})(function (require, exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    var tslib_1 = require("tslib");
+    var ast_path_1 = require("@angular/compiler/src/ast_path");
+    var NodeWithI18n = /** @class */ (function () {
+        function NodeWithI18n(sourceSpan, i18n) {
+            this.sourceSpan = sourceSpan;
+            this.i18n = i18n;
+        }
+        return NodeWithI18n;
+    }());
+    exports.NodeWithI18n = NodeWithI18n;
+    var Text = /** @class */ (function (_super) {
+        tslib_1.__extends(Text, _super);
+        function Text(value, sourceSpan, i18n) {
+            var _this = _super.call(this, sourceSpan, i18n) || this;
+            _this.value = value;
+            return _this;
+        }
+        Text.prototype.visit = function (visitor, context) { return visitor.visitText(this, context); };
+        return Text;
+    }(NodeWithI18n));
+    exports.Text = Text;
+    var Expansion = /** @class */ (function (_super) {
+        tslib_1.__extends(Expansion, _super);
+        function Expansion(switchValue, type, cases, sourceSpan, switchValueSourceSpan, i18n) {
+            var _this = _super.call(this, sourceSpan, i18n) || this;
+            _this.switchValue = switchValue;
+            _this.type = type;
+            _this.cases = cases;
+            _this.switchValueSourceSpan = switchValueSourceSpan;
+            return _this;
+        }
+        Expansion.prototype.visit = function (visitor, context) { return visitor.visitExpansion(this, context); };
+        return Expansion;
+    }(NodeWithI18n));
+    exports.Expansion = Expansion;
+    var ExpansionCase = /** @class */ (function () {
+        function ExpansionCase(value, expression, sourceSpan, valueSourceSpan, expSourceSpan) {
+            this.value = value;
+            this.expression = expression;
+            this.sourceSpan = sourceSpan;
+            this.valueSourceSpan = valueSourceSpan;
+            this.expSourceSpan = expSourceSpan;
+        }
+        ExpansionCase.prototype.visit = function (visitor, context) { return visitor.visitExpansionCase(this, context); };
+        return ExpansionCase;
+    }());
+    exports.ExpansionCase = ExpansionCase;
+    var Attribute = /** @class */ (function (_super) {
+        tslib_1.__extends(Attribute, _super);
+        function Attribute(name, value, sourceSpan, valueSpan, i18n) {
+            var _this = _super.call(this, sourceSpan, i18n) || this;
+            _this.name = name;
+            _this.value = value;
+            _this.valueSpan = valueSpan;
+            return _this;
+        }
+        Attribute.prototype.visit = function (visitor, context) { return visitor.visitAttribute(this, context); };
+        return Attribute;
+    }(NodeWithI18n));
+    exports.Attribute = Attribute;
+    var Element = /** @class */ (function (_super) {
+        tslib_1.__extends(Element, _super);
+        function Element(name, attrs, children, sourceSpan, startSourceSpan, endSourceSpan, i18n) {
+            if (startSourceSpan === void 0) { startSourceSpan = null; }
+            if (endSourceSpan === void 0) { endSourceSpan = null; }
+            var _this = _super.call(this, sourceSpan, i18n) || this;
+            _this.name = name;
+            _this.attrs = attrs;
+            _this.children = children;
+            _this.startSourceSpan = startSourceSpan;
+            _this.endSourceSpan = endSourceSpan;
+            return _this;
+        }
+        Element.prototype.visit = function (visitor, context) { return visitor.visitElement(this, context); };
+        return Element;
+    }(NodeWithI18n));
+    exports.Element = Element;
+    var Comment = /** @class */ (functio

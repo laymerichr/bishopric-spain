@@ -1,0 +1,44 @@
+ENDERER];
+    attrName = normalizeDebugBindingName(attrName);
+    var debugValue = normalizeDebugBindingValue(value);
+    if (type === 3 /* Element */) {
+        if (value == null) {
+            isProceduralRenderer(renderer) ? renderer.removeAttribute(element, attrName) :
+                element.removeAttribute(attrName);
+        }
+        else {
+            isProceduralRenderer(renderer) ?
+                renderer.setAttribute(element, attrName, debugValue) :
+                element.setAttribute(attrName, debugValue);
+        }
+    }
+    else {
+        var textContent = "bindings=" + JSON.stringify((_a = {}, _a[attrName] = debugValue, _a), null, 2);
+        if (isProceduralRenderer(renderer)) {
+            renderer.setValue(element, textContent);
+        }
+        else {
+            element.textContent = textContent;
+        }
+    }
+}
+function setNgReflectProperties(lView, element, type, dataValue, value) {
+    if (type === 3 /* Element */ || type === 0 /* Container */) {
+        /**
+         * dataValue is an array containing runtime input or output names for the directives:
+         * i+0: directive instance index
+         * i+1: privateName
+         *
+         * e.g. [0, 'change', 'change-minified']
+         * we want to set the reflected property with the privateName: dataValue[i+1]
+         */
+        for (var i = 0; i < dataValue.length; i += 2) {
+            setNgReflectProperty(lView, element, type, dataValue[i + 1], value);
+        }
+    }
+}
+function validateProperty(tView, lView, element, propName, tNode) {
+    // The property is considered valid if the element matches the schema, it exists on the element
+    // or it is synthetic, and we are in a browser context (web worker nodes should be skipped).
+    if (matchingSchemas(tView, lView, tNode.tagName) || propName in element ||
+ 

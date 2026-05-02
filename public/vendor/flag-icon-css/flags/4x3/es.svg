@@ -1,0 +1,1577 @@
+thBinding(view, nodeIndex) {
+    for (let i = nodeIndex; i < view.def.nodes.length; i++) {
+        /** @type {?} */
+        const nodeDef = view.def.nodes[i];
+        if ((nodeDef.flags & 3 /* CatRenderNode */) && nodeDef.bindings && nodeDef.bindings.length) {
+            return i;
+        }
+    }
+    return null;
+}
+class DebugContext_ {
+    /**
+     * @param {?} view
+     * @param {?} nodeIndex
+     */
+    constructor(view, nodeIndex) {
+        this.view = view;
+        this.nodeIndex = nodeIndex;
+        if (nodeIndex == null) {
+            this.nodeIndex = nodeIndex = 0;
+        }
+        this.nodeDef = view.def.nodes[nodeIndex];
+        /** @type {?} */
+        let elDef = this.nodeDef;
+        /** @type {?} */
+        let elView = view;
+        while (elDef && (elDef.flags & 1 /* TypeElement */) === 0) {
+            elDef = (/** @type {?} */ (elDef.parent));
+        }
+        if (!elDef) {
+            while (!elDef && elView) {
+                elDef = (/** @type {?} */ (viewParentEl(elView)));
+                elView = (/** @type {?} */ (elView.parent));
+            }
+        }
+        this.elDef = elDef;
+        this.elView = elView;
+    }
+    /**
+     * @private
+     * @return {?}
+     */
+    get elOrCompView() {
+        // Has to be done lazily as we use the DebugContext also during creation of elements...
+        return asElementData(this.elView, this.elDef.nodeIndex).componentView || this.view;
+    }
+    /**
+     * @return {?}
+     */
+    get injector() { return createInjector$1(this.elView, this.elDef); }
+    /**
+     * @return {?}
+     */
+    get component() { return this.elOrCompView.component; }
+    /**
+     * @return {?}
+     */
+    get context() { return this.elOrCompView.context; }
+    /**
+     * @return {?}
+     */
+    get providerTokens() {
+        /** @type {?} */
+        const tokens = [];
+        if (this.elDef) {
+            for (let i = this.elDef.nodeIndex + 1; i <= this.elDef.nodeIndex + this.elDef.childCount; i++) {
+                /** @type {?} */
+                const childDef = this.elView.def.nodes[i];
+                if (childDef.flags & 20224 /* CatProvider */) {
+                    tokens.push((/** @type {?} */ (childDef.provider)).token);
+                }
+                i += childDef.childCount;
+            }
+        }
+        return tokens;
+    }
+    /**
+     * @return {?}
+     */
+    get references() {
+        /** @type {?} */
+        const references = {};
+        if (this.elDef) {
+            collectReferences(this.elView, this.elDef, references);
+            for (let i = this.elDef.nodeIndex + 1; i <= this.elDef.nodeIndex + this.elDef.childCount; i++) {
+                /** @type {?} */
+                const childDef = this.elView.def.nodes[i];
+                if (childDef.flags & 20224 /* CatProvider */) {
+                    collectReferences(this.elView, childDef, references);
+                }
+                i += childDef.childCount;
+            }
+        }
+        return references;
+    }
+    /**
+     * @return {?}
+     */
+    get componentRenderElement() {
+        /** @type {?} */
+        const elData = findHostElement(this.elOrCompView);
+        return elData ? elData.renderElement : undefined;
+    }
+    /**
+     * @return {?}
+     */
+    get renderNode() {
+        return this.nodeDef.flags & 2 /* TypeText */ ? renderNode(this.view, this.nodeDef) :
+            renderNode(this.elView, this.elDef);
+    }
+    /**
+     * @param {?} console
+     * @param {...?} values
+     * @return {?}
+     */
+    logError(console, ...values) {
+        /** @type {?} */
+        let logViewDef;
+        /** @type {?} */
+        let logNodeIndex;
+        if (this.nodeDef.flags & 2 /* TypeText */) {
+            logViewDef = this.view.def;
+            logNodeIndex = this.nodeDef.nodeIndex;
+        }
+        else {
+            logViewDef = this.elView.def;
+            logNodeIndex = this.elDef.nodeIndex;
+        }
+        // Note: we only generate a log function for text and element nodes
+        // to make the generated code as small as possible.
+        /** @type {?} */
+        const renderNodeIndex = getRenderNodeIndex(logViewDef, logNodeIndex);
+        /** @type {?} */
+        let currRenderNodeIndex = -1;
+        /** @type {?} */
+        let nodeLogger = (/**
+         * @return {?}
+         */
+        () => {
+            currRenderNodeIndex++;
+            if (currRenderNodeIndex === renderNodeIndex) {
+                return console.error.bind(console, ...values);
+            }
+            else {
+                return NOOP;
+            }
+        });
+        (/** @type {?} */ (logViewDef.factory))(nodeLogger);
+        if (currRenderNodeIndex < renderNodeIndex) {
+            console.error('Illegal state: the ViewDefinitionFactory did not call the logger!');
+            ((/** @type {?} */ (console.error)))(...values);
+        }
+    }
+}
+if (false) {
+    /**
+     * @type {?}
+     * @private
+     */
+    DebugContext_.prototype.nodeDef;
+    /**
+     * @type {?}
+     * @private
+     */
+    DebugContext_.prototype.elView;
+    /**
+     * @type {?}
+     * @private
+     */
+    DebugContext_.prototype.elDef;
+    /** @type {?} */
+    DebugContext_.prototype.view;
+    /** @type {?} */
+    DebugContext_.prototype.nodeIndex;
+}
+/**
+ * @param {?} viewDef
+ * @param {?} nodeIndex
+ * @return {?}
+ */
+function getRenderNodeIndex(viewDef, nodeIndex) {
+    /** @type {?} */
+    let renderNodeIndex = -1;
+    for (let i = 0; i <= nodeIndex; i++) {
+        /** @type {?} */
+        const nodeDef = viewDef.nodes[i];
+        if (nodeDef.flags & 3 /* CatRenderNode */) {
+            renderNodeIndex++;
+        }
+    }
+    return renderNodeIndex;
+}
+/**
+ * @param {?} view
+ * @return {?}
+ */
+function findHostElement(view) {
+    while (view && !isComponentView(view)) {
+        view = (/** @type {?} */ (view.parent));
+    }
+    if (view.parent) {
+        return asElementData(view.parent, (/** @type {?} */ (viewParentEl(view))).nodeIndex);
+    }
+    return null;
+}
+/**
+ * @param {?} view
+ * @param {?} nodeDef
+ * @param {?} references
+ * @return {?}
+ */
+function collectReferences(view, nodeDef, references) {
+    for (let refName in nodeDef.references) {
+        references[refName] = getQueryValue(view, nodeDef, nodeDef.references[refName]);
+    }
+}
+/**
+ * @param {?} action
+ * @param {?} fn
+ * @param {?} self
+ * @param {?} args
+ * @return {?}
+ */
+function callWithDebugContext(action, fn, self, args) {
+    /** @type {?} */
+    const oldAction = _currentAction;
+    /** @type {?} */
+    const oldView = _currentView;
+    /** @type {?} */
+    const oldNodeIndex = _currentNodeIndex;
+    try {
+        _currentAction = action;
+        /** @type {?} */
+        const result = fn.apply(self, args);
+        _currentView = oldView;
+        _currentNodeIndex = oldNodeIndex;
+        _currentAction = oldAction;
+        return result;
+    }
+    catch (e) {
+        if (isViewDebugError(e) || !_currentView) {
+            throw e;
+        }
+        throw viewWrappedDebugError(e, (/** @type {?} */ (getCurrentDebugContext())));
+    }
+}
+/**
+ * @return {?}
+ */
+function getCurrentDebugContext() {
+    return _currentView ? new DebugContext_(_currentView, _currentNodeIndex) : null;
+}
+class DebugRendererFactory2 {
+    /**
+     * @param {?} delegate
+     */
+    constructor(delegate) {
+        this.delegate = delegate;
+    }
+    /**
+     * @param {?} element
+     * @param {?} renderData
+     * @return {?}
+     */
+    createRenderer(element, renderData) {
+        return new DebugRenderer2(this.delegate.createRenderer(element, renderData));
+    }
+    /**
+     * @return {?}
+     */
+    begin() {
+        if (this.delegate.begin) {
+            this.delegate.begin();
+        }
+    }
+    /**
+     * @return {?}
+     */
+    end() {
+        if (this.delegate.end) {
+            this.delegate.end();
+        }
+    }
+    /**
+     * @return {?}
+     */
+    whenRenderingDone() {
+        if (this.delegate.whenRenderingDone) {
+            return this.delegate.whenRenderingDone();
+        }
+        return Promise.resolve(null);
+    }
+}
+if (false) {
+    /**
+     * @type {?}
+     * @private
+     */
+    DebugRendererFactory2.prototype.delegate;
+}
+class DebugRenderer2 {
+    /**
+     * @param {?} delegate
+     */
+    constructor(delegate) {
+        this.delegate = delegate;
+        /**
+         * Factory function used to create a `DebugContext` when a node is created.
+         *
+         * The `DebugContext` allows to retrieve information about the nodes that are useful in tests.
+         *
+         * The factory is configurable so that the `DebugRenderer2` could instantiate either a View Engine
+         * or a Render context.
+         */
+        this.debugContextFactory = getCurrentDebugContext;
+        this.data = this.delegate.data;
+    }
+    /**
+     * @private
+     * @param {?} nativeElement
+     * @return {?}
+     */
+    createDebugContext(nativeElement) { return this.debugContextFactory(nativeElement); }
+    /**
+     * @param {?} node
+     * @return {?}
+     */
+    destroyNode(node) {
+        /** @type {?} */
+        const debugNode = (/** @type {?} */ (getDebugNode$1(node)));
+        removeDebugNodeFromIndex(debugNode);
+        if (debugNode instanceof DebugNode__PRE_R3__) {
+            debugNode.listeners.length = 0;
+        }
+        if (this.delegate.destroyNode) {
+            this.delegate.destroyNode(node);
+        }
+    }
+    /**
+     * @return {?}
+     */
+    destroy() { this.delegate.destroy(); }
+    /**
+     * @param {?} name
+     * @param {?=} namespace
+     * @return {?}
+     */
+    createElement(name, namespace) {
+        /** @type {?} */
+        const el = this.delegate.createElement(name, namespace);
+        /** @type {?} */
+        const debugCtx = this.createDebugContext(el);
+        if (debugCtx) {
+            /** @type {?} */
+            const debugEl = new DebugElement__PRE_R3__(el, null, debugCtx);
+            ((/** @type {?} */ (debugEl))).name = name;
+            indexDebugNode(debugEl);
+        }
+        return el;
+    }
+    /**
+     * @param {?} value
+     * @return {?}
+     */
+    createComment(value) {
+        /** @type {?} */
+        const comment = this.delegate.createComment(value);
+        /** @type {?} */
+        const debugCtx = this.createDebugContext(comment);
+        if (debugCtx) {
+            indexDebugNode(new DebugNode__PRE_R3__(comment, null, debugCtx));
+        }
+        return comment;
+    }
+    /**
+     * @param {?} value
+     * @return {?}
+     */
+    createText(value) {
+        /** @type {?} */
+        const text = this.delegate.createText(value);
+        /** @type {?} */
+        const debugCtx = this.createDebugContext(text);
+        if (debugCtx) {
+            indexDebugNode(new DebugNode__PRE_R3__(text, null, debugCtx));
+        }
+        return text;
+    }
+    /**
+     * @param {?} parent
+     * @param {?} newChild
+     * @return {?}
+     */
+    appendChild(parent, newChild) {
+        /** @type {?} */
+        const debugEl = getDebugNode$1(parent);
+        /** @type {?} */
+        const debugChildEl = getDebugNode$1(newChild);
+        if (debugEl && debugChildEl && debugEl instanceof DebugElement__PRE_R3__) {
+            debugEl.addChild(debugChildEl);
+        }
+        this.delegate.appendChild(parent, newChild);
+    }
+    /**
+     * @param {?} parent
+     * @param {?} newChild
+     * @param {?} refChild
+     * @return {?}
+     */
+    insertBefore(parent, newChild, refChild) {
+        /** @type {?} */
+        const debugEl = getDebugNode$1(parent);
+        /** @type {?} */
+        const debugChildEl = getDebugNode$1(newChild);
+        /** @type {?} */
+        const debugRefEl = (/** @type {?} */ (getDebugNode$1(refChild)));
+        if (debugEl && debugChildEl && debugEl instanceof DebugElement__PRE_R3__) {
+            debugEl.insertBefore(debugRefEl, debugChildEl);
+        }
+        this.delegate.insertBefore(parent, newChild, refChild);
+    }
+    /**
+     * @param {?} parent
+     * @param {?} oldChild
+     * @return {?}
+     */
+    removeChild(parent, oldChild) {
+        /** @type {?} */
+        const debugEl = getDebugNode$1(parent);
+        /** @type {?} */
+        const debugChildEl = getDebugNode$1(oldChild);
+        if (debugEl && debugChildEl && debugEl instanceof DebugElement__PRE_R3__) {
+            debugEl.removeChild(debugChildEl);
+        }
+        this.delegate.removeChild(parent, oldChild);
+    }
+    /**
+     * @param {?} selectorOrNode
+     * @param {?=} preserveContent
+     * @return {?}
+     */
+    selectRootElement(selectorOrNode, preserveContent) {
+        /** @type {?} */
+        const el = this.delegate.selectRootElement(selectorOrNode, preserveContent);
+        /** @type {?} */
+        const debugCtx = getCurrentDebugContext();
+        if (debugCtx) {
+            indexDebugNode(new DebugElement__PRE_R3__(el, null, debugCtx));
+        }
+        return el;
+    }
+    /**
+     * @param {?} el
+     * @param {?} name
+     * @param {?} value
+     * @param {?=} namespace
+     * @return {?}
+     */
+    setAttribute(el, name, value, namespace) {
+        /** @type {?} */
+        const debugEl = getDebugNode$1(el);
+        if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+            /** @type {?} */
+            const fullName = namespace ? namespace + ':' + name : name;
+            debugEl.attributes[fullName] = value;
+        }
+        this.delegate.setAttribute(el, name, value, namespace);
+    }
+    /**
+     * @param {?} el
+     * @param {?} name
+     * @param {?=} namespace
+     * @return {?}
+     */
+    removeAttribute(el, name, namespace) {
+        /** @type {?} */
+        const debugEl = getDebugNode$1(el);
+        if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+            /** @type {?} */
+            const fullName = namespace ? namespace + ':' + name : name;
+            debugEl.attributes[fullName] = null;
+        }
+        this.delegate.removeAttribute(el, name, namespace);
+    }
+    /**
+     * @param {?} el
+     * @param {?} name
+     * @return {?}
+     */
+    addClass(el, name) {
+        /** @type {?} */
+        const debugEl = getDebugNode$1(el);
+        if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+            debugEl.classes[name] = true;
+        }
+        this.delegate.addClass(el, name);
+    }
+    /**
+     * @param {?} el
+     * @param {?} name
+     * @return {?}
+     */
+    removeClass(el, name) {
+        /** @type {?} */
+        const debugEl = getDebugNode$1(el);
+        if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+            debugEl.classes[name] = false;
+        }
+        this.delegate.removeClass(el, name);
+    }
+    /**
+     * @param {?} el
+     * @param {?} style
+     * @param {?} value
+     * @param {?} flags
+     * @return {?}
+     */
+    setStyle(el, style, value, flags) {
+        /** @type {?} */
+        const debugEl = getDebugNode$1(el);
+        if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+            debugEl.styles[style] = value;
+        }
+        this.delegate.setStyle(el, style, value, flags);
+    }
+    /**
+     * @param {?} el
+     * @param {?} style
+     * @param {?} flags
+     * @return {?}
+     */
+    removeStyle(el, style, flags) {
+        /** @type {?} */
+        const debugEl = getDebugNode$1(el);
+        if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+            debugEl.styles[style] = null;
+        }
+        this.delegate.removeStyle(el, style, flags);
+    }
+    /**
+     * @param {?} el
+     * @param {?} name
+     * @param {?} value
+     * @return {?}
+     */
+    setProperty(el, name, value) {
+        /** @type {?} */
+        const debugEl = getDebugNode$1(el);
+        if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+            debugEl.properties[name] = value;
+        }
+        this.delegate.setProperty(el, name, value);
+    }
+    /**
+     * @param {?} target
+     * @param {?} eventName
+     * @param {?} callback
+     * @return {?}
+     */
+    listen(target, eventName, callback) {
+        if (typeof target !== 'string') {
+            /** @type {?} */
+            const debugEl = getDebugNode$1(target);
+            if (debugEl) {
+                debugEl.listeners.push(new DebugEventListener(eventName, callback));
+            }
+        }
+        return this.delegate.listen(target, eventName, callback);
+    }
+    /**
+     * @param {?} node
+     * @return {?}
+     */
+    parentNode(node) { return this.delegate.parentNode(node); }
+    /**
+     * @param {?} node
+     * @return {?}
+     */
+    nextSibling(node) { return this.delegate.nextSibling(node); }
+    /**
+     * @param {?} node
+     * @param {?} value
+     * @return {?}
+     */
+    setValue(node, value) { return this.delegate.setValue(node, value); }
+}
+if (false) {
+    /** @type {?} */
+    DebugRenderer2.prototype.data;
+    /**
+     * Factory function used to create a `DebugContext` when a node is created.
+     *
+     * The `DebugContext` allows to retrieve information about the nodes that are useful in tests.
+     *
+     * The factory is configurable so that the `DebugRenderer2` could instantiate either a View Engine
+     * or a Render context.
+     * @type {?}
+     */
+    DebugRenderer2.prototype.debugContextFactory;
+    /**
+     * @type {?}
+     * @private
+     */
+    DebugRenderer2.prototype.delegate;
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/view/entrypoint.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * @param {?} override
+ * @return {?}
+ */
+function overrideProvider(override) {
+    initServicesIfNeeded();
+    return Services.overrideProvider(override);
+}
+/**
+ * @param {?} comp
+ * @param {?} componentFactory
+ * @return {?}
+ */
+function overrideComponentView(comp, componentFactory) {
+    initServicesIfNeeded();
+    return Services.overrideComponentView(comp, componentFactory);
+}
+/**
+ * @return {?}
+ */
+function clearOverrides() {
+    initServicesIfNeeded();
+    return Services.clearOverrides();
+}
+// Attention: this function is called as top level function.
+// Putting any logic in here will destroy closure tree shaking!
+/**
+ * @param {?} ngModuleType
+ * @param {?} bootstrapComponents
+ * @param {?} defFactory
+ * @return {?}
+ */
+function createNgModuleFactory(ngModuleType, bootstrapComponents, defFactory) {
+    return new NgModuleFactory_(ngModuleType, bootstrapComponents, defFactory);
+}
+/**
+ * @param {?} def
+ * @return {?}
+ */
+function cloneNgModuleDefinition(def) {
+    /** @type {?} */
+    const providers = Array.from(def.providers);
+    /** @type {?} */
+    const modules = Array.from(def.modules);
+    /** @type {?} */
+    const providersByKey = {};
+    for (const key in def.providersByKey) {
+        providersByKey[key] = def.providersByKey[key];
+    }
+    return {
+        factory: def.factory,
+        scope: def.scope, providers, modules, providersByKey,
+    };
+}
+class NgModuleFactory_ extends NgModuleFactory {
+    /**
+     * @param {?} moduleType
+     * @param {?} _bootstrapComponents
+     * @param {?} _ngModuleDefFactory
+     */
+    constructor(moduleType, _bootstrapComponents, _ngModuleDefFactory) {
+        // Attention: this ctor is called as top level function.
+        // Putting any logic in here will destroy closure tree shaking!
+        super();
+        this.moduleType = moduleType;
+        this._bootstrapComponents = _bootstrapComponents;
+        this._ngModuleDefFactory = _ngModuleDefFactory;
+    }
+    /**
+     * @param {?} parentInjector
+     * @return {?}
+     */
+    create(parentInjector) {
+        initServicesIfNeeded();
+        // Clone the NgModuleDefinition so that any tree shakeable provider definition
+        // added to this instance of the NgModuleRef doesn't affect the cached copy.
+        // See https://github.com/angular/angular/issues/25018.
+        /** @type {?} */
+        const def = cloneNgModuleDefinition(resolveDefinition(this._ngModuleDefFactory));
+        return Services.createNgModuleRef(this.moduleType, parentInjector || Injector.NULL, this._bootstrapComponents, def);
+    }
+}
+if (false) {
+    /** @type {?} */
+    NgModuleFactory_.prototype.moduleType;
+    /**
+     * @type {?}
+     * @private
+     */
+    NgModuleFactory_.prototype._bootstrapComponents;
+    /**
+     * @type {?}
+     * @private
+     */
+    NgModuleFactory_.prototype._ngModuleDefFactory;
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/view/index.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/core_private_export.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/core_render3_private_export.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/codegen_private_exports.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/core.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+if (ngDevMode) {
+    // This helper is to give a reasonable error message to people upgrading to v9 that have not yet
+    // installed `@angular/localize` in their app.
+    // tslint:disable-next-line: no-toplevel-property-access
+    _global.$localize = _global.$localize || (/**
+     * @return {?}
+     */
+    function () {
+        throw new Error('It looks like your application or one of its dependencies is using i18n.\n' +
+            'Angular 9 introduced a global `$localize()` function that needs to be loaded.\n' +
+            'Please run `ng add @angular/localize` from the Angular CLI.\n' +
+            '(For non-CLI projects, add `import \'@angular/localize/init\';` to your `polyfills.ts` file.\n' +
+            'For server-side rendering applications add the import to your `main.server.ts` file.)');
+    });
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/public_api.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/index.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+
+/**
+ * Generated bundle index. Do not edit.
+ */
+
+export { ANALYZE_FOR_ENTRY_COMPONENTS, APP_BOOTSTRAP_LISTENER, APP_ID, APP_INITIALIZER, ApplicationInitStatus, ApplicationModule, ApplicationRef, Attribute, COMPILER_OPTIONS, CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, ChangeDetectorRef, Compiler, CompilerFactory, Component, ComponentFactory, ComponentFactoryResolver, ComponentRef, ContentChild, ContentChildren, DEFAULT_CURRENCY_CODE, DebugElement, DebugEventListener, DebugNode$1 as DebugNode, DefaultIterableDiffer, Directive, ElementRef, EmbeddedViewRef, ErrorHandler, EventEmitter, Host, HostBinding, HostListener, INJECTOR, Inject, InjectFlags, Injectable, InjectionToken, Injector, Input, IterableDiffers, KeyValueDiffers, LOCALE_ID$1 as LOCALE_ID, MissingTranslationStrategy, ModuleWithComponentFactories, NO_ERRORS_SCHEMA, NgModule, NgModuleFactory, NgModuleFactoryLoader, NgModuleRef, NgProbeToken, NgZone, Optional, Output, PACKAGE_ROOT_URL, PLATFORM_ID, PLATFORM_INITIALIZER, Pipe, PlatformRef, Query, QueryList, ReflectiveInjector, ReflectiveKey, Renderer2, RendererFactory2, RendererStyleFlags2, ResolvedReflectiveFactory, Sanitizer, SecurityContext, Self, SimpleChange, SkipSelf, SystemJsNgModuleLoader, SystemJsNgModuleLoaderConfig, TRANSLATIONS, TRANSLATIONS_FORMAT, TemplateRef, Testability, TestabilityRegistry, Type, VERSION, Version, ViewChild, ViewChildren, ViewContainerRef, ViewEncapsulation$1 as ViewEncapsulation, ViewRef$1 as ViewRef, WrappedValue, asNativeElements, assertPlatform, createPlatform, createPlatformFactory, defineInjectable, destroyPlatform, enableProdMode, forwardRef, getDebugNode$1 as getDebugNode, getModuleFactory, getPlatform, inject, isDevMode, platformCore, resolveForwardRef, setTestabilityGetter, ALLOW_MULTIPLE_PLATFORMS as …µALLOW_MULTIPLE_PLATFORMS, APP_ID_RANDOM_PROVIDER as …µAPP_ID_RANDOM_PROVIDER, ChangeDetectorStatus as …µChangeDetectorStatus, CodegenComponentFactoryResolver as …µCodegenComponentFactoryResolver, Compiler_compileModuleAndAllComponentsAsync__POST_R3__ as …µCompiler_compileModuleAndAllComponentsAsync__POST_R3__, Compiler_compileModuleAndAllComponentsSync__POST_R3__ as …µCompiler_compileModuleAndAllComponentsSync__POST_R3__, Compiler_compileModuleAsync__POST_R3__ as …µCompiler_compileModuleAsync__POST_R3__, Compiler_compileModuleSync__POST_R3__ as …µCompiler_compileModuleSync__POST_R3__, ComponentFactory as …µComponentFactory, Console as …µConsole, DEFAULT_LOCALE_ID as …µDEFAULT_LOCALE_ID, EMPTY_ARRAY$4 as …µEMPTY_ARRAY, EMPTY_MAP as …µEMPTY_MAP, INJECTOR_IMPL__POST_R3__ as …µINJECTOR_IMPL__POST_R3__, INJECTOR_SCOPE as …µINJECTOR_SCOPE, LifecycleHooksFeature as …µLifecycleHooksFeature, LocaleDataIndex as …µLocaleDataIndex, NG_COMP_DEF as …µNG_COMP_DEF, NG_DIR_DEF as …µNG_DIR_DEF, NG_ELEMENT_ID as …µNG_ELEMENT_ID, NG_INJ_DEF as …µNG_INJ_DEF, NG_MOD_DEF as …µNG_MOD_DEF, NG_PIPE_DEF as …µNG_PIPE_DEF, NG_PROV_DEF as …µNG_PROV_DEF, NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR as …µNOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR, NO_CHANGE as …µNO_CHANGE, NgModuleFactory$1 as …µNgModuleFactory, NoopNgZone as …µNoopNgZone, ReflectionCapabilities as …µReflectionCapabilities, ComponentFactory$1 as …µRender3ComponentFactory, ComponentRef$1 as …µRender3ComponentRef, NgModuleRef$1 as …µRender3NgModuleRef, SWITCH_CHANGE_DETECTOR_REF_FACTORY__POST_R3__ as …µSWITCH_CHANGE_DETECTOR_REF_FACTORY__POST_R3__, SWITCH_COMPILE_COMPONENT__POST_R3__ as …µSWITCH_COMPILE_COMPONENT__POST_R3__, SWITCH_COMPILE_DIRECTIVE__POST_R3__ as …µSWITCH_COMPILE_DIRECTIVE__POST_R3__, SWITCH_COMPILE_INJECTABLE__POST_R3__ as …µSWITCH_COMPILE_INJECTABLE__POST_R3__, SWITCH_COMPILE_NGMODULE__POST_R3__ as …µSWITCH_COMPILE_NGMODULE__POST_R3__, SWITCH_COMPILE_PIPE__POST_R3__ as …µSWITCH_COMPILE_PIPE__POST_R3__, SWITCH_ELEMENT_REF_FACTORY__POST_R3__ as …µSWITCH_ELEMENT_REF_FACTORY__POST_R3__, SWITCH_IVY_ENABLED__POST_R3__ as …µSWITCH_IVY_ENABLED__POST_R3__, SWITCH_RENDERER2_FACTORY__POST_R3__ as …µSWITCH_RENDERER2_FACTORY__POST_R3__, SWITCH_TEMPLATE_REF_FACTORY__POST_R3__ as …µSWITCH_TEMPLATE_REF_FACTORY__POST_R3__, SWITCH_VIEW_CONTAINER_REF_FACTORY__POST_R3__ as …µSWITCH_VIEW_CONTAINER_REF_FACTORY__POST_R3__, _sanitizeHtml as …µ_sanitizeHtml, _sanitizeStyle as …µ_sanitizeStyle, _sanitizeUrl as …µ_sanitizeUrl, allowSanitizationBypassAndThrow as …µallowSanitizationBypassAndThrow, anchorDef as …µand, isForwardRef as …µangular_packages_core_core_a, injectInjectorOnly as …µangular_packages_core_core_b, getLView as …µangular_packages_core_core_ba, getPreviousOrParentTNode as …µangular_packages_core_core_bb, getBindingRoot as …µangular_packages_core_core_bc, nextContextImpl as …µangular_packages_core_core_bd, pureFunction1Internal as …µangular_packages_core_core_bf, pureFunction2Internal as …µangular_packages_core_core_bg, pureFunction3Internal as …µangular_packages_core_core_bh, pureFunction4Internal as …µangular_packages_core_core_bi, pureFunctionVInternal as …µangular_packages_core_core_bj, getUrlSanitizer as …µangular_packages_core_core_bk, makeParamDecorator as …µangular_packages_core_core_bl, makePropDecorator as …µangular_packages_core_core_bm, getClosureSafeProperty as …µangular_packages_core_core_bn, noSideEffects as …µangular_packages_core_core_bp, getRootContext as …µangular_packages_core_core_bq, NullInjector as …µangular_packages_core_core_c, ReflectiveInjector_ as …µangular_packages_core_core_d, ReflectiveDependency as …µangular_packages_core_core_e, resolveReflectiveProviders as …µangular_packages_core_core_f, _appIdRandomProviderFactory as …µangular_packages_core_core_g, createElementRef as …µangular_packages_core_core_h, createTemplateRef as …µangular_packages_core_core_i, getModuleFactory__PRE_R3__ as …µangular_packages_core_core_j, DebugNode__PRE_R3__ as …µangular_packages_core_core_k, DebugElement__PRE_R3__ as …µangular_packages_core_core_l, getDebugNodeR2__PRE_R3__ as …µangular_packages_core_core_m, DefaultIterableDifferFactory as …µangular_packages_core_core_n, DefaultKeyValueDifferFactory as …µangular_packages_core_core_o, _iterableDiffersFactory as …µangular_packages_core_core_p, _keyValueDiffersFactory as …µangular_packages_core_core_q, _localeFactory as …µangular_packages_core_core_r, APPLICATION_MODULE_PROVIDERS as …µangular_packages_core_core_s, zoneSchedulerFactory as …µangular_packages_core_core_t, USD_CURRENCY_CODE as …µangular_packages_core_core_u, _def as …µangular_packages_core_core_v, DebugContext as …µangular_packages_core_core_w, SCHEDULER as …µangular_packages_core_core_x, injectAttributeImpl as …µangular_packages_core_core_y, instructionState as …µangular_packages_core_core_z, bypassSanitizationTrustHtml as …µbypassSanitizationTrustHtml, bypassSanitizationTrustResourceUrl as …µbypassSanitizationTrustResourceUrl, bypassSanitizationTrustScript as …µbypassSanitizationTrustScript, bypassSanitizationTrustStyle as …µbypassSanitizationTrustStyle, bypassSanitizationTrustUrl as …µbypassSanitizationTrustUrl, createComponentFactory as …µccf, clearOverrides as …µclearOverrides, clearResolutionOfComponentResourcesQueue as …µclearResolutionOfComponentResourcesQueue, createNgModuleFactory as …µcmf, compileComponent as …µcompileComponent, compileDirective as …µcompileDirective, compileNgModule as …µcompileNgModule, compileNgModuleDefs as …µcompileNgModuleDefs, compileNgModuleFactory__POST_R3__ as …µcompileNgModuleFactory__POST_R3__, compilePipe as …µcompilePipe, createInjector as …µcreateInjector, createRendererType2 as …µcrt, defaultIterableDiffers as …µdefaultIterableDiffers, defaultKeyValueDiffers as …µdefaultKeyValueDiffers, detectChanges as …µdetectChanges, devModeEqual$1 as …µdevModeEqual, directiveDef as …µdid, elementDef as …µeld, findLocaleData as …µfindLocaleData, flushModuleScopingQueueAsMuchAsPossible as …µflushModuleScopingQueueAsMuchAsPossible, getComponentViewDefinitionFactory as …µgetComponentViewDefinitionFactory, getDebugNodeR2 as …µgetDebugNodeR2, getDebugNode__POST_R3__ as …µgetDebugNode__POST_R3__, getDirectives as …µgetDirectives, getHostElement as …µgetHostElement, getInjectableDef as …µgetInjectableDef, getLContext as …µgetLContext, getLocaleCurrencyCode as …µgetLocaleCurrencyCode, getLocalePluralCase as …µgetLocalePluralCase, getModuleFactory__POST_R3__ as …µgetModuleFactory__POST_R3__, getSanitizationBypassType as …µgetSanitizationBypassType, _global as …µglobal, initServicesIfNeeded as …µinitServicesIfNeeded, inlineInterpolate as …µinlineInterpolate, interpolate as …µinterpolate, isBoundToModule__POST_R3__ as …µisBoundToModule__POST_R3__, isDefaultChangeDetectionStrategy as …µisDefaultChangeDetectionStrategy, isListLikeIterable$1 as …µisListLikeIterable, isObservable as …µisObservable, isPromise as …µisPromise, ivyEnabled as …µivyEnabled, looseIdentical as …µlooseIdentical, makeDecorator as …µmakeDecorator, markDirty as …µmarkDirty, moduleDef as …µmod, moduleProvideDef as …µmpd, ngContentDef as …µncd, nodeValue as …µnov, overrideComponentView as …µoverrideComponentView, overrideProvider as …µoverrideProvider, pureArrayDef as …µpad, patchComponentDefWithScope as …µpatchComponentDefWithScope, pipeDef as …µpid, pureObjectDef as …µpod, purePipeDef as …µppd, providerDef as …µprd, publishDefaultGlobalUtils as …µpublishDefaultGlobalUtils, publishGlobalUtil as …µpublishGlobalUtil, queryDef as …µqud, registerLocaleData as …µregisterLocaleData, registerModuleFactory as …µregisterModuleFactory, registerNgModuleType as …µregisterNgModuleType, renderComponent$1 as …µrenderComponent, resetCompiledComponents as …µresetCompiledComponents, resolveComponentResources as …µresolveComponentResources, setClassMetadata as …µsetClassMetadata, setCurrentInjector as …µsetCurrentInjector, setDocument as …µsetDocument, setLocaleId as …µsetLocaleId, store as …µstore, stringify as …µstringify, textDef as …µted, transitiveScopesFor as …µtransitiveScopesFor, unregisterAllLocaleData as …µunregisterLocaleData, unwrapValue as …µunv, unwrapSafeValue as …µunwrapSafeValue, viewDef as …µvid, whenRendered as …µwhenRendered, …µ…µCopyDefinitionFeature, …µ…µInheritDefinitionFeature, …µ…µNgOnChangesFeature, …µ…µProvidersFeature, …µ…µadvance, …µ…µattribute, …µ…µattributeInterpolate1, …µ…µattributeInterpolate2, …µ…µattributeInterpolate3, …µ…µattributeInterpolate4, …µ…µattributeInterpolate5, …µ…µattributeInterpolate6, …µ…µattributeInterpolate7, …µ…µattributeInterpolate8, …µ…µattributeInterpolateV, …µ…µclassMap, …µ…µclassMapInterpolate1, …µ…µclassMapInterpolate2, …µ…µclassMapInterpolate3, …µ…µclassMapInterpolate4, …µ…µclassMapInterpolate5, …µ…µclassMapInterpolate6, …µ…µclassMapInterpolate7, …µ…µclassMapInterpolate8, …µ…µclassMapInterpolateV, …µ…µclassProp, …µ…µcomponentHostSyntheticListener, …µ…µcontainer, …µ…µcontainerRefreshEnd, …µ…µcontainerRefreshStart, …µ…µcontentQuery, …µ…µdefaultStyleSanitizer, …µ…µdefineComponent, …µ…µdefineDirective, …µ…µdefineInjectable, …µ…µdefineInjector, …µ…µdefineNgModule, …µ…µdefinePipe, …µ…µdirectiveInject, …µ…µdisableBindings, …µ…µelement, …µ…µelementContainer, …µ…µelementContainerEnd, …µ…µelementContainerStart, …µ…µelementEnd, …µ…µelementStart, …µ…µembeddedViewEnd, …µ…µembeddedViewStart, …µ…µenableBindings, …µ…µgetCurrentView, …µ…µgetFactoryOf, …µ…µgetInheritedFactory, …µ…µhostProperty, …µ…µi18n, …µ…µi18nApply, …µ…µi18nAttributes, …µ…µi18nEnd, …µ…µi18nExp, …µ…µi18nPostprocess, …µ…µi18nStart, …µ…µinject, …µ…µinjectAttribute, …µ…µinjectPipeChangeDetectorRef, …µ…µinvalidFactory, …µ…µinvalidFactoryDep, …µ…µlistener, …µ…µloadQuery, …µ…µnamespaceHTML, …µ…µnamespaceMathML, …µ…µnamespaceSVG, …µ…µnextContext, …µ…µpipe, …µ…µpipeBind1, …µ…µpipeBind2, …µ…µpipeBind3, …µ…µpipeBind4, …µ…µpipeBindV, …µ…µprojection, …µ…µprojectionDef, …µ…µproperty, …µ…µpropertyInterpolate, …µ…µpropertyInterpolate1, …µ…µpropertyInterpolate2, …µ…µpropertyInterpolate3, …µ…µpropertyInterpolate4, …µ…µpropertyInterpolate5, …µ…µpropertyInterpolate6, …µ…µpropertyInterpolate7, …µ…µpropertyInterpolate8, …µ…µpropertyInterpolateV, …µ…µpureFunction0, …µ…µpureFunction1, …µ…µpureFunction2, …µ…µpureFunction3, …µ…µpureFunction4, …µ…µpureFunction5, …µ…µpureFunction6, …µ…µpureFunction7, …µ…µpureFunction8, …µ…µpureFunctionV, …µ…µqueryRefresh, …µ…µreference, …µ…µresolveBody, …µ…µresolveDocument, …µ…µresolveWindow, …µ…µrestoreView, …µ…µsanitizeHtml, …µ…µsanitizeResourceUrl, …µ…µsanitizeScript, …µ…µsanitizeStyle, …µ…µsanitizeUrl, …µ…µsanitizeUrlOrResourceUrl, …µ…µselect, …µ…µsetComponentScope, …µ…µsetNgModuleScope, …µ…µstaticContentQuery, …µ…µstaticViewQuery, …µ…µstyleMap, …µ…µstyleProp, …µ…µstylePropInterpolate1, …µ…µstylePropInterpolate2, …µ…µstylePropInterpolate3, …µ…µstylePropInterpolate4, …µ…µstylePropInterpolate5, …µ…µstylePropInterpolate6, …µ…µstylePropInterpolate7, …µ…µstylePropInterpolate8, …µ…µstylePropInterpolateV, …µ…µstyleSanitizer, …µ…µtemplate, …µ…µtemplateRefExtractor, …µ…µtext, …µ…µtextInterpolate, …µ…µtextInterpolate1, …µ…µtextInterpolate2, …µ…µtextInterpolate3, …µ…µtextInterpolate4, …µ…µtextInterpolate5, …µ…µtextInterpolate6, …µ…µtextInterpolate7, …µ…µtextInterpolate8, …µ…µtextInterpolateV, …µ…µupdateSyntheticHostBinding, …µ…µviewQuery };
+//# sourceMappingURL=core.js.map
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      module.exports = isexe
+isexe.sync = sync
+
+var fs = require('fs')
+
+function isexe (path, options, cb) {
+  fs.stat(path, function (er, stat) {
+    cb(er, er ? false : checkStat(stat, options))
+  })
+}
+
+function sync (path, options) {
+  return checkStat(fs.statSync(path), options)
+}
+
+function checkStat (stat, options) {
+  return stat.isFile() && checkMode(stat, options)
+}
+
+function checkMode (stat, options) {
+  var mod = stat.mode
+  var uid = stat.uid
+  var gid = stat.gid
+
+  var myUid = options.uid !== undefined ?
+    options.uid : process.getuid && process.getuid()
+  var myGid = options.gid !== undefined ?
+    options.gid : process.getgid && process.getgid()
+
+  var u = parseInt('100', 8)
+  var g = parseInt('010', 8)
+  var o = parseInt('001', 8)
+  var ug = u | g
+
+  var ret = (mod & o) ||
+    (mod & g) && gid === myGid ||
+    (mod & u) && uid === myUid ||
+    (mod & ug) && myUid === 0
+
+  return ret
+}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   # isobject [![NPM version](https://img.shields.io/npm/v/isobject.svg?style=flat)](https://www.npmjs.com/package/isobject) [![NPM monthly downloads](https://img.shields.io/npm/dm/isobject.svg?style=flat)](https://npmjs.org/package/isobject)  [![NPM total downloads](https://img.shields.io/npm/dt/isobject.svg?style=flat)](https://npmjs.org/package/isobject) [![Linux Build Status](https://img.shields.io/travis/jonschlinkert/isobject.svg?style=flat&label=Travis)](https://travis-ci.org/jonschlinkert/isobject)
+
+> Returns true if the value is an object and not an array or null.
+
+## Install
+
+Install with [npm](https://www.npmjs.com/):
+
+```sh
+$ npm install --save isobject
+```
+
+Install with [yarn](https://yarnpkg.com):
+
+```sh
+$ yarn add isobject
+```
+
+Use [is-plain-object](https://github.com/jonschlinkert/is-plain-object) if you want only objects that are created by the `Object` constructor.
+
+## Install
+
+Install with [npm](https://www.npmjs.com/):
+
+```sh
+$ npm install isobject
+```
+Install with [bower](https://bower.io/)
+
+```sh
+$ bower install isobject
+```
+
+## Usage
+
+```js
+var isObject = require('isobject');
+```
+
+**True**
+
+All of the following return `true`:
+
+```js
+isObject({});
+isObject(Object.create({}));
+isObject(Object.create(Object.prototype));
+isObject(Object.create(null));
+isObject({});
+isObject(new Foo);
+isObject(/foo/);
+```
+
+**False**
+
+All of the following return `false`:
+
+```js
+isObject();
+isObject(function () {});
+isObject(1);
+isObject([]);
+isObject(undefined);
+isObject(null);
+```
+
+## About
+
+### Related projects
+
+* [extend-shallow](https://www.npmjs.com/package/extend-shallow): Extend an object with the properties of additional objects. node.js/javascript util. | [homepage](https://github.com/jonschlinkert/extend-shallow "Extend an object with the properties of additional objects. node.js/javascript util.")
+* [is-plain-object](https://www.npmjs.com/package/is-plain-object): Returns true if an object was created by the `Object` constructor. | [homepage](https://github.com/jonschlinkert/is-plain-object "Returns true if an object was created by the `Object` constructor.")
+* [kind-of](https://www.npmjs.com/package/kind-of): Get the native type of a value. | [homepage](https://github.com/jonschlinkert/kind-of "Get the native type of a value.")
+* [merge-deep](https://www.npmjs.com/package/merge-deep): Recursively merge values in a javascript object. | [homepage](https://github.com/jonschlinkert/merge-deep "Recursively merge values in a javascript object.")
+
+### Contributing
+
+Pull requests and stars are always welcome. For bugs and feature requests, [please create an issue](../../issues/new).
+
+### Contributors
+
+| **Commits** | **Contributor** |  
+| --- | --- |  
+| 29 | [jonschlinkert](https://github.com/jonschlinkert) |  
+| 4  | [doowb](https://github.com/doowb) |  
+| 1  | [magnudae](https://github.com/magnudae) |  
+| 1  | [LeSuisse](https://github.com/LeSuisse) |  
+| 1  | [tmcw](https://github.com/tmcw) |  
+
+### Building docs
+
+_(This project's readme.md is generated by [verb](https://github.com/verbose/verb-generate-readme), please don't edit the readme directly. Any changes to the readme must be made in the [.verb.md](.verb.md) readme template.)_
+
+To generate the readme, run the following command:
+
+```sh
+$ npm install -g verbose/verb#dev verb-generate-readme && verb
+```
+
+### Running tests
+
+Running and reviewing unit tests is a great way to get familiarized with a library and its API. You can install dependencies and run tests with the following command:
+
+```sh
+$ npm install && npm test
+```
+
+### Author
+
+**Jon Schlinkert**
+
+* [github/jonschlinkert](https://github.com/jonschlinkert)
+* [twitter/jonschlinkert](https://twitter.com/jonschlinkert)
+
+### License
+
+Copyright ¬© 2017, [Jon Schlinkert](https://github.com/jonschlinkert).
+Released under the [MIT License](LICENSE).
+
+***
+
+_This file was generated by [verb-generate-readme](https://github.com/verbose/verb-generate-readme), v0.6.0, on June 30, 2017._                                                                                                                                      INDX( 	 fÚs            (   (  Ë       ÿ                   ˆ…     h T     —…     Ö /ÜYÓÿ [†ÛQœiƒù@À‹edSœ%…€       {              	. j s h i n t r c e s „…     h V     —…     ©∂0ÜYÓÿ M!OQœYbõ@À‹u¿Lzº“⁄                      
+. n p m i g n o r e s ‰…     h X     —…     6ÜYÓÿ 94ıQœiƒù@À‹%∆Xzº“⁄ò       ñ               . t r a v i s . y m l “…     h X     —…     Œ8;ÜYÓÿÄ-ØQœ`Üñ@À‹0dzº“⁄P      L              i s s t r e a m . j s ˆ…     h R     —…     Ö /ÜYÓ  [†ÛQœiƒù@À‹edSœ%…€       {              J S H I N T ~ 1 d           h V     —…     éREÜYÓÿÄMªÆkX–
+†@À‹√Tœ%…€       e              
+L I C E N S E . m d   „…     h R     —…     ©∂0ÜYÓÿ M!OQœYbõ@À‹u¿Lzº“⁄                      N P M I G N ~ 1 d     Â…     p Z     —…     5ÙEÜYÓÿ…X„œ,ÿiƒù@À‹Â7Uœ%…€       ∆              p a c k a g e . j s o n      Â…     p Z     —…     5ÙEÜYÓÿ…X„œ,ÿiƒù@À‹Â7Uœ%…€       ∆              P A C K A G ~ 1 . J S O      ÷…     h T     —…     GÜYÓÿÄß∫kX–Òò@À‹¿¨Uœ%…€       x	              	R E A D M E . m d     Û…     ` P     —…     Ù¶GÜYÓÿ ÒÌ«˘Qœiƒù@À‹[2Wœ%…€        ?              t e s t . j s ‰…     p Z     —…     6ÜYÓÿ 94ıQœiƒù@À‹%∆Xzº“⁄ò       ñ               T R A V I S ~ 1 . Y M L                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               {
+  "_args": [
+    [
+      "isstream@0.1.2",
+      "D:\\PROYECTOS\\ENCUESTAS\\encuestas_satisfaccion-_v2\\resources\\encuestas_web"
+    ]
+  ],
+  "_development": true,
+  "_from": "isstream@0.1.2",
+  "_id": "isstream@0.1.2",
+  "_inBundle": false,
+  "_integrity": "sha1-R+Y/evVa+m+S4VAOaQ64uFKcCZo=",
+  "_location": "/isstream",
+  "_phantomChildren": {},
+  "_requested": {
+    "type": "version",
+    "registry": true,
+    "raw": "isstream@0.1.2",
+    "name": "isstream",
+    "escapedName": "isstream",
+    "rawSpec": "0.1.2",
+    "saveSpec": null,
+    "fetchSpec": "0.1.2"
+  },
+  "_requiredBy": [
+    "/request"
+  ],
+  "_resolved": "https://registry.npmjs.org/isstream/-/isstream-0.1.2.tgz",
+  "_spec": "0.1.2",
+  "_where": "D:\\PROYECTOS\\ENCUESTAS\\encuestas_satisfaccion-_v2\\resources\\encuestas_web",
+  "author": {
+    "name": "Rod Vagg",
+    "email": "rod@vagg.org"
+  },
+  "bugs": {
+    "url": "https://github.com/rvagg/isstream/issues"
+  },
+  "description": "Determine if an object is a Stream",
+  "devDependencies": {
+    "core-util-is": "~1.0.0",
+    "inherits": "~2.0.1",
+    "isarray": "0.0.1",
+    "string_decoder": "~0.10.x",
+    "tape": "~2.12.3"
+  },
+  "homepage": "https://github.com/rvagg/isstream",
+  "keywords": [
+    "stream",
+    "type",
+    "streams",
+    "readable-stream",
+    "hippo"
+  ],
+  "license": "MIT",
+  "main": "isstream.js",
+  "name": "isstream",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rvagg/isstream.git"
+  },
+  "scripts": {
+    "test": "tar --xform 's/^package/readable-stream-1.0/' -zxf readable-stream-1.0.*.tgz && tar --xform 's/^package/readable-stream-1.1/' -zxf readable-stream-1.1.*.tgz && node test.js; rm -rf readable-stream-1.?/"
+  },
+  "version": "0.1.2"
+}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          # Change Log
+
+All notable changes to this project will be documented in this file.
+See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+
+# [3.0.0](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@3.0.0-alpha.2...istanbul-lib-coverage@3.0.0) (2019-12-20)
+
+**Note:** Version bump only for package istanbul-lib-coverage
+
+
+
+
+
+# [3.0.0-alpha.2](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@3.0.0-alpha.1...istanbul-lib-coverage@3.0.0-alpha.2) (2019-12-07)
+
+**Note:** Version bump only for package istanbul-lib-coverage
+
+
+
+
+
+# [3.0.0-alpha.1](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@3.0.0-alpha.0...istanbul-lib-coverage@3.0.0-alpha.1) (2019-10-06)
+
+
+### Bug Fixes
+
+* Drop unneeded coverage data from `nyc --all` ([#456](https://github.com/istanbuljs/istanbuljs/issues/456)) ([f6bb0b4](https://github.com/istanbuljs/istanbuljs/commit/f6bb0b4)), closes [#123](https://github.com/istanbuljs/istanbuljs/issues/123) [#224](https://github.com/istanbuljs/istanbuljs/issues/224) [#260](https://github.com/istanbuljs/istanbuljs/issues/260) [#322](https://github.com/istanbuljs/istanbuljs/issues/322) [#413](https://github.com/istanbuljs/istanbuljs/issues/413)
+
+
+
+
+
+# [3.0.0-alpha.0](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@2.0.5...istanbul-lib-coverage@3.0.0-alpha.0) (2019-06-19)
+
+
+### Features
+
+* Update dependencies, require Node.js 8 ([#401](https://github.com/istanbuljs/istanbuljs/issues/401)) ([bf3a539](https://github.com/istanbuljs/istanbuljs/commit/bf3a539))
+
+
+### BREAKING CHANGES
+
+* Node.js 8 is now required
+
+
+
+
+
+## [2.0.5](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@2.0.4...istanbul-lib-coverage@2.0.5) (2019-04-24)
+
+**Note:** Version bump only for package istanbul-lib-coverage
+
+
+
+
+
+## [2.0.4](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@2.0.3...istanbul-lib-coverage@2.0.4) (2019-03-12)
+
+**Note:** Version bump only for package istanbul-lib-coverage
+
+
+
+
+
+## [2.0.3](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@2.0.2...istanbul-lib-coverage@2.0.3) (2019-01-26)
+
+**Note:** Version bump only for package istanbul-lib-coverage
+
+
+
+
+
+<a name="2.0.2"></a>
+## [2.0.2](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@2.0.1...istanbul-lib-coverage@2.0.2) (2018-12-25)
+
+
+
+
+**Note:** Version bump only for package istanbul-lib-coverage
+
+<a name="2.0.1"></a>
+## [2.0.1](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@2.0.0...istanbul-lib-coverage@2.0.1) (2018-07-07)
+
+
+
+
+**Note:** Version bump only for package istanbul-lib-coverage
+
+<a name="2.0.0"></a>
+# [2.0.0](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@1.2.0...istanbul-lib-coverage@2.0.0) (2018-06-06)
+
+
+### Bug Fixes
+
+* use null prototype for map objects ([#177](https://github.com/istanbuljs/istanbuljs/issues/177)) ([9a5a30c](https://github.com/istanbuljs/istanbuljs/commit/9a5a30c))
+
+
+### BREAKING CHANGES
+
+* a null prototype is now used in several places rather than the default `{}` assignment.
+
+
+
+
+<a name="1.2.0"></a>
+# [1.2.0](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@1.1.2...istanbul-lib-coverage@1.2.0) (2018-03-04)
+
+
+### Features
+
+* add skip-empty option for html & text reports ([#140](https://github.com/istanbuljs/istanbuljs/issues/140)) ([d2a4262](https://github.com/istanbuljs/istanbuljs/commit/d2a4262))
+
+
+
+
+<a name="1.1.2"></a>
+## [1.1.2](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@1.1.1...istanbul-lib-coverage@1.1.2) (2018-02-13)
+
+
+
+
+**Note:** Version bump only for package istanbul-lib-coverage
+
+<a name="1.1.1"></a>
+## [1.1.1](https://github.com/istanbuljs/istanbuljs/compare/istanbul-lib-coverage@1.1.0...istanbul-lib-coverage@1.1.1) (2017-05-27)
+
+
+
+
+<a name="1.1.0"></a>
+# [1.1.0](https://github.com/istanbuljs/istanbul-lib-coverage/compare/istanbul-lib-coverage@1.0.2...istanbul-lib-coverage@1.1.0) (2017-04-29)
+
+
+### Bug Fixes
+
+* getBranchCoverageByLine() was looking for line coverage using wrong object structure ([bf36658](https://github.com/istanbuljs/istanbul-lib-coverage/commit/bf36658))
+
+
+### Features
+
+* add possibility to filter coverage maps when running reports post-hoc ([#24](https://github.com/istanbuljs/istanbuljs/issues/24)) ([e1c99d6](https://github.com/istanbuljs/istanbul-lib-coverage/commit/e1c99d6))
+
+
+
+
+<a name="1.0.2"></a>
+## [1.0.2](https://github.com/istanbuljs/istanbul-lib-coverage/compare/istanbul-lib-coverage@1.0.1...istanbul-lib-coverage@1.0.2) (2017-03-27)
+
+<a name="1.0.1"></a>
+## [1.0.1](https://github.com/istanbuljs/istanbul-lib-coverage/compare/v1.0.0...v1.0.1) (2017-01-18)
+
+
+### Bug Fixes
+
+* handle edge-case surrounding merging two file coverage reports ([22e154c](https://github.com/istanbuljs/istanbul-lib-coverage/commit/22e154c))
+
+
+
+<a name="1.0.0"></a>
+# [1.0.0](https://github.com/istanbuljs/istanbul-lib-coverage/compare/v1.0.0-alpha.3...v1.0.0) (2016-08-12)
+
+
+### Bug Fixes
+
+* guard against missing statement ([76aad99](https://github.com/istanbuljs/istanbul-lib-coverage/commit/76aad99))
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  {
+  "_args": [
+    [
+      "istanbul-lib-coverage@3.0.0",
+      "D:\\PROYECTOS\\ENCUESTAS\\encuestas_satisfaccion-_v2\\resources\\encuestas_web"
+    ]
+  ],
+  "_development": true,
+  "_from": "istanbul-lib-coverage@3.0.0",
+  "_id": "istanbul-lib-coverage@3.0.0",
+  "_inBundle": false,
+  "_integrity": "sha512-UiUIqxMgRDET6eR+o5HbfRYP1l0hqkWOs7vNxC/mggutCMUIhWMm8gAHb8tHlyfD3/l6rlgNA5cKdDzEAf6hEg==",
+  "_location": "/istanbul-lib-coverage",
+  "_phantomChildren": {},
+  "_requested": {
+    "type": "version",
+    "registry": true,
+    "raw": "istanbul-lib-coverage@3.0.0",
+    "name": "istanbul-lib-coverage",
+    "escapedName": "istanbul-lib-coverage",
+    "rawSpec": "3.0.0",
+    "saveSpec": null,
+    "fetchSpec": "3.0.0"
+  },
+  "_requiredBy": [
+    "/istanbul-lib-instrument",
+    "/istanbul-lib-report",
+    "/karma-coverage-istanbul-reporter"
+  ],
+  "_resolved": "https://registry.npmjs.org/istanbul-lib-coverage/-/istanbul-lib-coverage-3.0.0.tgz",
+  "_spec": "3.0.0",
+  "_where": "D:\\PROYECTOS\\ENCUESTAS\\encuestas_satisfaccion-_v2\\resources\\encuestas_web",
+  "author": {
+    "name": "Krishnan Anantheswaran",
+    "email": "kananthmail-github@yahoo.com"
+  },
+  "bugs": {
+    "url": "https://github.com/istanbuljs/istanbuljs/issues"
+  },
+  "description": "Data library for istanbul coverage objects",
+  "devDependencies": {
+    "chai": "^4.2.0",
+    "mocha": "^6.2.2",
+    "nyc": "^15.0.0-beta.2"
+  },
+  "engines": {
+    "node": ">=8"
+  },
+  "files": [
+    "lib",
+    "index.js"
+  ],
+  "gitHead": "5319df684b508ff6fb19fe8b9a6147a3c5924e4b",
+  "homepage": "https://istanbul.js.org/",
+  "karmaDeps": {
+    "browserify-istanbul": "^0.2.1",
+    "karma": "^0.13.10",
+    "karma-browserify": "^4.2.1",
+    "karma-chrome-launcher": "^0.2.0",
+    "karma-coverage": "^0.4.2",
+    "karma-mocha": "^0.2.0",
+    "karma-phantomjs-launcher": "^0.2.0",
+    "phantomjs": "^1.9.17"
+  },
+  "keywords": [
+    "istanbul",
+    "coverage",
+    "data"
+  ],
+  "license": "BSD-3-Clause",
+  "main": "index.js",
+  "name": "istanbul-lib-coverage",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/istanbuljs/istanbuljs.git",
+    "directory": "packages/istanbul-lib-coverage"
+  },
+  "scripts": {
+    "test": "nyc --nycrc-path=../../monorepo-per-package-full.js mocha"
+  },
+  "version": "3.0.0"
+}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    {
+  "_args": [
+    [
+      "isexe@2.0.0",
+      "D:\\PROYECTOS\\ENCUESTAS\\encuestas_satisfaccion-_v2\\resources\\encuestas_web"
+    ]
+  ],
+  "_development": true,
+  "_from": "isexe@2.0.0",
+  "_id": "isexe@2.0.0",
+  "_inBundle": false,
+  "_integrity": "sha1-6PvzdNxVb/iUehDcsFctYz8s+hA=",
+  "_location": "/isexe",
+  "_phantomChildren": {},
+  "_requested": {
+    "type": "version",
+    "registry": true,
+    "raw": "isexe@2.0.0",
+    "name": "isexe",
+    "escapedName": "isexe",
+    "rawSpec": "2.0.0",
+    "saveSpec": null,
+    "fetchSpec": "2.0.0"
+  },
+  "_requiredBy": [
+    "/which"
+  ],
+  "_resolved": "https://registry.npmjs.org/isexe/-/isexe-2.0.0.tgz",
+  "_spec": "2.0.0",
+  "_where": "D:\\PROYECTOS\\ENCUESTAS\\encuestas_satisfaccion-_v2\\resources\\encuestas_web",
+  "author": {
+    "name": "Isaac Z. Schlueter",
+    "email": "i@izs.me",
+    "url": "http://blog.izs.me/"
+  },
+  "bugs": {
+    "url": "https://github.com/isaacs/isexe/issues"
+  },
+  "description": "Minimal module to check if a file is executable.",
+  "devDependencies": {
+    "mkdirp": "^0.5.1",
+    "rimraf": "^2.5.0",
+    "tap": "^10.3.0"
+  },
+  "directories": {
+    "test": "test"
+  },
+  "homepage": "https://github.com/isaacs/isexe#readme",
+  "keywords": [],
+  "license": "ISC",
+  "main": "index.js",
+  "name": "isexe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/isaacs/isexe.git"
+  },
+  "scripts": {
+    "postpublish": "git push origin --all; git push origin --tags",
+    "postversion": "npm publish",
+    "preversion": "npm test",
+    "test": "tap test/*.js --100"
+  },
+  "version": "2.0.0"
+}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              INDX( 	 ˛∂s            (     Ë                            Ÿ…     p `     ÿ…     JÜYÓÿ ö8∫mØÒò@À‹œ,Yœ%…€       ñ              c o v e r a g e - m a p . j s ⁄…     x h     ÿ…     ®'KÜYÓÿ ö8∫mØÒò@À‹ºzYœ%…€       8
+              c o v e r a g e - s u m m a r y . j s Ÿ…     h X     ÿ…     JÜYÓÿ ö8∫mØÒò@À‹œ,Yœ%…€       ñ              C O V E R A ~ 1 . J S ⁄…     h X     ÿ…     ®'KÜYÓÿ ö8∫mØÒò@À‹ºzYœ%…€       8
+              C O V E R A ~ 2 . J S Î…     x f     ÿ…     ULÜYÓÿ ö8∫mØiƒù@À‹«pzº“⁄                     d a t a - p r o p e r t i e s . j s   Î…     h X     ÿ…     ULÜYÓÿ ö8∫mØiƒù@À‹«pzº“⁄                     D A T A - P ~ 1 . J S €…     x b     ÿ…     ûTÜYÓÿ ö8∫mØÒò@À‹R [œ%…€        P              f i l e - c o v e r a g e . j s       €…     h X     ÿ…     ûTÜYÓÿ ö8∫mØÒò@À‹R [œ%…€        P              F I L E - C ~ 1 . J S Ì…     h V     ÿ…     ü`UÜYÓÿ ö8∫mØiƒù@À‹πx{zº“⁄x      s             
+p e r c e n t . j s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           
+# isarray
+
+`Array#isArray` for older browsers.
+
+[![build status](https://secure.travis-ci.org/juliangruber/isarray.svg)](http://travis-ci.org/juliangruber/isarray)
+[![downloads](https://img.shields.io/npm/dm/isarray.svg)](https://www.npmjs.org/package/isarray)
+
+[![browser support](https://ci.testling.com/juliangruber/isarray.png)
+](https://ci.testling.com/juliangruber/isarray)
+
+## Usage
+
+```js
+var isArray = require('isarray');
+
+console.log(isArray([])); // => true
+console.log(isArray({})); // => false
+```
+
+## Installation
+
+With [npm](http://npmjs.org) do
+
+```bash
+$ npm install isarray
+```
+
+Then bundle for the browser with
+[browserify](https://github.com/substack/browserify).
+
+With [component](http://component.io) do
+
+```bash
+$ component install juliangruber/isarray
+```
+
+## License
+
+(MIT)
+
+Copyright (c) 2013 Julian Gruber &lt;julian@juliangruber.com&gt;
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              "use strict";
+
+Object.defineProperty(exports, "__esModule", {
+  value: true
+});
+exports.MAGIC_VALUE = exports.MAGIC_KEY = exports.SHA = void 0;
+
+var _crypto = require("crypto");
+
+var _semver = require("semver");
+
+var _package = require("../package.json");
+
+// function to use for creating hashes
+const SHA = 'sha1'; // name of coverage data magic key
+
+exports.SHA = SHA;
+const MAGIC_KEY = '_coverageSchema'; // name of coverage data magic value
+
+exports.MAGIC_KEY = MAGIC_KEY;
+const MAGIC_VALUE = (0, _crypto.createHash)(SHA).update(_package.name + '@' + (0, _semver.major)(_package.version)).digest('hex');
+exports.MAGIC_VALUE = MAGIC_VALUE;                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              "use strict";
+
+Object.defineProperty(exports, "__esModule", {
+  value: true
+});
+exports.default = readInitialCoverage;
+
+var _core = require("@babel/core");
+
+var _schema = require("@istanbuljs/schema");
+
+var _constants = require("./constants");
+
+function getAst(code) {
+  if (typeof code === 'object' && typeof code.type === 'string') {
+    // Assume code is already a babel ast.
+    return code;
+  }
+
+  if (typeof code !== 'string') {
+    throw new Error('Code must be a string');
+  } // Parse as leniently as possible
+
+
+  return (0, _core.parseSync)(code, {
+    babelrc: false,
+    configFile: false,
+    parserOpts: {
+      allowImportExportEverywhere: true,
+      allowReturnOutsideFunction: true,
+      allowSuperOutsideMethod: true,
+      sourceType: 'script',
+      plugins: _schema.defaults.instrumenter.parserPlugins
+    }
+  });
+}
+
+function readInitialCoverage(code) {
+  const ast = getAst(code);
+  let covScope;
+  (0, _core.traverse)(ast, {
+    ObjectProperty(path) {
+      const {
+        node
+      } = path;
+
+      if (!node.computed && path.get('key').isIdentifier() && node.key.name === _constants.MAGIC_KEY) {
+        const magicValue = path.get('value').evaluate();
+
+        if (!magicValue.confident || magicValue.value !== _constants.MAGIC_VALUE) {
+          return;
+        }
+
+        covScope = path.scope.getFunctionParent() || path.scope.getProgramParent();
+        path.stop();
+      }
+    }
+
+  });
+
+  if (!covScope) {
+    return null;
+  }
+
+  const result = {};
+
+  for (const key of ['path', 'hash', 'gcv', 'coverageData']) {
+    const binding = covScope.getOwnBinding(key);
+
+    if (!binding) {
+      return null;
+    }
+
+    const valuePath = binding.path.get('init');
+    const value = valuePath.evaluate();
+
+    if (!value.confident) {
+      return null;
+    }
+
+    result[key] = value.value;
+  }
+
+  delete result.coverageData[_constants.MAGIC_KEY];
+  delete result.coverageData.hash;
+  return result;
+}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       # isBinaryFile
+
+Detects if a file is binary in Node.js using ‚ú®promises‚ú®. Similar to [Perl's `-B` switch](http://stackoverflow.com/questions/899206/how-does-perl-know-a-file-is-binary), in that:
+- it reads the first few thousand bytes of a file
+- checks for a `null` byte; if it's found, it's binary
+- flags non-ASCII characters. After a certain number of "weird" characters, the file is flagged as binary
+
+Much of the logic is pretty much ported from [ag](https://github.com/ggreer/the_silver_searcher).
+
+Note: if the file doesn't exist or is a directory, an error is thrown.
+
+## Installation
+
+```
+npm install isbinaryfile
+```
+
+## Usage
+
+Returns `Promise<boolean>` (or just `boolean` for `*Sync`). `true` if the file is binary, `false` otherwise.
+
+### isBinaryFile(filepath)
+
+* `filepath` -  a `string` indicating the path to the file.
+
+### isBinaryFile(bytes[, size])
+
+* `bytes` - a `Buffer` of the file's contents.
+* `size` - an optional `number` indicating the file size.
+
+### isBinaryFileSync(filepath)
+
+* `filepath` - a `string` indicating the path to the file.
+
+
+### isBinaryFileSync(bytes[, size])
+
+* `bytes` - a `Buffer` of the file's contents.
+* `size` - an optional `number` indicating the file size.
+
+### Examples
+
+Here's an arbitrary usage:
+
+```javascript
+const isBinaryFile = require("isbinaryfile").isBinaryFile;
+const fs = require("fs");
+
+const filename = "fixtures/pdf.pdf";
+const data = fs.readFileSync(filename);
+const stat = fs.lstatSync(filename);
+
+isBinaryFile(data, stat.size).then((result) => {
+  if (result) {
+    console.log("It is binary!")
+  }
+  else {
+    console.log("No it is not.")
+  }
+});
+
+const isBinaryFileSync = require("isbinaryfile").isBinaryFileSync;
+const bytes = fs.readFileSync(filename);
+const size = fs.lstatSync(filename).size;
+console.log(isBinaryFileSync(bytes, size)); // true or false
+```
+
+## Testing
+
+Run `npm install`, then run `npm test`.
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          var tape             = require('tape')
+  , EE               = require('events').EventEmitter
+  , util             = require('util')
+
+
+  , isStream         = require('./')
+  , isReadable       = require('./').isReadable
+  , isWritable       = require('./').isWritable
+  , isDuplex         = require('./').isDuplex
+
+  , CoreStreams      = require('stream')
+  , ReadableStream10 = require('./readable-stream-1.0/')
+  , ReadableStream11 = require('./readable-stream-1.1/')
+
+
+function test (pass, type, stream) {
+  tape('isStream('  + type + ')', function (t) {
+    t.plan(1)
+    t.ok(pass === isStream(stream), type)
+  })
+}
+
+
+function testReadable (pass, type, stream) {
+  tape('isReadable('  + type + ')', func

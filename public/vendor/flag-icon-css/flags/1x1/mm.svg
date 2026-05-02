@@ -1,0 +1,35 @@
+ions.sourceMapFullFilename) || '.');
+    var pathToInput = path.dirname(sourceMapOptions.sourceMapInputFilename || '.');
+    sourceMapOptions.sourceMapRootpath = path.relative(pathToMap, pathToInput);
+  }
+
+  if (!input) {
+    console.error('lessc: no input files');
+    console.error('');
+    printUsage();
+    process.exitCode = 1;
+    return;
+  }
+
+  var ensureDirectory = function ensureDirectory(filepath) {
+    var dir = path.dirname(filepath);
+    var cmd;
+    var existsSync = fs.existsSync || path.existsSync;
+
+    if (!existsSync(dir)) {
+      if (mkdirp === undefined) {
+        try {
+          mkdirp = require('make-dir');
+        } catch (e) {
+          mkdirp = null;
+        }
+      }
+
+      cmd = mkdirp && mkdirp.sync || fs.mkdirSync;
+      cmd(dir);
+    }
+  };
+
+  if (options.depends) {
+    if (!outputbase) {
+      console.error('option --depends 

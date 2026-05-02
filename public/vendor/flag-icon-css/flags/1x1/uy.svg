@@ -1,0 +1,42 @@
+ovedTView, 'TView must be allocated');
+                refreshView(movedTView, movedLView, movedTView.template, (/** @type {?} */ (movedLView[CONTEXT])));
+            }
+        }
+    }
+}
+/////////////
+/**
+ * Refreshes components by entering the component view and processing its bindings, queries, etc.
+ *
+ * @param {?} hostLView
+ * @param {?} componentHostIdx  Element index in LView[] (adjusted for HEADER_OFFSET)
+ * @return {?}
+ */
+function refreshComponent(hostLView, componentHostIdx) {
+    ngDevMode && assertEqual(isCreationMode(hostLView), false, 'Should be run in update mode');
+    /** @type {?} */
+    const componentView = getComponentLViewByIndex(componentHostIdx, hostLView);
+    // Only attached components that are CheckAlways or OnPush and dirty should be refreshed
+    if (viewAttachedToChangeDetector(componentView) &&
+        componentView[FLAGS] & (16 /* CheckAlways */ | 64 /* Dirty */)) {
+        /** @type {?} */
+        const componentTView = componentView[TVIEW];
+        refreshView(componentTView, componentView, componentTView.template, componentView[CONTEXT]);
+    }
+}
+/**
+ * @param {?} hostLView
+ * @param {?} componentHostIdx
+ * @return {?}
+ */
+function renderComponent(hostLView, componentHostIdx) {
+    ngDevMode && assertEqual(isCreationMode(hostLView), true, 'Should be run in creation mode');
+    /** @type {?} */
+    const componentView = getComponentLViewByIndex(componentHostIdx, hostLView);
+    /** @type {?} */
+    const componentTView = componentView[TVIEW];
+    syncViewWithBlueprint(componentTView, componentView);
+    renderView(componentTView, componentView, componentView[CONTEXT]);
+}
+/**
+ * Syncs an LView instance with its blueprint if they have gotten out of sync.

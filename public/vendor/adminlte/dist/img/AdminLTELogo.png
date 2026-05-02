@@ -1,0 +1,401 @@
+);
+            attrs.bound.forEach(function (attr) { return templateAttrs_1.push(attr); });
+            var hoistedAttrs = parsedElement instanceof Element ?
+                {
+                    attributes: parsedElement.attributes,
+                    inputs: parsedElement.inputs,
+                    outputs: parsedElement.outputs,
+                } :
+                { attributes: [], inputs: [], outputs: [] };
+            // For <ng-template>s with structural directives on them, avoid passing i18n information to
+            // the wrapping template to prevent unnecessary i18n instructions from being generated. The
+            // necessary i18n meta information will be extracted from child elements.
+            var i18n_1 = isTemplateElement && isI18nRootElement ? undefined : element.i18n;
+            // TODO(pk): test for this case
+            parsedElement = new Template(parsedElement.name, hoistedAttrs.attributes, hoistedAttrs.inputs, hoistedAttrs.outputs, templateAttrs_1, [parsedElement], [ /* no references */], templateVariables, element.sourceSpan, element.startSourceSpan, element.endSourceSpan, i18n_1);
+        }
+        if (isI18nRootElement) {
+            this.inI18nBlock = false;
+        }
+        return parsedElement;
+    };
+    HtmlAstToIvyAst.prototype.visitAttribute = function (attribute) {
+        return new TextAttribute(attribute.name, attribute.value, attribute.sourceSpan, attribute.valueSpan, attribute.i18n);
+    };
+    HtmlAstToIvyAst.prototype.visitText = function (text) {
+        return this._visitTextWithInterpolation(text.value, text.sourceSpan, text.i18n);
+    };
+    HtmlAstToIvyAst.prototype.visitExpansion = function (expansion) {
+        var _this = this;
+        if (!expansion.i18n) {
+            // do not generate Icu in case it was created
+            // outside of i18n block in a template
+            return null;
+        }
+        if (!isI18nRootNode(expansion.i18n)) {
+            throw new Error("Invalid type \"" + expansion.i18n.constructor + "\" for \"i18n\" property of " + expansion.sourceSpan.toString() + ". Expected a \"Message\"");
+        }
+        var message = expansion.i18n;
+        var vars = {};
+        var placeholders = {};
+        // extract VARs from ICUs - we process them separately while
+        // assembling resulting message via goog.getMsg function, since
+        // we need to pass them to top-level goog.getMsg call
+        Object.keys(message.placeholders).forEach(function (key) {
+            var value = message.placeholders[key];
+            if (key.startsWith(I18N_ICU_VAR_PREFIX)) {
+                var config = _this.bindingParser.interpolationConfig;
+                // ICU expression is a plain string, not wrapped into start
+                // and end tags, so we wrap it before passing to binding parser
+                var wrapped = "" + config.start + value + config.end;
+                vars[key] = _this._visitTextWithInterpolation(wrapped, expansion.sourceSpan);
+            }
+            else {
+                placeholders[key] = _this._visitTextWithInterpolation(value, expansion.sourceSpan);
+            }
+        });
+        return new Icu(vars, placeholders, expansion.sourceSpan, message);
+    };
+    HtmlAstToIvyAst.prototype.visitExpansionCase = function (expansionCase) { return null; };
+    HtmlAstToIvyAst.prototype.visitComment = function (comment) { return null; };
+    // convert view engine `ParsedProperty` to a format suitable for IVY
+    HtmlAstToIvyAst.prototype.extractAttributes = function (elementName, properties, i18nPropsMeta) {
+        var _this = this;
+        var bound = [];
+        var literal = [];
+        properties.forEach(function (prop) {
+            var i18n = i18nPropsMeta[prop.name];
+            if (prop.isLiteral) {
+                literal.push(new TextAttribute(prop.name, prop.expression.source || '', prop.sourceSpan, undefined, i18n));
+            }
+            else {
+                // Note that validation is skipped and property mapping is disabled
+                // due to the fact that we need to make sure a given prop is not an
+                // input of a directive and directive matching happens at runtime.
+                var bep = _this.bindingParser.createBoundElementProperty(elementName, prop, /* skipValidation */ true, /* mapPropertyName */ false);
+                bound.push(BoundAttribute.fromBoundElementProperty(bep, i18n));
+            }
+        });
+        return { bound: bound, literal: literal };
+    };
+    HtmlAstToIvyAst.prototype.parseAttribute = function (isTemplateElement, attribute, matchableAttributes, parsedProperties, boundEvents, variables, references) {
+        var name = normalizeAttributeName(attribute.name);
+        var value = attribute.value;
+        var srcSpan = attribute.sourceSpan;
+        var absoluteOffset = attribute.valueSpan ? attribute.valueSpan.start.offset : srcSpan.start.offset;
+        var bindParts = name.match(BIND_NAME_REGEXP$1);
+        var hasBinding = false;
+        if (bindParts) {
+            hasBinding = true;
+            if (bindParts[KW_BIND_IDX$1] != null) {
+                this.bindingParser.parsePropertyBinding(bindParts[IDENT_KW_IDX$1], value, false, srcSpan, absoluteOffset, attribute.valueSpan, matchableAttributes, parsedProperties);
+            }
+            else if (bindParts[KW_LET_IDX$1]) {
+                if (isTemplateElement) {
+                    var identifier = bindParts[IDENT_KW_IDX$1];
+                    this.parseVariable(identifier, value, srcSpan, attribute.valueSpan, variables);
+                }
+                else {
+                    this.reportError("\"let-\" is only supported on ng-template elements.", srcSpan);
+                }
+            }
+            else if (bindParts[KW_REF_IDX$1]) {
+                var identifier = bindParts[IDENT_KW_IDX$1];
+                this.parseReference(identifier, value, srcSpan, attribute.valueSpan, references);
+            }
+            else if (bindParts[KW_ON_IDX$1]) {
+                var events = [];
+                this.bindingParser.parseEvent(bindParts[IDENT_KW_IDX$1], value, srcSpan, attribute.valueSpan || srcSpan, matchableAttributes, events);
+                addEvents(events, boundEvents);
+            }
+            else if (bindParts[KW_BINDON_IDX$1]) {
+                this.bindingParser.parsePropertyBinding(bindParts[IDENT_KW_IDX$1], value, false, srcSpan, absoluteOffset, attribute.valueSpan, matchableAttributes, parsedProperties);
+                this.parseAssignmentEvent(bindParts[IDENT_KW_IDX$1], value, srcSpan, attribute.valueSpan, matchableAttributes, boundEvents);
+            }
+            else if (bindParts[KW_AT_IDX$1]) {
+                this.bindingParser.parseLiteralAttr(name, value, srcSpan, absoluteOffset, attribute.valueSpan, matchableAttributes, parsedProperties);
+            }
+            else if (bindParts[IDENT_BANANA_BOX_IDX$1]) {
+                this.bindingParser.parsePropertyBinding(bindParts[IDENT_BANANA_BOX_IDX$1], value, false, srcSpan, absoluteOffset, attribute.valueSpan, matchableAttributes, parsedProperties);
+                this.parseAssignmentEvent(bindParts[IDENT_BANANA_BOX_IDX$1], value, srcSpan, attribute.valueSpan, matchableAttributes, boundEvents);
+            }
+            else if (bindParts[IDENT_PROPERTY_IDX$1]) {
+                this.bindingParser.parsePropertyBinding(bindParts[IDENT_PROPERTY_IDX$1], value, false, srcSpan, absoluteOffset, attribute.valueSpan, matchableAttributes, parsedProperties);
+            }
+            else if (bindParts[IDENT_EVENT_IDX$1]) {
+                var events = [];
+                this.bindingParser.parseEvent(bindParts[IDENT_EVENT_IDX$1], value, srcSpan, attribute.valueSpan || srcSpan, matchableAttributes, events);
+                addEvents(events, boundEvents);
+            }
+        }
+        else {
+            hasBinding = this.bindingParser.parsePropertyInterpolation(name, value, srcSpan, attribute.valueSpan, matchableAttributes, parsedProperties);
+        }
+        return hasBinding;
+    };
+    HtmlAstToIvyAst.prototype._visitTextWithInterpolation = function (value, sourceSpan, i18n) {
+        var valueNoNgsp = replaceNgsp(value);
+        var expr = this.bindingParser.parseInterpolation(valueNoNgsp, sourceSpan);
+        return expr ? new BoundText(expr, sourceSpan, i18n) : new Text(valueNoNgsp, sourceSpan);
+    };
+    HtmlAstToIvyAst.prototype.parseVariable = function (identifier, value, sourceSpan, valueSpan, variables) {
+        if (identifier.indexOf('-') > -1) {
+            this.reportError("\"-\" is not allowed in variable names", sourceSpan);
+        }
+        variables.push(new Variable(identifier, value, sourceSpan, valueSpan));
+    };
+    HtmlAstToIvyAst.prototype.parseReference = function (identifier, value, sourceSpan, valueSpan, references) {
+        if (identifier.indexOf('-') > -1) {
+            this.reportError("\"-\" is not allowed in reference names", sourceSpan);
+        }
+        references.push(new Reference(identifier, value, sourceSpan, valueSpan));
+    };
+    HtmlAstToIvyAst.prototype.parseAssignmentEvent = function (name, expression, sourceSpan, valueSpan, targetMatchableAttrs, boundEvents) {
+        var events = [];
+        this.bindingParser.parseEvent(name + "Change", expression + "=$event", sourceSpan, valueSpan || sourceSpan, targetMatchableAttrs, events);
+        addEvents(events, boundEvents);
+    };
+    HtmlAstToIvyAst.prototype.reportError = function (message, sourceSpan, level) {
+        if (level === void 0) { level = ParseErrorLevel.ERROR; }
+        this.errors.push(new ParseError(sourceSpan, message, level));
+    };
+    return HtmlAstToIvyAst;
+}());
+var NonBindableVisitor$1 = /** @class */ (function () {
+    function NonBindableVisitor() {
+    }
+    NonBindableVisitor.prototype.visitElement = function (ast) {
+        var preparsedElement = preparseElement(ast);
+        if (preparsedElement.type === PreparsedElementType.SCRIPT ||
+            preparsedElement.type === PreparsedElementType.STYLE ||
+            preparsedElement.type === PreparsedElementType.STYLESHEET) {
+            // Skipping <script> for security reasons
+            // Skipping <style> and stylesheets as we already processed them
+            // in the StyleCompiler
+            return null;
+        }
+        var children = visitAll$1(this, ast.children, null);
+        return new Element(ast.name, visitAll$1(this, ast.attrs), 
+        /* inputs */ [], /* outputs */ [], children, /* references */ [], ast.sourceSpan, ast.startSourceSpan, ast.endSourceSpan);
+    };
+    NonBindableVisitor.prototype.visitComment = function (comment) { return null; };
+    NonBindableVisitor.prototype.visitAttribute = function (attribute) {
+        return new TextAttribute(attribute.name, attribute.value, attribute.sourceSpan, undefined, attribute.i18n);
+    };
+    NonBindableVisitor.prototype.visitText = function (text) { return new Text(text.value, text.sourceSpan); };
+    NonBindableVisitor.prototype.visitExpansion = function (expansion) { return null; };
+    NonBindableVisitor.prototype.visitExpansionCase = function (expansionCase) { return null; };
+    return NonBindableVisitor;
+}());
+var NON_BINDABLE_VISITOR$1 = new NonBindableVisitor$1();
+function normalizeAttributeName(attrName) {
+    return /^data-/i.test(attrName) ? attrName.substring(5) : attrName;
+}
+function addEvents(events, boundEvents) {
+    boundEvents.push.apply(boundEvents, __spread(events.map(function (e) { return BoundEvent.fromParsedEvent(e); })));
+}
+function isEmptyTextNode(node) {
+    return node instanceof Text$3 && node.value.trim().length == 0;
+}
+function isCommentNode(node) {
+    return node instanceof Comment;
+}
+function textContents(node) {
+    if (node.children.length !== 1 || !(node.children[0] instanceof Text$3)) {
+        return null;
+    }
+    else {
+        return node.children[0].value;
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var TagType;
+(function (TagType) {
+    TagType[TagType["ELEMENT"] = 0] = "ELEMENT";
+    TagType[TagType["TEMPLATE"] = 1] = "TEMPLATE";
+    TagType[TagType["PROJECTION"] = 2] = "PROJECTION";
+})(TagType || (TagType = {}));
+/**
+ * Generates an object that is used as a shared state between parent and all child contexts.
+ */
+function setupRegistry() {
+    return { getUniqueId: getSeqNumberGenerator(), icus: new Map() };
+}
+/**
+ * I18nContext is a helper class which keeps track of all i18n-related aspects
+ * (accumulates placeholders, bindings, etc) between i18nStart and i18nEnd instructions.
+ *
+ * When we enter a nested template, the top-level context is being passed down
+ * to the nested component, which uses this context to generate a child instance
+ * of I18nContext class (to handle nested template) and at the end, reconciles it back
+ * with the parent context.
+ *
+ * @param index Instruction index of i18nStart, which initiates this context
+ * @param ref Reference to a translation const that represents the content if thus context
+ * @param level Nestng level defined for child contexts
+ * @param templateIndex Instruction index of a template which this context belongs to
+ * @param meta Meta information (id, meaning, description, etc) associated with this context
+ */
+var I18nContext = /** @class */ (function () {
+    function I18nContext(index, ref, level, templateIndex, meta, registry) {
+        if (level === void 0) { level = 0; }
+        if (templateIndex === void 0) { templateIndex = null; }
+        this.index = index;
+        this.ref = ref;
+        this.level = level;
+        this.templateIndex = templateIndex;
+        this.meta = meta;
+        this.registry = registry;
+        this.bindings = new Set();
+        this.placeholders = new Map();
+        this.isEmitted = false;
+        this._unresolvedCtxCount = 0;
+        this._registry = registry || setupRegistry();
+        this.id = this._registry.getUniqueId();
+    }
+    I18nContext.prototype.appendTag = function (type, node, index, closed) {
+        if (node.isVoid && closed) {
+            return; // ignore "close" for void tags
+        }
+        var ph = node.isVoid || !closed ? node.startName : node.closeName;
+        var content = { type: type, index: index, ctx: this.id, isVoid: node.isVoid, closed: closed };
+        updatePlaceholderMap(this.placeholders, ph, content);
+    };
+    Object.defineProperty(I18nContext.prototype, "icus", {
+        get: function () { return this._registry.icus; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(I18nContext.prototype, "isRoot", {
+        get: function () { return this.level === 0; },
+        enumerable: true,
+        configurable: true
+    });
+    Object.defineProperty(I18nContext.prototype, "isResolved", {
+        get: function () { return this._unresolvedCtxCount === 0; },
+        enumerable: true,
+        configurable: true
+    });
+    I18nContext.prototype.getSerializedPlaceholders = function () {
+        var result = new Map();
+        this.placeholders.forEach(function (values, key) { return result.set(key, values.map(serializePlaceholderValue)); });
+        return result;
+    };
+    // public API to accumulate i18n-related content
+    I18nContext.prototype.appendBinding = function (binding) { this.bindings.add(binding); };
+    I18nContext.prototype.appendIcu = function (name, ref) {
+        updatePlaceholderMap(this._registry.icus, name, ref);
+    };
+    I18nContext.prototype.appendBoundText = function (node) {
+        var _this = this;
+        var phs = assembleBoundTextPlaceholders(node, this.bindings.size, this.id);
+        phs.forEach(function (values, key) { return updatePlaceholderMap.apply(void 0, __spread([_this.placeholders, key], values)); });
+    };
+    I18nContext.prototype.appendTemplate = function (node, index) {
+        // add open and close tags at the same time,
+        // since we process nested templates separately
+        this.appendTag(TagType.TEMPLATE, node, index, false);
+        this.appendTag(TagType.TEMPLATE, node, index, true);
+        this._unresolvedCtxCount++;
+    };
+    I18nContext.prototype.appendElement = function (node, index, closed) {
+        this.appendTag(TagType.ELEMENT, node, index, closed);
+    };
+    I18nContext.prototype.appendProjection = function (node, index) {
+        // add open and close tags at the same time,
+        // since we process projected content separately
+        this.appendTag(TagType.PROJECTION, node, index, false);
+        this.appendTag(TagType.PROJECTION, node, index, true);
+    };
+    /**
+     * Generates an instance of a child context based on the root one,
+     * when we enter a nested template within I18n section.
+     *
+     * @param index Instruction index of corresponding i18nStart, which initiates this context
+     * @param templateIndex Instruction index of a template which this context belongs to
+     * @param meta Meta information (id, meaning, description, etc) associated with this context
+     *
+     * @returns I18nContext instance
+     */
+    I18nContext.prototype.forkChildContext = function (index, templateIndex, meta) {
+        return new I18nContext(index, this.ref, this.level + 1, templateIndex, meta, this._registry);
+    };
+    /**
+     * Reconciles child context into parent one once the end of the i18n block is reached (i18nEnd).
+     *
+     * @param context Child I18nContext instance to be reconciled with parent context.
+     */
+    I18nContext.prototype.reconcileChildContext = function (context) {
+        var _this = this;
+        // set the right context id for open and close
+        // template tags, so we can use it as sub-block ids
+        ['start', 'close'].forEach(function (op) {
+            var key = context.meta[op + "Name"];
+            var phs = _this.placeholders.get(key) || [];
+            var tag = phs.find(findTemplateFn(_this.id, context.templateIndex));
+            if (tag) {
+                tag.ctx = context.id;
+            }
+        });
+        // reconcile placeholders
+        var childPhs = context.placeholders;
+        childPhs.forEach(function (values, key) {
+            var phs = _this.placeholders.get(key);
+            if (!phs) {
+                _this.placeholders.set(key, values);
+                return;
+            }
+            // try to find matching template...
+            var tmplIdx = phs.findIndex(findTemplateFn(context.id, context.templateIndex));
+            if (tmplIdx >= 0) {
+                // ... if found - replace it with nested template content
+                var isCloseTag = key.startsWith('CLOSE');
+                var isTemplateTag = key.endsWith('NG-TEMPLATE');
+                if (isTemplateTag) {
+                    // current template's content is placed before or after
+                    // parent template tag, depending on the open/close atrribute
+                    phs.splice.apply(phs, __spread([tmplIdx + (isCloseTag ? 0 : 1), 0], values));
+                }
+                else {
+                    var idx = isCloseTag ? values.length - 1 : 0;
+                    values[idx].tmpl = phs[tmplIdx];
+                    phs.splice.apply(phs, __spread([tmplIdx, 1], values));
+                }
+            }
+            else {
+                // ... otherwise just append content to placeholder value
+                phs.push.apply(phs, __spread(values));
+            }
+            _this.placeholders.set(key, phs);
+        });
+        this._unresolvedCtxCount--;
+    };
+    return I18nContext;
+}());
+//
+// Helper methods
+//
+function wrap(symbol, index, contextId, closed) {
+    var state = closed ? '/' : '';
+    return wrapI18nPlaceholder("" + state + symbol + index, contextId);
+}
+function wrapTag(symbol, _a, closed) {
+    var index = _a.index, ctx = _a.ctx, isVoid = _a.isVoid;
+    return isVoid ? wrap(symbol, index, ctx) + wrap(symbol, index, ctx, true) :
+        wrap(symbol, index, ctx, closed);
+}
+function findTemplateFn(ctx, templateIndex) {
+    return function (token) { return typeof token === 'object' && token.type === TagType.TEMPLATE &&
+        token.index === templateIndex && token.ctx === ctx; };
+}
+function serializePlaceholderValue(value) {
+    var element = function (data, closed) { return wrapTag('#', data, closed); };
+    var template = function (data, closed) { return wrapTag('*', data, closed); };
+    var projection = func

@@ -1,0 +1,26 @@
+(type, meta); };
+/**
+ * @Annotation
+ * @publicApi
+ */
+var NgModule = makeDecorator('NgModule', ɵ0$f, undefined, undefined, ɵ1$4);
+function preR3NgModuleCompile(moduleType, metadata) {
+    var imports = (metadata && metadata.imports) || [];
+    if (metadata && metadata.exports) {
+        imports = __spread(imports, [metadata.exports]);
+    }
+    moduleType.ɵinj = ɵɵdefineInjector({
+        factory: convertInjectableProviderToFactory(moduleType, { useClass: moduleType }),
+        providers: metadata && metadata.providers,
+        imports: imports,
+    });
+}
+var SWITCH_COMPILE_NGMODULE__POST_R3__ = compileNgModule;
+var SWITCH_COMPILE_NGMODULE__PRE_R3__ = preR3NgModuleCompile;
+var SWITCH_COMPILE_NGMODULE = SWITCH_COMPILE_NGMODULE__PRE_R3__;
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that c

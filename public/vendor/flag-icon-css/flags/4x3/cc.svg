@@ -1,0 +1,124 @@
+iewContainerParent || currView.parent;
+    }
+}
+/**
+ * @param {?} view
+ * @param {?} endView
+ * @return {?}
+ */
+function markParentViewsForCheckProjectedViews(view, endView) {
+    /** @type {?} */
+    let currView = view;
+    while (currView && currView !== endView) {
+        currView.state |= 64 /* CheckProjectedViews */;
+        currView = currView.viewContainerParent || currView.parent;
+    }
+}
+/**
+ * @param {?} view
+ * @param {?} nodeIndex
+ * @param {?} eventName
+ * @param {?} event
+ * @return {?}
+ */
+function dispatchEvent(view, nodeIndex, eventName, event) {
+    try {
+        /** @type {?} */
+        const nodeDef = view.def.nodes[nodeIndex];
+        /** @type {?} */
+        const startView = nodeDef.flags & 33554432 /* ComponentView */ ?
+            asElementData(view, nodeIndex).componentView :
+            view;
+        markParentViewsForCheck(startView);
+        return Services.handleEvent(view, nodeIndex, eventName, event);
+    }
+    catch (e) {
+        // Attention: Don't rethrow, as it would cancel Observable subscriptions!
+        view.root.errorHandler.handleError(e);
+    }
+}
+/**
+ * @param {?} view
+ * @return {?}
+ */
+function declaredViewContainer(view) {
+    if (view.parent) {
+        /** @type {?} */
+        const parentView = view.parent;
+        return asElementData(parentView, (/** @type {?} */ (view.parentNodeDef)).nodeIndex);
+    }
+    return null;
+}
+/**
+ * for component views, this is the host element.
+ * for embedded views, this is the index of the parent node
+ * that contains the view container.
+ * @param {?} view
+ * @return {?}
+ */
+function viewParentEl(view) {
+    /** @type {?} */
+    const parentView = view.parent;
+    if (parentView) {
+        return (/** @type {?} */ (view.parentNodeDef)).parent;
+    }
+    else {
+        return null;
+    }
+}
+/**
+ * @param {?} view
+ * @param {?} def
+ * @return {?}
+ */
+function renderNode(view, def) {
+    switch (def.flags & 201347067 /* Types */) {
+        case 1 /* TypeElement */:
+            return asElementData(view, def.nodeIndex).renderElement;
+        case 2 /* TypeText */:
+            return asTextData(view, def.nodeIndex).renderText;
+    }
+}
+/**
+ * @param {?} target
+ * @param {?} name
+ * @return {?}
+ */
+function elementEventFullName(target, name) {
+    return target ? `${target}:${name}` : name;
+}
+/**
+ * @param {?} view
+ * @return {?}
+ */
+function isComponentView(view) {
+    return !!view.parent && !!((/** @type {?} */ (view.parentNodeDef)).flags & 32768 /* Component */);
+}
+/**
+ * @param {?} view
+ * @return {?}
+ */
+function isEmbeddedView(view) {
+    return !!view.parent && !((/** @type {?} */ (view.parentNodeDef)).flags & 32768 /* Component */);
+}
+/**
+ * @param {?} queryId
+ * @return {?}
+ */
+function filterQueryId(queryId) {
+    return 1 << (queryId % 32);
+}
+/**
+ * @param {?} matchedQueriesDsl
+ * @return {?}
+ */
+function splitMatchedQueriesDsl(matchedQueriesDsl) {
+    /** @type {?} */
+    const matchedQueries = {};
+    /** @type {?} */
+    let matchedQueryIds = 0;
+    /** @type {?} */
+    const references = {};
+    if (matchedQueriesDsl) {
+        matchedQueriesDsl.forEach((/**
+         * @param {?

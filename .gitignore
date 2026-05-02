@@ -1,0 +1,35 @@
+# --- Dependencias ---
+/node_modules
+/vendor
+
+# --- Configuración y Secretos (¡MUY IMPORTANTE!) ---
+.env
+.env.backup
+.env.production
+php_errors.log
+
+# --- Archivos de Compilación (Frontend) ---
+public/build
+public/hot
+public/storage
+storage/*.key
+
+# --- Framework Cache y Logs ---
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/testing/*
+storage/framework/views/*
+storage/logs/*
+
+# --- Archivos de Sistema e IDEs ---
+.DS_Store
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+
+# --- Pruebas ---
+.phpunit.result.cache

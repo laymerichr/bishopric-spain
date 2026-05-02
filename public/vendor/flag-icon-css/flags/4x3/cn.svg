@@ -1,0 +1,33 @@
+dules = [];
+    /** @type {?} */
+    let scope = null;
+    for (let i = 0; i < providers.length; i++) {
+        /** @type {?} */
+        const provider = providers[i];
+        if (provider.token === INJECTOR_SCOPE) {
+            scope = provider.value;
+        }
+        if (provider.flags & 1073741824 /* TypeNgModule */) {
+            modules.push(provider.token);
+        }
+        provider.index = i;
+        providersByKey[tokenKey(provider.token)] = provider;
+    }
+    return {
+        // Will be filled later...
+        factory: null,
+        providersByKey,
+        providers,
+        modules,
+        scope: scope,
+    };
+}
+/**
+ * @param {?} data
+ * @return {?}
+ */
+function initNgModule(data) {
+    /** @type {?} */
+    const def = data._def;
+    /** @type {?} */
+    const providers = data

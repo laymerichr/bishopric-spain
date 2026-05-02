@@ -1,0 +1,35 @@
+ctor(key, optional, visibility) {
+        this.key = key;
+        this.optional = optional;
+        this.visibility = visibility;
+    }
+    /**
+     * @param {?} key
+     * @return {?}
+     */
+    static fromKey(key) {
+        return new ReflectiveDependency(key, false, null);
+    }
+}
+if (false) {
+    /** @type {?} */
+    ReflectiveDependency.prototype.key;
+    /** @type {?} */
+    ReflectiveDependency.prototype.optional;
+    /** @type {?} */
+    ReflectiveDependency.prototype.visibility;
+}
+/** @type {?} */
+const _EMPTY_LIST = [];
+/**
+ * An internal resolved representation of a `Provider` used by the `Injector`.
+ *
+ * \@usageNotes
+ * This is usually created automatically by `Injector.resolveAndCreate`.
+ *
+ * It can be created manually, as follows:
+ *
+ * ### Example
+ *
+ * ```typescript
+ * var resolvedProviders = Injector.resolve([{ provide: 'message', useValue:

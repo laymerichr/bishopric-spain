@@ -1,0 +1,20 @@
+   inputsStore = generatePropertyAliases(directiveInputs, i, inputsStore);
+        outputsStore = generatePropertyAliases(directiveDef.outputs, i, outputsStore);
+    }
+    if (inputsStore !== null) {
+        if (inputsStore.hasOwnProperty('class') || inputsStore.hasOwnProperty('className')) {
+            tNode.flags |= 16 /* hasClassInput */;
+        }
+        if (inputsStore.hasOwnProperty('style')) {
+            tNode.flags |= 32 /* hasStyleInput */;
+        }
+    }
+    tNode.initialInputs = inputsFromAttrs;
+    tNode.inputs = inputsStore;
+    tNode.outputs = outputsStore;
+}
+/**
+ * Mapping between attributes names that don't correspond to their element property names.
+ *
+ * Performance note: this function is written as a series of if checks (instead of, say, a property
+ * object loo

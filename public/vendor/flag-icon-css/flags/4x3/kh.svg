@@ -1,0 +1,156 @@
+s function should be defined');
+                setCurrentQueryIndex(queryStartIdx);
+                directiveDef.contentQueries(2 /* Update */, lView[directiveDefIdx], directiveDefIdx);
+            }
+        }
+    }
+}
+/** Refreshes child components in the current view (update mode). */
+function refreshChildComponents(hostLView, components) {
+    for (var i = 0; i < components.length; i++) {
+        refreshComponent(hostLView, components[i]);
+    }
+}
+/** Renders child components in the current view (creation mode). */
+function renderChildComponents(hostLView, components) {
+    for (var i = 0; i < components.length; i++) {
+        renderComponent(hostLView, components[i]);
+    }
+}
+/**
+ * Creates a native element from a tag name, using a renderer.
+ * @param name the tag name
+ * @param renderer A renderer to use
+ * @returns the element created
+ */
+function elementCreate(name, renderer, namespace) {
+    if (isProceduralRenderer(renderer)) {
+        return renderer.createElement(name, namespace);
+    }
+    else {
+        return namespace === null ? renderer.createElement(name) :
+            renderer.createElementNS(namespace, name);
+    }
+}
+function createLView(parentLView, tView, context, flags, host, tHostNode, rendererFactory, renderer, sanitizer, injector) {
+    var lView = ngDevMode ? cloneToLViewFromTViewBlueprint(tView) : tView.blueprint.slice();
+    lView[HOST] = host;
+    lView[FLAGS] = flags | 4 /* CreationMode */ | 128 /* Attached */ | 8 /* FirstLViewPass */;
+    resetPreOrderHookFlags(lView);
+    lView[PARENT] = lView[DECLARATION_VIEW] = parentLView;
+    lView[CONTEXT] = context;
+    lView[RENDERER_FACTORY] = (rendererFactory || parentLView && parentLView[RENDERER_FACTORY]);
+    ngDevMode && assertDefined(lView[RENDERER_FACTORY], 'RendererFactory is required');
+    lView[RENDERER] = (renderer || parentLView && parentLView[RENDERER]);
+    ngDevMode && assertDefined(lView[RENDERER], 'Renderer is required');
+    lView[SANITIZER] = sanitizer || parentLView && parentLView[SANITIZER] || null;
+    lView[INJECTOR$1] = injector || parentLView && parentLView[INJECTOR$1] || null;
+    lView[T_HOST] = tHostNode;
+    ngDevMode && assertEqual(tView.type == 2 /* Embedded */ ? parentLView !== null : true, true, 'Embedded views must have parentLView');
+    lView[DECLARATION_COMPONENT_VIEW] =
+        tView.type == 2 /* Embedded */ ? parentLView[DECLARATION_COMPONENT_VIEW] : lView;
+    ngDevMode && attachLViewDebug(lView);
+    return lView;
+}
+function getOrCreateTNode(tView, tHostNode, index, type, name, attrs) {
+    // Keep this function short, so that the VM will inline it.
+    var adjustedIndex = index + HEADER_OFFSET;
+    var tNode = tView.data[adjustedIndex] ||
+        createTNodeAtIndex(tView, tHostNode, adjustedIndex, type, name, attrs);
+    setPreviousOrParentTNode(tNode, true);
+    return tNode;
+}
+function createTNodeAtIndex(tView, tHostNode, adjustedIndex, type, name, attrs) {
+    var previousOrParentTNode = getPreviousOrParentTNode();
+    var isParent = getIsParent();
+    var parent = isParent ? previousOrParentTNode : previousOrParentTNode && previousOrParentTNode.parent;
+    // Parents cannot cross component boundaries because components will be used in multiple places,
+    // so it's only set if the view is the same.
+    var parentInSameView = parent && parent !== tHostNode;
+    var tParentNode = parentInSameView ? parent : null;
+    var tNode = tView.data[adjustedIndex] =
+        createTNode(tView, tParentNode, type, adjustedIndex, name, attrs);
+    // Assign a pointer to the first child node of a given view. The first node is not always the one
+    // at index 0, in case of i18n, index 0 can be the instruction `i18nStart` and the first node has
+    // the index 1 or more, so we can't just check node index.
+    if (tView.firstChild === null) {
+        tView.firstChild = tNode;
+    }
+    if (previousOrParentTNode) {
+        if (isParent && previousOrParentTNode.child == null &&
+            (tNode.parent !== null || previousOrParentTNode.type === 2 /* View */)) {
+            // We are in the same view, which means we are adding content node to the parent view.
+            previousOrParentTNode.child = tNode;
+        }
+        else if (!isParent) {
+            previousOrParentTNode.next = tNode;
+        }
+    }
+    return tNode;
+}
+function assignTViewNodeToLView(tView, tParentNode, index, lView) {
+    // View nodes are not stored in data because they can be added / removed at runtime (which
+    // would cause indices to change). Their TNodes are instead stored in tView.node.
+    var tNode = tView.node;
+    if (tNode == null) {
+        ngDevMode && tParentNode &&
+            assertNodeOfPossibleTypes(tParentNode, 3 /* Element */, 0 /* Container */);
+        tView.node = tNode = createTNode(tView, tParentNode, //
+        2 /* View */, index, null, null);
+    }
+    return lView[T_HOST] = tNode;
+}
+/**
+ * When elements are created dynamically after a view blueprint is created (e.g. through
+ * i18nApply() or ComponentFactory.create), we need to adjust the blueprint for future
+ * template passes.
+ *
+ * @param tView `TView` associated with `LView`
+ * @param view The `LView` containing the blueprint to adjust
+ * @param numSlotsToAlloc The number of slots to alloc in the LView, should be >0
+ */
+function allocExpando(tView, lView, numSlotsToAlloc) {
+    ngDevMode && assertGreaterThan(numSlotsToAlloc, 0, 'The number of slots to alloc should be greater than 0');
+    if (numSlotsToAlloc > 0) {
+        if (tView.firstCreatePass) {
+            for (var i = 0; i < numSlotsToAlloc; i++) {
+                tView.blueprint.push(null);
+                tView.data.push(null);
+                lView.push(null);
+            }
+            // We should only increment the expando start index if there aren't already directives
+            // and injectors saved in the "expando" section
+            if (!tView.expandoInstructions) {
+                tView.expandoStartIndex += numSlotsToAlloc;
+            }
+            else {
+                // Since we're adding the dynamic nodes into the expando section, we need to let the host
+                // bindings know that they should skip x slots
+                tView.expandoInstructions.push(numSlotsToAlloc);
+            }
+        }
+    }
+}
+//////////////////////////
+//// Render
+//////////////////////////
+/**
+ * Processes a view in the creation mode. This includes a number of steps in a specific order:
+ * - creating view query functions (if any);
+ * - executing a template function in the creation mode;
+ * - updating static queries (if any);
+ * - creating child components defined in a given view.
+ */
+function renderView(tView, lView, context) {
+    ngDevMode && assertEqual(isCreationMode(lView), true, 'Should be run in creation mode');
+    enterView(lView, lView[T_HOST]);
+    try {
+        var viewQuery = tView.viewQuery;
+        if (viewQuery !== null) {
+            executeViewQueryFn(1 /* Create */, viewQuery, context);
+        }
+        // Execute a template associated with this view, if it exists. A template function might not be
+        // defined for the root component views.
+        var templateFn = tView.template;
+        if (templateFn !== null) {
+            executeTemplate(tView, lView, templateFn, 1 /*

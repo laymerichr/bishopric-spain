@@ -1,0 +1,234 @@
+ry = registerModuleFactory;
+    exports.ɵregisterNgModuleType = registerNgModuleType;
+    exports.ɵrenderComponent = renderComponent$1;
+    exports.ɵresetCompiledComponents = resetCompiledComponents;
+    exports.ɵresolveComponentResources = resolveComponentResources;
+    exports.ɵsetClassMetadata = setClassMetadata;
+    exports.ɵsetCurrentInjector = setCurrentInjector;
+    exports.ɵsetDocument = setDocument;
+    exports.ɵsetLocaleId = setLocaleId;
+    exports.ɵstore = store;
+    exports.ɵstringify = stringify;
+    exports.ɵted = textDef;
+    exports.ɵtransitiveScopesFor = transitiveScopesFor;
+    exports.ɵunregisterLocaleData = unregisterAllLocaleData;
+    exports.ɵunv = unwrapValue;
+    exports.ɵunwrapSafeValue = unwrapSafeValue;
+    exports.ɵvid = viewDef;
+    exports.ɵwhenRendered = whenRendered;
+    exports.ɵɵCopyDefinitionFeature = ɵɵCopyDefinitionFeature;
+    exports.ɵɵInheritDefinitionFeature = ɵɵInheritDefinitionFeature;
+    exports.ɵɵNgOnChangesFeature = ɵɵNgOnChangesFeature;
+    exports.ɵɵProvidersFeature = ɵɵProvidersFeature;
+    exports.ɵɵadvance = ɵɵadvance;
+    exports.ɵɵattribute = ɵɵattribute;
+    exports.ɵɵattributeInterpolate1 = ɵɵattributeInterpolate1;
+    exports.ɵɵattributeInterpolate2 = ɵɵattributeInterpolate2;
+    exports.ɵɵattributeInterpolate3 = ɵɵattributeInterpolate3;
+    exports.ɵɵattributeInterpolate4 = ɵɵattributeInterpolate4;
+    exports.ɵɵattributeInterpolate5 = ɵɵattributeInterpolate5;
+    exports.ɵɵattributeInterpolate6 = ɵɵattributeInterpolate6;
+    exports.ɵɵattributeInterpolate7 = ɵɵattributeInterpolate7;
+    exports.ɵɵattributeInterpolate8 = ɵɵattributeInterpolate8;
+    exports.ɵɵattributeInterpolateV = ɵɵattributeInterpolateV;
+    exports.ɵɵclassMap = ɵɵclassMap;
+    exports.ɵɵclassMapInterpolate1 = ɵɵclassMapInterpolate1;
+    exports.ɵɵclassMapInterpolate2 = ɵɵclassMapInterpolate2;
+    exports.ɵɵclassMapInterpolate3 = ɵɵclassMapInterpolate3;
+    exports.ɵɵclassMapInterpolate4 = ɵɵclassMapInterpolate4;
+    exports.ɵɵclassMapInterpolate5 = ɵɵclassMapInterpolate5;
+    exports.ɵɵclassMapInterpolate6 = ɵɵclassMapInterpolate6;
+    exports.ɵɵclassMapInterpolate7 = ɵɵclassMapInterpolate7;
+    exports.ɵɵclassMapInterpolate8 = ɵɵclassMapInterpolate8;
+    exports.ɵɵclassMapInterpolateV = ɵɵclassMapInterpolateV;
+    exports.ɵɵclassProp = ɵɵclassProp;
+    exports.ɵɵcomponentHostSyntheticListener = ɵɵcomponentHostSyntheticListener;
+    exports.ɵɵcontainer = ɵɵcontainer;
+    exports.ɵɵcontainerRefreshEnd = ɵɵcontainerRefreshEnd;
+    exports.ɵɵcontainerRefreshStart = ɵɵcontainerRefreshStart;
+    exports.ɵɵcontentQuery = ɵɵcontentQuery;
+    exports.ɵɵdefaultStyleSanitizer = ɵɵdefaultStyleSanitizer;
+    exports.ɵɵdefineComponent = ɵɵdefineComponent;
+    exports.ɵɵdefineDirective = ɵɵdefineDirective;
+    exports.ɵɵdefineInjectable = ɵɵdefineInjectable;
+    exports.ɵɵdefineInjector = ɵɵdefineInjector;
+    exports.ɵɵdefineNgModule = ɵɵdefineNgModule;
+    exports.ɵɵdefinePipe = ɵɵdefinePipe;
+    exports.ɵɵdirectiveInject = ɵɵdirectiveInject;
+    exports.ɵɵdisableBindings = ɵɵdisableBindings;
+    exports.ɵɵelement = ɵɵelement;
+    exports.ɵɵelementContainer = ɵɵelementContainer;
+    exports.ɵɵelementContainerEnd = ɵɵelementContainerEnd;
+    exports.ɵɵelementContainerStart = ɵɵelementContainerStart;
+    exports.ɵɵelementEnd = ɵɵelementEnd;
+    exports.ɵɵelementStart = ɵɵelementStart;
+    exports.ɵɵembeddedViewEnd = ɵɵembeddedViewEnd;
+    exports.ɵɵembeddedViewStart = ɵɵembeddedViewStart;
+    exports.ɵɵenableBindings = ɵɵenableBindings;
+    exports.ɵɵgetCurrentView = ɵɵgetCurrentView;
+    exports.ɵɵgetFactoryOf = ɵɵgetFactoryOf;
+    exports.ɵɵgetInheritedFactory = ɵɵgetInheritedFactory;
+    exports.ɵɵhostProperty = ɵɵhostProperty;
+    exports.ɵɵi18n = ɵɵi18n;
+    exports.ɵɵi18nApply = ɵɵi18nApply;
+    exports.ɵɵi18nAttributes = ɵɵi18nAttributes;
+    exports.ɵɵi18nEnd = ɵɵi18nEnd;
+    exports.ɵɵi18nExp = ɵɵi18nExp;
+    exports.ɵɵi18nPostprocess = ɵɵi18nPostprocess;
+    exports.ɵɵi18nStart = ɵɵi18nStart;
+    exports.ɵɵinject = ɵɵinject;
+    exports.ɵɵinjectAttribute = ɵɵinjectAttribute;
+    exports.ɵɵinjectPipeChangeDetectorRef = ɵɵinjectPipeChangeDetectorRef;
+    exports.ɵɵinvalidFactory = ɵɵinvalidFactory;
+    exports.ɵɵinvalidFactoryDep = ɵɵinvalidFactoryDep;
+    exports.ɵɵlistener = ɵɵlistener;
+    exports.ɵɵloadQuery = ɵɵloadQuery;
+    exports.ɵɵnamespaceHTML = ɵɵnamespaceHTML;
+    exports.ɵɵnamespaceMathML = ɵɵnamespaceMathML;
+    exports.ɵɵnamespaceSVG = ɵɵnamespaceSVG;
+    exports.ɵɵnextContext = ɵɵnextContext;
+    exports.ɵɵpipe = ɵɵpipe;
+    exports.ɵɵpipeBind1 = ɵɵpipeBind1;
+    exports.ɵɵpipeBind2 = ɵɵpipeBind2;
+    exports.ɵɵpipeBind3 = ɵɵpipeBind3;
+    exports.ɵɵpipeBind4 = ɵɵpipeBind4;
+    exports.ɵɵpipeBindV = ɵɵpipeBindV;
+    exports.ɵɵprojection = ɵɵprojection;
+    exports.ɵɵprojectionDef = ɵɵprojectionDef;
+    exports.ɵɵproperty = ɵɵproperty;
+    exports.ɵɵpropertyInterpolate = ɵɵpropertyInterpolate;
+    exports.ɵɵpropertyInterpolate1 = ɵɵpropertyInterpolate1;
+    exports.ɵɵpropertyInterpolate2 = ɵɵpropertyInterpolate2;
+    exports.ɵɵpropertyInterpolate3 = ɵɵpropertyInterpolate3;
+    exports.ɵɵpropertyInterpolate4 = ɵɵpropertyInterpolate4;
+    exports.ɵɵpropertyInterpolate5 = ɵɵpropertyInterpolate5;
+    exports.ɵɵpropertyInterpolate6 = ɵɵpropertyInterpolate6;
+    exports.ɵɵpropertyInterpolate7 = ɵɵpropertyInterpolate7;
+    exports.ɵɵpropertyInterpolate8 = ɵɵpropertyInterpolate8;
+    exports.ɵɵpropertyInterpolateV = ɵɵpropertyInterpolateV;
+    exports.ɵɵpureFunction0 = ɵɵpureFunction0;
+    exports.ɵɵpureFunction1 = ɵɵpureFunction1;
+    exports.ɵɵpureFunction2 = ɵɵpureFunction2;
+    exports.ɵɵpureFunction3 = ɵɵpureFunction3;
+    exports.ɵɵpureFunction4 = ɵɵpureFunction4;
+    exports.ɵɵpureFunction5 = ɵɵpureFunction5;
+    exports.ɵɵpureFunction6 = ɵɵpureFunction6;
+    exports.ɵɵpureFunction7 = ɵɵpureFunction7;
+    exports.ɵɵpureFunction8 = ɵɵpureFunction8;
+    exports.ɵɵpureFunctionV = ɵɵpureFunctionV;
+    exports.ɵɵqueryRefresh = ɵɵqueryRefresh;
+    exports.ɵɵreference = ɵɵreference;
+    exports.ɵɵresolveBody = ɵɵresolveBody;
+    exports.ɵɵresolveDocument = ɵɵresolveDocument;
+    exports.ɵɵresolveWindow = ɵɵresolveWindow;
+    exports.ɵɵrestoreView = ɵɵrestoreView;
+    exports.ɵɵsanitizeHtml = ɵɵsanitizeHtml;
+    exports.ɵɵsanitizeResourceUrl = ɵɵsanitizeResourceUrl;
+    exports.ɵɵsanitizeScript = ɵɵsanitizeScript;
+    exports.ɵɵsanitizeStyle = ɵɵsanitizeStyle;
+    exports.ɵɵsanitizeUrl = ɵɵsanitizeUrl;
+    exports.ɵɵsanitizeUrlOrResourceUrl = ɵɵsanitizeUrlOrResourceUrl;
+    exports.ɵɵselect = ɵɵselect;
+    exports.ɵɵsetComponentScope = ɵɵsetComponentScope;
+    exports.ɵɵsetNgModuleScope = ɵɵsetNgModuleScope;
+    exports.ɵɵstaticContentQuery = ɵɵstaticContentQuery;
+    exports.ɵɵstaticViewQuery = ɵɵstaticViewQuery;
+    exports.ɵɵstyleMap = ɵɵstyleMap;
+    exports.ɵɵstyleProp = ɵɵstyleProp;
+    exports.ɵɵstylePropInterpolate1 = ɵɵstylePropInterpolate1;
+    exports.ɵɵstylePropInterpolate2 = ɵɵstylePropInterpolate2;
+    exports.ɵɵstylePropInterpolate3 = ɵɵstylePropInterpolate3;
+    exports.ɵɵstylePropInterpolate4 = ɵɵstylePropInterpolate4;
+    exports.ɵɵstylePropInterpolate5 = ɵɵstylePropInterpolate5;
+    exports.ɵɵstylePropInterpolate6 = ɵɵstylePropInterpolate6;
+    exports.ɵɵstylePropInterpolate7 = ɵɵstylePropInterpolate7;
+    exports.ɵɵstylePropInterpolate8 = ɵɵstylePropInterpolate8;
+    exports.ɵɵstylePropInterpolateV = ɵɵstylePropInterpolateV;
+    exports.ɵɵstyleSanitizer = ɵɵstyleSanitizer;
+    exports.ɵɵtemplate = ɵɵtemplate;
+    exports.ɵɵtemplateRefExtractor = ɵɵtemplateRefExtractor;
+    exports.ɵɵtext = ɵɵtext;
+    exports.ɵɵtextInterpolate = ɵɵtextInterpolate;
+    exports.ɵɵtextInterpolate1 = ɵɵtextInterpolate1;
+    exports.ɵɵtextInterpolate2 = ɵɵtextInterpolate2;
+    exports.ɵɵtextInterpolate3 = ɵɵtextInterpolate3;
+    exports.ɵɵtextInterpolate4 = ɵɵtextInterpolate4;
+    exports.ɵɵtextInterpolate5 = ɵɵtextInterpolate5;
+    exports.ɵɵtextInterpolate6 = ɵɵtextInterpolate6;
+    exports.ɵɵtextInterpolate7 = ɵɵtextInterpolate7;
+    exports.ɵɵtextInterpolate8 = ɵɵtextInterpolate8;
+    exports.ɵɵtextInterpolateV = ɵɵtextInterpolateV;
+    exports.ɵɵupdateSyntheticHostBinding = ɵɵupdateSyntheticHostBinding;
+    exports.ɵɵviewQuery = ɵɵviewQuery;
+
+    Object.defineProperty(exports, '__esModule', { value: true });
+
+})));
+//# sourceMappingURL=core.umd.js.map
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        
+# engine.io-parser
+
+[![Build Status](https://secure.travis-ci.org/socketio/engine.io-parser.svg?branch=master)](https://travis-ci.org/socketio/engine.io-parser)
+[![NPM version](https://badge.fury.io/js/engine.io-parser.svg)](https://npmjs.com/package/engine.io-parser)
+
+This is the JavaScript parser for the engine.io protocol encoding,
+shared by both
+[engine.io-client](https://github.com/socketio/engine.io-client) and
+[engine.io](https://github.com/socketio/engine.io).
+
+## How to use
+
+### Standalone
+
+The parser can encode/decode packets, payloads, and payloads as binary
+with the following methods: `encodePacket`, `decodePacket`, `encodePayload`,
+`decodePayload`, `encodePayloadAsBinary`, `decodePayloadAsBinary`.
+
+The browser-side parser also includes `encodePayloadAsArrayBuffer` and `encodePayloadAsBlob`.
+
+Example:
+
+```js
+var parser = require('engine.io-parser');
+
+var data = new Buffer(5);
+for (var i = 0; i < data.length; i++) { data[i] = i; }
+
+parser.encodePacket({ type: 'message', data: data }, function(encoded) {
+  var decodedData = parser.decodePacket(encoded); // { type: 'message', data: data }
+});
+```
+
+### With browserify
+
+Engine.IO Parser is a commonjs module, which means you can include it by using
+`require` on the browser and package using [browserify](http://browserify.org/):
+
+1. install the parser package
+
+    ```shell
+    npm install engine.io-parser
+    ```
+
+1. write your app code
+
+    ```js
+    var parser = require('engine.io-parser');
+
+    var testBuffer = new Int8Array(10);
+    for (var i = 0; i < testBuffer.length; i++) testBuffer[i] = i;
+
+    var packets = [{ type: 'message', data: testBuffer.buffer }, { type: 'message', data: 'hello' }];
+
+    parser.encodePayload(packets, function(encoded) {
+      parser.decodePayload(encoded,
+        function(packet, index, total) {
+          var isLast = index + 1 == total;
+          if (!isLast) {
+            var buffer = new Int8Array(packet.data); // testBuffer
+          } else {
+            var message = packet.data; // 'hello'
+          }
+        });
+    });
+    ``

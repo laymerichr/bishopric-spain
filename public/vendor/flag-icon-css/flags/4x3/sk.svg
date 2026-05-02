@@ -1,0 +1,23 @@
+hat case we shouldn't
+    // unnecessarily require the JIT compiler.
+    if (compilerProviders.length === 0) {
+        return Promise.resolve(moduleFactory);
+    }
+    var compiler = getCompilerFacade();
+    var compilerInjector = Injector.create({ providers: compilerProviders });
+    var resourceLoader = compilerInjector.get(compiler.ResourceLoader);
+    // The resource loader can also return a string while the "resolveComponentResources"
+    // always expects a promise. Therefore we need to wrap the returned value in a promise.
+    return resolveComponentResources(function (url) { return Promise.resolve(resourceLoader.get(url)); })
+        .then(function () { return moduleFactory; });
+}
+// the `window.ng` global utilities are only available in non-VE versions of
+// Angular. The function switch below will make sure that the code is not
+// included into Angular when PRE mode is active.
+function publishDefaultGlobalUtils__PRE_R3__() { }
+function publishDefaultGlobalUtils__POST_R3__() {
+    ngDevMode && publishDefaultGlobalUtils();
+}
+var publishDefaultGlobalUtils$1 = publishDefaultGlobalUtils__PRE_R3__;
+var isBoundToModule = isBoundToModule__PRE_R3__;
+function isBoundToModule__PRE_R3__

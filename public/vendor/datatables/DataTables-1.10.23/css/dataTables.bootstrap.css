@@ -1,0 +1,100 @@
+eturn function (args) { return callCheckStmt(checkIndex, args); };
+    };
+    ViewBuilder.prototype._createLiteralMapConverter = function (sourceSpan, keys) {
+        if (keys.length === 0) {
+            var valueExpr_2 = o.importExpr(Identifiers.EMPTY_MAP);
+            return function () { return valueExpr_2; };
+        }
+        var map = o.literalMap(keys.map(function (e, i) { return (__assign(__assign({}, e), { value: o.literal(i) })); }));
+        var checkIndex = this.nodes.length;
+        this.nodes.push(function () { return ({
+            sourceSpan: sourceSpan,
+            nodeFlags: 64 /* TypePureObject */,
+            nodeDef: o.importExpr(Identifiers.pureObjectDef).callFn([
+                o.literal(checkIndex),
+                map,
+            ])
+        }); });
+        return function (args) { return callCheckStmt(checkIndex, args); };
+    };
+    ViewBuilder.prototype._createPipeConverter = function (expression, name, argCount) {
+        var pipe = this.usedPipes.find(function (pipeSummary) { return pipeSummary.name === name; });
+        if (pipe.pure) {
+            var checkIndex_1 = this.nodes.length;
+            this.nodes.push(function () { return ({
+                sourceSpan: expression.sourceSpan,
+                nodeFlags: 128 /* TypePurePipe */,
+                nodeDef: o.importExpr(Identifiers.purePipeDef).callFn([
+                    o.literal(checkIndex_1),
+                    o.literal(argCount),
+                ])
+            }); });
+            // find underlying pipe in the component view
+            var compViewExpr = VIEW_VAR;
+            var compBuilder = this;
+            while (compBuilder.parent) {
+                compBuilder = compBuilder.parent;
+                compViewExpr = compViewExpr.prop('parent').cast(o.DYNAMIC_TYPE);
+            }
+            var pipeNodeIndex = compBuilder.purePipeNodeIndices[name];
+            var pipeValueExpr_1 = o.importExpr(Identifiers.nodeValue).callFn([compViewExpr, o.literal(pipeNodeIndex)]);
+            return function (args) { return callUnwrapValue(expression.nodeIndex, expression.bindingIndex, callCheckStmt(checkIndex_1, [pipeValueExpr_1].concat(args))); };
+        }
+        else {
+            var nodeIndex = this._createPipe(expression.sourceSpan, pipe);
+            var nodeValueExpr_1 = o.importExpr(Identifiers.nodeValue).callFn([VIEW_VAR, o.literal(nodeIndex)]);
+            return function (args) { return callUnwrapValue(expression.nodeIndex, expression.bindingIndex, nodeValueExpr_1.callMethod('transform', args)); };
+        }
+    };
+    ViewBuilder.prototype._createPipe = function (sourceSpan, pipe) {
+        var _this = this;
+        var nodeIndex = this.nodes.length;
+        var flags = 0 /* None */;
+        pipe.type.lifecycleHooks.forEach(function (lifecycleHook) {
+            // for pipes, we only support ngOnDestroy
+            if (lifecycleHook === LifecycleHooks.OnDestroy) {
+                flags |= lifecycleHookToNodeFlag(lifecycleHook);
+            }
+        });
+        var depExprs = pipe.type.diDeps.map(function (diDep) { return depDef(_this.outputCtx, diDep); });
+        // function pipeDef(
+        //   flags: NodeFlags, ctor: any, deps: ([DepFlags, any] | any)[]): NodeDef
+        this.nodes.push(function () { return ({
+            sourceSpan: sourceSpan,
+            nodeFlags: 16 /* TypePipe */,
+            nodeDef: o.importExpr(Identifiers.pipeDef).callFn([
+                o.literal(flags), _this.outputCtx.importExpr(pipe.type.reference), o.literalArr(depExprs)
+            ])
+        }); });
+        return nodeIndex;
+    };
+    /**
+     * For the AST in `UpdateExpression.value`:
+     * - create nodes for pipes, literal arrays and, literal maps,
+     * - update the AST to replace pipes, literal arrays and, literal maps with calls to check fn.
+     *
+     * WARNING: This might create new nodeDefs (for pipes and literal arrays and literal maps)!
+     */
+    ViewBuilder.prototype._preprocessUpdateExpression = function (expression) {
+        var _this = this;
+        return {
+            nodeIndex: expression.nodeIndex,
+            bindingIndex: expression.bindingIndex,
+            sourceSpan: expression.sourceSpan,
+            context: expression.context,
+            value: convertPropertyBindingBuiltins({
+                createLiteralArrayConverter: function (argCount) { return _this._createLiteralArrayConverter(expression.sourceSpan, argCount); },
+                createLiteralMapConverter: function (keys) {
+                    return _this._createLiteralMapConverter(expression.sourceSpan, keys);
+                },
+                createPipeConverter: function (name, argCount) {
+                    return _this._createPipeConverter(expression, name, argCount);
+                }
+            }, expression.value)
+        };
+    };
+    ViewBuilder.prototype._createNodeExpressions = function () {
+        var self = this;
+        var updateBindingCount = 0;
+        var updateRendererStmts = [];
+        var updateDirectivesStm

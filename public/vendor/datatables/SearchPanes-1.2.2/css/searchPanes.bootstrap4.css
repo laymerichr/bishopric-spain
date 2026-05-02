@@ -1,0 +1,252 @@
+RenderNodeIndex(viewDef, nodeIndex) {
+        var renderNodeIndex = -1;
+        for (var i = 0; i <= nodeIndex; i++) {
+            var nodeDef = viewDef.nodes[i];
+            if (nodeDef.flags & 3 /* CatRenderNode */) {
+                renderNodeIndex++;
+            }
+        }
+        return renderNodeIndex;
+    }
+    function findHostElement(view) {
+        while (view && !isComponentView(view)) {
+            view = view.parent;
+        }
+        if (view.parent) {
+            return asElementData(view.parent, viewParentEl(view).nodeIndex);
+        }
+        return null;
+    }
+    function collectReferences(view, nodeDef, references) {
+        for (var refName in nodeDef.references) {
+            references[refName] = getQueryValue(view, nodeDef, nodeDef.references[refName]);
+        }
+    }
+    function callWithDebugContext(action, fn, self, args) {
+        var oldAction = _currentAction;
+        var oldView = _currentView;
+        var oldNodeIndex = _currentNodeIndex;
+        try {
+            _currentAction = action;
+            var result = fn.apply(self, args);
+            _currentView = oldView;
+            _currentNodeIndex = oldNodeIndex;
+            _currentAction = oldAction;
+            return result;
+        }
+        catch (e) {
+            if (isViewDebugError(e) || !_currentView) {
+                throw e;
+            }
+            throw viewWrappedDebugError(e, getCurrentDebugContext());
+        }
+    }
+    function getCurrentDebugContext() {
+        return _currentView ? new DebugContext_(_currentView, _currentNodeIndex) : null;
+    }
+    var DebugRendererFactory2 = /** @class */ (function () {
+        function DebugRendererFactory2(delegate) {
+            this.delegate = delegate;
+        }
+        DebugRendererFactory2.prototype.createRenderer = function (element, renderData) {
+            return new DebugRenderer2(this.delegate.createRenderer(element, renderData));
+        };
+        DebugRendererFactory2.prototype.begin = function () {
+            if (this.delegate.begin) {
+                this.delegate.begin();
+            }
+        };
+        DebugRendererFactory2.prototype.end = function () {
+            if (this.delegate.end) {
+                this.delegate.end();
+            }
+        };
+        DebugRendererFactory2.prototype.whenRenderingDone = function () {
+            if (this.delegate.whenRenderingDone) {
+                return this.delegate.whenRenderingDone();
+            }
+            return Promise.resolve(null);
+        };
+        return DebugRendererFactory2;
+    }());
+    var DebugRenderer2 = /** @class */ (function () {
+        function DebugRenderer2(delegate) {
+            this.delegate = delegate;
+            /**
+             * Factory function used to create a `DebugContext` when a node is created.
+             *
+             * The `DebugContext` allows to retrieve information about the nodes that are useful in tests.
+             *
+             * The factory is configurable so that the `DebugRenderer2` could instantiate either a View Engine
+             * or a Render context.
+             */
+            this.debugContextFactory = getCurrentDebugContext;
+            this.data = this.delegate.data;
+        }
+        DebugRenderer2.prototype.createDebugContext = function (nativeElement) { return this.debugContextFactory(nativeElement); };
+        DebugRenderer2.prototype.destroyNode = function (node) {
+            var debugNode = getDebugNode$1(node);
+            removeDebugNodeFromIndex(debugNode);
+            if (debugNode instanceof DebugNode__PRE_R3__) {
+                debugNode.listeners.length = 0;
+            }
+            if (this.delegate.destroyNode) {
+                this.delegate.destroyNode(node);
+            }
+        };
+        DebugRenderer2.prototype.destroy = function () { this.delegate.destroy(); };
+        DebugRenderer2.prototype.createElement = function (name, namespace) {
+            var el = this.delegate.createElement(name, namespace);
+            var debugCtx = this.createDebugContext(el);
+            if (debugCtx) {
+                var debugEl = new DebugElement__PRE_R3__(el, null, debugCtx);
+                debugEl.name = name;
+                indexDebugNode(debugEl);
+            }
+            return el;
+        };
+        DebugRenderer2.prototype.createComment = function (value) {
+            var comment = this.delegate.createComment(value);
+            var debugCtx = this.createDebugContext(comment);
+            if (debugCtx) {
+                indexDebugNode(new DebugNode__PRE_R3__(comment, null, debugCtx));
+            }
+            return comment;
+        };
+        DebugRenderer2.prototype.createText = function (value) {
+            var text = this.delegate.createText(value);
+            var debugCtx = this.createDebugContext(text);
+            if (debugCtx) {
+                indexDebugNode(new DebugNode__PRE_R3__(text, null, debugCtx));
+            }
+            return text;
+        };
+        DebugRenderer2.prototype.appendChild = function (parent, newChild) {
+            var debugEl = getDebugNode$1(parent);
+            var debugChildEl = getDebugNode$1(newChild);
+            if (debugEl && debugChildEl && debugEl instanceof DebugElement__PRE_R3__) {
+                debugEl.addChild(debugChildEl);
+            }
+            this.delegate.appendChild(parent, newChild);
+        };
+        DebugRenderer2.prototype.insertBefore = function (parent, newChild, refChild) {
+            var debugEl = getDebugNode$1(parent);
+            var debugChildEl = getDebugNode$1(newChild);
+            var debugRefEl = getDebugNode$1(refChild);
+            if (debugEl && debugChildEl && debugEl instanceof DebugElement__PRE_R3__) {
+                debugEl.insertBefore(debugRefEl, debugChildEl);
+            }
+            this.delegate.insertBefore(parent, newChild, refChild);
+        };
+        DebugRenderer2.prototype.removeChild = function (parent, oldChild) {
+            var debugEl = getDebugNode$1(parent);
+            var debugChildEl = getDebugNode$1(oldChild);
+            if (debugEl && debugChildEl && debugEl instanceof DebugElement__PRE_R3__) {
+                debugEl.removeChild(debugChildEl);
+            }
+            this.delegate.removeChild(parent, oldChild);
+        };
+        DebugRenderer2.prototype.selectRootElement = function (selectorOrNode, preserveContent) {
+            var el = this.delegate.selectRootElement(selectorOrNode, preserveContent);
+            var debugCtx = getCurrentDebugContext();
+            if (debugCtx) {
+                indexDebugNode(new DebugElement__PRE_R3__(el, null, debugCtx));
+            }
+            return el;
+        };
+        DebugRenderer2.prototype.setAttribute = function (el, name, value, namespace) {
+            var debugEl = getDebugNode$1(el);
+            if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+                var fullName = namespace ? namespace + ':' + name : name;
+                debugEl.attributes[fullName] = value;
+            }
+            this.delegate.setAttribute(el, name, value, namespace);
+        };
+        DebugRenderer2.prototype.removeAttribute = function (el, name, namespace) {
+            var debugEl = getDebugNode$1(el);
+            if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+                var fullName = namespace ? namespace + ':' + name : name;
+                debugEl.attributes[fullName] = null;
+            }
+            this.delegate.removeAttribute(el, name, namespace);
+        };
+        DebugRenderer2.prototype.addClass = function (el, name) {
+            var debugEl = getDebugNode$1(el);
+            if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+                debugEl.classes[name] = true;
+            }
+            this.delegate.addClass(el, name);
+        };
+        DebugRenderer2.prototype.removeClass = function (el, name) {
+            var debugEl = getDebugNode$1(el);
+            if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+                debugEl.classes[name] = false;
+            }
+            this.delegate.removeClass(el, name);
+        };
+        DebugRenderer2.prototype.setStyle = function (el, style, value, flags) {
+            var debugEl = getDebugNode$1(el);
+            if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+                debugEl.styles[style] = value;
+            }
+            this.delegate.setStyle(el, style, value, flags);
+        };
+        DebugRenderer2.prototype.removeStyle = function (el, style, flags) {
+            var debugEl = getDebugNode$1(el);
+            if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+                debugEl.styles[style] = null;
+            }
+            this.delegate.removeStyle(el, style, flags);
+        };
+        DebugRenderer2.prototype.setProperty = function (el, name, value) {
+            var debugEl = getDebugNode$1(el);
+            if (debugEl && debugEl instanceof DebugElement__PRE_R3__) {
+                debugEl.properties[name] = value;
+            }
+            this.delegate.setProperty(el, name, value);
+        };
+        DebugRenderer2.prototype.listen = function (target, eventName, callback) {
+            if (typeof target !== 'string') {
+                var debugEl = getDebugNode$1(target);
+                if (debugEl) {
+                    debugEl.listeners.push(new DebugEventListener(eventName, callback));
+                }
+            }
+            return this.delegate.listen(target, eventName, callback);
+        };
+        DebugRenderer2.prototype.parentNode = function (node) { return this.delegate.parentNode(node); };
+        DebugRenderer2.prototype.nextSibling = function (node) { return this.delegate.nextSibling(node); };
+        DebugRenderer2.prototype.setValue = function (node, value) { return this.delegate.setValue(node, value); };
+        return DebugRenderer2;
+    }());
+
+    /**
+     * @license
+     * Copyright Google Inc. All Rights Reserved.
+     *
+     * Use of this source code is governed by an MIT-style license that can be
+     * found in the LICENSE file at https://angular.io/license
+     */
+    function overrideProvider(override) {
+        initServicesIfNeeded();
+        return Services.overrideProvider(override);
+    }
+    function overrideComponentView(comp, componentFactory) {
+        initServicesIfNeeded();
+        return Services.overrideComponentView(comp, componentFactory);
+    }
+    function clearOverrides() {
+        initServicesIfNeeded();
+        return Services.clearOverrides();
+    }
+    // Attention: this function is called as top level function.
+    // Putting any logic in here will destroy closure tree shaking!
+    function createNgModuleFactory(ngModuleType, bootstrapComponents, defFactory) {
+        return new NgModuleFactory_(ngModuleType, bootstrapComponents, defFactory);
+    }
+    function cloneNgModuleDefinition(def) {
+        var providers = Array.from(def.providers);
+        var modules = Array.from(def.modules);
+        var providersByKey = {};
+        for (var key in def.providersByKey) {
+  

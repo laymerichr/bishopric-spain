@@ -1,0 +1,3709 @@
+w, which requires walking the view tree rather
+        // than using the ctx arg. In this case, the retrieval and binding level will be different.
+        // 2 - we are looking up a local ref, which requires restoring the view where the local
+        // ref is stored
+        if (this.isListenerScope() && (retrievalLevel < this.bindingLevel || localRefLookup)) {
+            if (!this.parent.restoreViewVariable) {
+                // parent saves variable to generate a shared `const $s$ = getCurrentView();` instruction
+                this.parent.restoreViewVariable = variable(this.parent.freshReferenceName());
+            }
+            this.restoreViewVariable = this.parent.restoreViewVariable;
+        }
+    };
+    BindingScope.prototype.restoreViewStatement = function () {
+        // restoreView($state$);
+        return this.restoreViewVariable ?
+            [instruction(null, Identifiers$1.restoreView, [this.restoreViewVariable]).toStmt()] :
+            [];
+    };
+    BindingScope.prototype.viewSnapshotStatements = function () {
+        // const $state$ = getCurrentView();
+        var getCurrentViewInstruction = instruction(null, Identifiers$1.getCurrentView, []);
+        return this.restoreViewVariable ?
+            [this.restoreViewVariable.set(getCurrentViewInstruction).toConstDecl()] :
+            [];
+    };
+    BindingScope.prototype.isListenerScope = function () { return this.parent && this.parent.bindingLevel === this.bindingLevel; };
+    BindingScope.prototype.variableDeclarations = function () {
+        var _this = this;
+        var currentContextLevel = 0;
+        return Array.from(this.map.values())
+            .filter(function (value) { return value.declare; })
+            .sort(function (a, b) { return b.retrievalLevel - a.retrievalLevel || b.priority - a.priority; })
+            .reduce(function (stmts, value) {
+            var levelDiff = _this.bindingLevel - value.retrievalLevel;
+            var currStmts = value.declareLocalCallback(_this, levelDiff - currentContextLevel);
+            currentContextLevel = levelDiff;
+            return stmts.concat(currStmts);
+        }, []);
+    };
+    BindingScope.prototype.freshReferenceName = function () {
+        var current = this;
+        // Find the top scope as it maintains the global reference count
+        while (current.parent)
+            current = current.parent;
+        var ref = "" + REFERENCE_PREFIX + current.referenceNameIndex++;
+        return ref;
+    };
+    return BindingScope;
+}());
+/**
+ * Creates a `CssSelector` given a tag name and a map of attributes
+ */
+function createCssSelector(elementName, attributes) {
+    var cssSelector = new CssSelector();
+    var elementNameNoNs = splitNsName(elementName)[1];
+    cssSelector.setElement(elementNameNoNs);
+    Object.getOwnPropertyNames(attributes).forEach(function (name) {
+        var nameNoNs = splitNsName(name)[1];
+        var value = attributes[name];
+        cssSelector.addAttribute(nameNoNs, value);
+        if (name.toLowerCase() === 'class') {
+            var classes = value.trim().split(/\s+/);
+            classes.forEach(function (className) { return cssSelector.addClassName(className); });
+        }
+    });
+    return cssSelector;
+}
+/**
+ * Creates an array of expressions out of an `ngProjectAs` attributes
+ * which can be added to the instruction parameters.
+ */
+function getNgProjectAsLiteral(attribute) {
+    // Parse the attribute value into a CssSelectorList. Note that we only take the
+    // first selector, because we don't support multiple selectors in ngProjectAs.
+    var parsedR3Selector = parseSelectorToR3Selector(attribute.value)[0];
+    return [literal(5 /* ProjectAs */), asLiteral(parsedR3Selector)];
+}
+/**
+ * Gets the instruction to generate for an interpolated property
+ * @param interpolation An Interpolation AST
+ */
+function getPropertyInterpolationExpression(interpolation) {
+    switch (getInterpolationArgsLength(interpolation)) {
+        case 1:
+            return Identifiers$1.propertyInterpolate;
+        case 3:
+            return Identifiers$1.propertyInterpolate1;
+        case 5:
+            return Identifiers$1.propertyInterpolate2;
+        case 7:
+            return Identifiers$1.propertyInterpolate3;
+        case 9:
+            return Identifiers$1.propertyInterpolate4;
+        case 11:
+            return Identifiers$1.propertyInterpolate5;
+        case 13:
+            return Identifiers$1.propertyInterpolate6;
+        case 15:
+            return Identifiers$1.propertyInterpolate7;
+        case 17:
+            return Identifiers$1.propertyInterpolate8;
+        default:
+            return Identifiers$1.propertyInterpolateV;
+    }
+}
+/**
+ * Gets the instruction to generate for an interpolated attribute
+ * @param interpolation An Interpolation AST
+ */
+function getAttributeInterpolationExpression(interpolation) {
+    switch (getInterpolationArgsLength(interpolation)) {
+        case 3:
+            return Identifiers$1.attributeInterpolate1;
+        case 5:
+            return Identifiers$1.attributeInterpolate2;
+        case 7:
+            return Identifiers$1.attributeInterpolate3;
+        case 9:
+            return Identifiers$1.attributeInterpolate4;
+        case 11:
+            return Identifiers$1.attributeInterpolate5;
+        case 13:
+            return Identifiers$1.attributeInterpolate6;
+        case 15:
+            return Identifiers$1.attributeInterpolate7;
+        case 17:
+            return Identifiers$1.attributeInterpolate8;
+        default:
+            return Identifiers$1.attributeInterpolateV;
+    }
+}
+/**
+ * Gets the instruction to generate for interpolated text.
+ * @param interpolation An Interpolation AST
+ */
+function getTextInterpolationExpression(interpolation) {
+    switch (getInterpolationArgsLength(interpolation)) {
+        case 1:
+            return Identifiers$1.textInterpolate;
+        case 3:
+            return Identifiers$1.textInterpolate1;
+        case 5:
+            return Identifiers$1.textInterpolate2;
+        case 7:
+            return Identifiers$1.textInterpolate3;
+        case 9:
+            return Identifiers$1.textInterpolate4;
+        case 11:
+            return Identifiers$1.textInterpolate5;
+        case 13:
+            return Identifiers$1.textInterpolate6;
+        case 15:
+            return Identifiers$1.textInterpolate7;
+        case 17:
+            return Identifiers$1.textInterpolate8;
+        default:
+            return Identifiers$1.textInterpolateV;
+    }
+}
+/**
+ * Parse a template into render3 `Node`s and additional metadata, with no other dependencies.
+ *
+ * @param template text of the template to parse
+ * @param templateUrl URL to use for source mapping of the parsed template
+ * @param options options to modify how the template is parsed
+ */
+function parseTemplate(template, templateUrl, options) {
+    if (options === void 0) { options = {}; }
+    var interpolationConfig = options.interpolationConfig, preserveWhitespaces = options.preserveWhitespaces, enableI18nLegacyMessageIdFormat = options.enableI18nLegacyMessageIdFormat;
+    var bindingParser = makeBindingParser(interpolationConfig);
+    var htmlParser = new HtmlParser();
+    var parseResult = htmlParser.parse(template, templateUrl, __assign(__assign({ leadingTriviaChars: LEADING_TRIVIA_CHARS }, options), { tokenizeExpansionForms: true }));
+    if (parseResult.errors && parseResult.errors.length > 0) {
+        return { errors: parseResult.errors, nodes: [], styleUrls: [], styles: [] };
+    }
+    var rootNodes = parseResult.rootNodes;
+    // process i18n meta information (scan attributes, generate ids)
+    // before we run whitespace removal process, because existing i18n
+    // extraction process (ng xi18n) relies on a raw content to generate
+    // message ids
+    var i18nMetaVisitor = new I18nMetaVisitor(interpolationConfig, /* keepI18nAttrs */ !preserveWhitespaces, enableI18nLegacyMessageIdFormat);
+    rootNodes = visitAll$1(i18nMetaVisitor, rootNodes);
+    if (!preserveWhitespaces) {
+        rootNodes = visitAll$1(new WhitespaceVisitor(), rootNodes);
+        // run i18n meta visitor again in case whitespaces are removed (because that might affect
+        // generated i18n message content) and first pass indicated that i18n content is present in a
+        // template. During this pass i18n IDs generated at the first pass will be preserved, so we can
+        // mimic existing extraction process (ng xi18n)
+        if (i18nMetaVisitor.hasI18nMeta) {
+            rootNodes = visitAll$1(new I18nMetaVisitor(interpolationConfig, /* keepI18nAttrs */ false), rootNodes);
+        }
+    }
+    var _a = htmlAstToRender3Ast(rootNodes, bindingParser), nodes = _a.nodes, errors = _a.errors, styleUrls = _a.styleUrls, styles = _a.styles;
+    if (errors && errors.length > 0) {
+        return { errors: errors, nodes: [], styleUrls: [], styles: [] };
+    }
+    return { nodes: nodes, styleUrls: styleUrls, styles: styles };
+}
+var elementRegistry = new DomElementSchemaRegistry();
+/**
+ * Construct a `BindingParser` with a default configuration.
+ */
+function makeBindingParser(interpolationConfig) {
+    if (interpolationConfig === void 0) { interpolationConfig = DEFAULT_INTERPOLATION_CONFIG; }
+    return new BindingParser(new IvyParser(new Lexer()), interpolationConfig, elementRegistry, null, []);
+}
+function resolveSanitizationFn(context, isAttribute) {
+    switch (context) {
+        case SecurityContext.HTML:
+            return importExpr(Identifiers$1.sanitizeHtml);
+        case SecurityContext.SCRIPT:
+            return importExpr(Identifiers$1.sanitizeScript);
+        case SecurityContext.STYLE:
+            // the compiler does not fill in an instruction for [style.prop?] binding
+            // values because the style algorithm knows internally what props are subject
+            // to sanitization (only [attr.style] values are explicitly sanitized)
+            return isAttribute ? importExpr(Identifiers$1.sanitizeStyle) : null;
+        case SecurityContext.URL:
+            return importExpr(Identifiers$1.sanitizeUrl);
+        case SecurityContext.RESOURCE_URL:
+            return importExpr(Identifiers$1.sanitizeResourceUrl);
+        default:
+            return null;
+    }
+}
+function isSingleElementTemplate(children) {
+    return children.length === 1 && children[0] instanceof Element;
+}
+function isTextNode(node) {
+    return node instanceof Text || node instanceof BoundText || node instanceof Icu;
+}
+function hasTextChildrenOnly(children) {
+    return children.every(isTextNode);
+}
+/** Name of the global variable that is used to determine if we use Closure translations or not */
+var NG_I18N_CLOSURE_MODE = 'ngI18nClosureMode';
+/**
+ * Generate statements that define a given translation message.
+ *
+ * ```
+ * var I18N_1;
+ * if (typeof ngI18nClosureMode !== undefined && ngI18nClosureMode) {
+ *     var MSG_EXTERNAL_XXX = goog.getMsg(
+ *          "Some message with {$interpolation}!",
+ *          { "interpolation": "\uFFFD0\uFFFD" }
+ *     );
+ *     I18N_1 = MSG_EXTERNAL_XXX;
+ * }
+ * else {
+ *     I18N_1 = $localize`Some message with ${'\uFFFD0\uFFFD'}!`;
+ * }
+ * ```
+ *
+ * @param message The original i18n AST message node
+ * @param variable The variable that will be assigned the translation, e.g. `I18N_1`.
+ * @param closureVar The variable for Closure `goog.getMsg` calls, e.g. `MSG_EXTERNAL_XXX`.
+ * @param params Object mapping placeholder names to their values (e.g.
+ * `{ "interpolation": "\uFFFD0\uFFFD" }`).
+ * @param transformFn Optional transformation function that will be applied to the translation (e.g.
+ * post-processing).
+ * @returns An array of statements that defined a given translation.
+ */
+function getTranslationDeclStmts(message, variable, closureVar, params, transformFn) {
+    if (params === void 0) { params = {}; }
+    var statements = [
+        declareI18nVariable(variable),
+        ifStmt(createClosureModeGuard(), createGoogleGetMsgStatements(variable, message, closureVar, i18nFormatPlaceholderNames(params, /* useCamelCase */ true)), createLocalizeStatements(variable, message, i18nFormatPlaceholderNames(params, /* useCamelCase */ false))),
+    ];
+    if (transformFn) {
+        statements.push(new ExpressionStatement(variable.set(transformFn(variable))));
+    }
+    return statements;
+}
+/**
+ * Create the expression that will be used to guard the closure mode block
+ * It is equivalent to:
+ *
+ * ```
+ * typeof ngI18nClosureMode !== undefined && ngI18nClosureMode
+ * ```
+ */
+function createClosureModeGuard() {
+    return typeofExpr(variable(NG_I18N_CLOSURE_MODE))
+        .notIdentical(literal('undefined', STRING_TYPE))
+        .and(variable(NG_I18N_CLOSURE_MODE));
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var EMPTY_ARRAY = [];
+// This regex matches any binding names that contain the "attr." prefix, e.g. "attr.required"
+// If there is a match, the first matching group will contain the attribute name to bind.
+var ATTR_REGEX = /attr\.([^\]]+)/;
+function baseDirectiveFields(meta, constantPool, bindingParser) {
+    var definitionMap = new DefinitionMap();
+    var selectors = parseSelectorToR3Selector(meta.selector);
+    // e.g. `type: MyDirective`
+    definitionMap.set('type', meta.internalType);
+    // e.g. `selectors: [['', 'someDir', '']]`
+    if (selectors.length > 0) {
+        definitionMap.set('selectors', asLiteral(selectors));
+    }
+    if (meta.queries.length > 0) {
+        // e.g. `contentQueries: (rf, ctx, dirIndex) => { ... }
+        definitionMap.set('contentQueries', createContentQueriesFunction(meta.queries, constantPool, meta.name));
+    }
+    if (meta.viewQueries.length) {
+        definitionMap.set('viewQuery', createViewQueriesFunction(meta.viewQueries, constantPool, meta.name));
+    }
+    // e.g. `hostBindings: (rf, ctx) => { ... }
+    definitionMap.set('hostBindings', createHostBindingsFunction(meta.host, meta.typeSourceSpan, bindingParser, constantPool, meta.selector || '', meta.name, definitionMap));
+    // e.g 'inputs: {a: 'a'}`
+    definitionMap.set('inputs', conditionallyCreateMapObjectLiteral(meta.inputs, true));
+    // e.g 'outputs: {a: 'a'}`
+    definitionMap.set('outputs', conditionallyCreateMapObjectLiteral(meta.outputs));
+    if (meta.exportAs !== null) {
+        definitionMap.set('exportAs', literalArr(meta.exportAs.map(function (e) { return literal(e); })));
+    }
+    return definitionMap;
+}
+/**
+ * Add features to the definition map.
+ */
+function addFeatures(definitionMap, meta) {
+    // e.g. `features: [NgOnChangesFeature()]`
+    var features = [];
+    var providers = meta.providers;
+    var viewProviders = meta.viewProviders;
+    if (providers || viewProviders) {
+        var args = [providers || new LiteralArrayExpr([])];
+        if (viewProviders) {
+            args.push(viewProviders);
+        }
+        features.push(importExpr(Identifiers$1.ProvidersFeature).callFn(args));
+    }
+    if (meta.usesInheritance) {
+        features.push(importExpr(Identifiers$1.InheritDefinitionFeature));
+    }
+    if (meta.fullInheritance) {
+        features.push(importExpr(Identifiers$1.CopyDefinitionFeature));
+    }
+    if (meta.lifecycle.usesOnChanges) {
+        features.push(importExpr(Identifiers$1.NgOnChangesFeature).callFn(EMPTY_ARRAY));
+    }
+    if (features.length) {
+        definitionMap.set('features', literalArr(features));
+    }
+}
+/**
+ * Compile a directive for the render3 runtime as defined by the `R3DirectiveMetadata`.
+ */
+function compileDirectiveFromMetadata(meta, constantPool, bindingParser) {
+    var definitionMap = baseDirectiveFields(meta, constantPool, bindingParser);
+    addFeatures(definitionMap, meta);
+    var expression = importExpr(Identifiers$1.defineDirective).callFn([definitionMap.toLiteralMap()]);
+    var type = createTypeForDef(meta, Identifiers$1.DirectiveDefWithMeta);
+    return { expression: expression, type: type };
+}
+/**
+ * Compile a component for the render3 runtime as defined by the `R3ComponentMetadata`.
+ */
+function compileComponentFromMetadata(meta, constantPool, bindingParser) {
+    var e_1, _a;
+    var definitionMap = baseDirectiveFields(meta, constantPool, bindingParser);
+    addFeatures(definitionMap, meta);
+    var selector = meta.selector && CssSelector.parse(meta.selector);
+    var firstSelector = selector && selector[0];
+    // e.g. `attr: ["class", ".my.app"]`
+    // This is optional an only included if the first selector of a component specifies attributes.
+    if (firstSelector) {
+        var selectorAttributes = firstSelector.getAttrs();
+        if (selectorAttributes.length) {
+            definitionMap.set('attrs', constantPool.getConstLiteral(literalArr(selectorAttributes.map(function (value) { return value != null ? literal(value) : literal(undefined); })), 
+            /* forceShared */ true));
+        }
+    }
+    // Generate the CSS matcher that recognize directive
+    var directiveMatcher = null;
+    if (meta.directives.length > 0) {
+        var matcher = new SelectorMatcher();
+        try {
+            for (var _b = __values(meta.directives), _c = _b.next(); !_c.done; _c = _b.next()) {
+                var _d = _c.value, selector_1 = _d.selector, expression_1 = _d.expression;
+                matcher.addSelectables(CssSelector.parse(selector_1), expression_1);
+            }
+        }
+        catch (e_1_1) { e_1 = { error: e_1_1 }; }
+        finally {
+            try {
+                if (_c && !_c.done && (_a = _b.return)) _a.call(_b);
+            }
+            finally { if (e_1) throw e_1.error; }
+        }
+        directiveMatcher = matcher;
+    }
+    // e.g. `template: function MyComponent_Template(_ctx, _cm) {...}`
+    var templateTypeName = meta.name;
+    var templateName = templateTypeName ? templateTypeName + "_Template" : null;
+    var directivesUsed = new Set();
+    var pipesUsed = new Set();
+    var changeDetection = meta.changeDetection;
+    var template = meta.template;
+    var templateBuilder = new TemplateDefinitionBuilder(constantPool, BindingScope.ROOT_SCOPE, 0, templateTypeName, null, null, templateName, directiveMatcher, directivesUsed, meta.pipes, pipesUsed, Identifiers$1.namespaceHTML, meta.relativeContextFilePath, meta.i18nUseExternalIds);
+    var templateFunctionExpression = templateBuilder.buildTemplateFunction(template.nodes, []);
+    // We need to provide this so that dynamically generated components know what
+    // projected content blocks to pass through to the component when it is instantiated.
+    var ngContentSelectors = templateBuilder.getNgContentSelectors();
+    if (ngContentSelectors) {
+        definitionMap.set('ngContentSelectors', ngContentSelectors);
+    }
+    // e.g. `decls: 2`
+    definitionMap.set('decls', literal(templateBuilder.getConstCount()));
+    // e.g. `vars: 2`
+    definitionMap.set('vars', literal(templateBuilder.getVarCount()));
+    // e.g. `consts: [['one', 'two'], ['three', 'four']]
+    var consts = templateBuilder.getConsts();
+    if (consts.length > 0) {
+        definitionMap.set('consts', literalArr(consts));
+    }
+    definitionMap.set('template', templateFunctionExpression);
+    // e.g. `directives: [MyDirective]`
+    if (directivesUsed.size) {
+        var directivesExpr = literalArr(Array.from(directivesUsed));
+        if (meta.wrapDirectivesAndPipesInClosure) {
+            directivesExpr = fn([], [new ReturnStatement(directivesExpr)]);
+        }
+        definitionMap.set('directives', directivesExpr);
+    }
+    // e.g. `pipes: [MyPipe]`
+    if (pipesUsed.size) {
+        var pipesExpr = literalArr(Array.from(pipesUsed));
+        if (meta.wrapDirectivesAndPipesInClosure) {
+            pipesExpr = fn([], [new ReturnStatement(pipesExpr)]);
+        }
+        definitionMap.set('pipes', pipesExpr);
+    }
+    if (meta.encapsulation === null) {
+        meta.encapsulation = ViewEncapsulation.Emulated;
+    }
+    // e.g. `styles: [str1, str2]`
+    if (meta.styles && meta.styles.length) {
+        var styleValues = meta.encapsulation == ViewEncapsulation.Emulated ?
+            compileStyles(meta.styles, CONTENT_ATTR, HOST_ATTR) :
+            meta.styles;
+        var strings = styleValues.map(function (str) { return literal(str); });
+        definitionMap.set('styles', literalArr(strings));
+    }
+    else if (meta.encapsulation === ViewEncapsulation.Emulated) {
+        // If there is no style, don't generate css selectors on elements
+        meta.encapsulation = ViewEncapsulation.None;
+    }
+    // Only set view encapsulation if it's not the default value
+    if (meta.encapsulation !== ViewEncapsulation.Emulated) {
+        definitionMap.set('encapsulation', literal(meta.encapsulation));
+    }
+    // e.g. `animation: [trigger('123', [])]`
+    if (meta.animations !== null) {
+        definitionMap.set('data', literalMap([{ key: 'animation', value: meta.animations, quoted: false }]));
+    }
+    // Only set the change detection flag if it's defined and it's not the default.
+    if (changeDetection != null && changeDetection !== ChangeDetectionStrategy.Default) {
+        definitionMap.set('changeDetection', literal(changeDetection));
+    }
+    var expression = importExpr(Identifiers$1.defineComponent).callFn([definitionMap.toLiteralMap()]);
+    var type = createTypeForDef(meta, Identifiers$1.ComponentDefWithMeta);
+    return { expression: expression, type: type };
+}
+/**
+ * A wrapper around `compileDirective` which depends on render2 global analysis data as its input
+ * instead of the `R3DirectiveMetadata`.
+ *
+ * `R3DirectiveMetadata` is computed from `CompileDirectiveMetadata` and other statically reflected
+ * information.
+ */
+function compileDirectiveFromRender2(outputCtx, directive, reflector, bindingParser) {
+    var name = identifierName(directive.type);
+    name || error("Cannot resolver the name of " + directive.type);
+    var definitionField = outputCtx.constantPool.propertyNameOf(1 /* Directive */);
+    var meta = directiveMetadataFromGlobalMetadata(directive, outputCtx, reflector);
+    var res = compileDirectiveFromMetadata(meta, outputCtx.constantPool, bindingParser);
+    var factoryRes = compileFactoryFunction(__assign(__assign({}, meta), { injectFn: Identifiers$1.directiveInject, target: R3FactoryTarget.Directive }));
+    var ngFactoryDefStatement = new ClassStmt(name, null, [new ClassField('ɵfac', INFERRED_TYPE, [StmtModifier.Static], factoryRes.factory)], [], new ClassMethod(null, [], []), []);
+    var directiveDefStatement = new ClassStmt(name, null, [new ClassField(definitionField, INFERRED_TYPE, [StmtModifier.Static], res.expression)], [], new ClassMethod(null, [], []), []);
+    // Create the partial class to be merged with the actual class.
+    outputCtx.statements.push(ngFactoryDefStatement, directiveDefStatement);
+}
+/**
+ * A wrapper around `compileComponent` which depends on render2 global analysis data as its input
+ * instead of the `R3DirectiveMetadata`.
+ *
+ * `R3ComponentMetadata` is computed from `CompileDirectiveMetadata` and other statically reflected
+ * information.
+ */
+function compileComponentFromRender2(outputCtx, component, render3Ast, reflector, bindingParser, directiveTypeBySel, pipeTypeByName) {
+    var name = identifierName(component.type);
+    name || error("Cannot resolver the name of " + component.type);
+    var definitionField = outputCtx.constantPool.propertyNameOf(2 /* Component */);
+    var summary = component.toSummary();
+    // Compute the R3ComponentMetadata from the CompileDirectiveMetadata
+    var meta = __assign(__assign({}, directiveMetadataFromGlobalMetadata(component, outputCtx, reflector)), { selector: component.selector, template: { nodes: render3Ast.nodes }, directives: [], pipes: typeMapToExpressionMap(pipeTypeByName, outputCtx), viewQueries: queriesFromGlobalMetadata(component.viewQueries, outputCtx), wrapDirectivesAndPipesInClosure: false, styles: (summary.template && summary.template.styles) || EMPTY_ARRAY, encapsulation: (summary.template && summary.template.encapsulation) || ViewEncapsulation.Emulated, interpolation: DEFAULT_INTERPOLATION_CONFIG, animations: null, viewProviders: component.viewProviders.length > 0 ? new WrappedNodeExpr(component.viewProviders) : null, relativeContextFilePath: '', i18nUseExternalIds: true });
+    var res = compileComponentFromMetadata(meta, outputCtx.constantPool, bindingParser);
+    var factoryRes = compileFactoryFunction(__assign(__assign({}, meta), { injectFn: Identifiers$1.directiveInject, target: R3FactoryTarget.Directive }));
+    var ngFactoryDefStatement = new ClassStmt(name, null, [new ClassField('ɵfac', INFERRED_TYPE, [StmtModifier.Static], factoryRes.factory)], [], new ClassMethod(null, [], []), []);
+    var componentDefStatement = new ClassStmt(name, null, [new ClassField(definitionField, INFERRED_TYPE, [StmtModifier.Static], res.expression)], [], new ClassMethod(null, [], []), []);
+    // Create the partial class to be merged with the actual class.
+    outputCtx.statements.push(ngFactoryDefStatement, componentDefStatement);
+}
+/**
+ * Compute `R3DirectiveMetadata` given `CompileDirectiveMetadata` and a `CompileReflector`.
+ */
+function directiveMetadataFromGlobalMetadata(directive, outputCtx, reflector) {
+    // The global-analysis based Ivy mode in ngc is no longer utilized/supported.
+    throw new Error('unsupported');
+}
+/**
+ * Convert `CompileQueryMetadata` into `R3QueryMetadata`.
+ */
+function queriesFromGlobalMetadata(queries, outputCtx) {
+    return queries.map(function (query) {
+        var read = null;
+        if (query.read && query.read.identifier) {
+            read = outputCtx.importExpr(query.read.identifier.reference);
+        }
+        return {
+            propertyName: query.propertyName,
+            first: query.first,
+            predicate: selectorsFromGlobalMetadata(query.selectors, outputCtx),
+            descendants: query.descendants, read: read,
+            static: !!query.static
+        };
+    });
+}
+/**
+ * Convert `CompileTokenMetadata` for query selectors into either an expression for a predicate
+ * type, or a list of string predicates.
+ */
+function selectorsFromGlobalMetadata(selectors, outputCtx) {
+    if (selectors.length > 1 || (selectors.length == 1 && selectors[0].value)) {
+        var selectorStrings = selectors.map(function (value) { return value.value; });
+        selectorStrings.some(function (value) { return !value; }) &&
+            error('Found a type among the string selectors expected');
+        return outputCtx.constantPool.getConstLiteral(literalArr(selectorStrings.map(function (value) { return literal(value); })));
+    }
+    if (selectors.length == 1) {
+        var first = selectors[0];
+        if (first.identifier) {
+            return outputCtx.importExpr(first.identifier.reference);
+        }
+    }
+    error('Unexpected query form');
+    return NULL_EXPR;
+}
+function prepareQueryParams(query, constantPool) {
+    var parameters = [getQueryPredicate(query, constantPool), literal(query.descendants)];
+    if (query.read) {
+        parameters.push(query.read);
+    }
+    return parameters;
+}
+function convertAttributesToExpressions(attributes) {
+    var e_2, _a;
+    var values = [];
+    try {
+        for (var _b = __values(Object.getOwnPropertyNames(attributes)), _c = _b.next(); !_c.done; _c = _b.next()) {
+            var key = _c.value;
+            var value = attributes[key];
+            values.push(literal(key), value);
+        }
+    }
+    catch (e_2_1) { e_2 = { error: e_2_1 }; }
+    finally {
+        try {
+            if (_c && !_c.done && (_a = _b.return)) _a.call(_b);
+        }
+        finally { if (e_2) throw e_2.error; }
+    }
+    return values;
+}
+// Define and update any content queries
+function createContentQueriesFunction(queries, constantPool, name) {
+    var e_3, _a;
+    var createStatements = [];
+    var updateStatements = [];
+    var tempAllocator = temporaryAllocator(updateStatements, TEMPORARY_NAME);
+    try {
+        for (var queries_1 = __values(queries), queries_1_1 = queries_1.next(); !queries_1_1.done; queries_1_1 = queries_1.next()) {
+            var query = queries_1_1.value;
+            var queryInstruction = query.static ? Identifiers$1.staticContentQuery : Identifiers$1.contentQuery;
+            // creation, e.g. r3.contentQuery(dirIndex, somePredicate, true, null);
+            createStatements.push(importExpr(queryInstruction)
+                .callFn(__spread([variable('dirIndex')], prepareQueryParams(query, constantPool)))
+                .toStmt());
+            // update, e.g. (r3.queryRefresh(tmp = r3.loadQuery()) && (ctx.someDir = tmp));
+            var temporary = tempAllocator();
+            var getQueryList = importExpr(Identifiers$1.loadQuery).callFn([]);
+            var refresh = importExpr(Identifiers$1.queryRefresh).callFn([temporary.set(getQueryList)]);
+            var updateDirective = variable(CONTEXT_NAME)
+                .prop(query.propertyName)
+                .set(query.first ? temporary.prop('first') : temporary);
+            updateStatements.push(refresh.and(updateDirective).toStmt());
+        }
+    }
+    catch (e_3_1) { e_3 = { error: e_3_1 }; }
+    finally {
+        try {
+            if (queries_1_1 && !queries_1_1.done && (_a = queries_1.return)) _a.call(queries_1);
+        }
+        finally { if (e_3) throw e_3.error; }
+    }
+    var contentQueriesFnName = name ? name + "_ContentQueries" : null;
+    return fn([
+        new FnParam(RENDER_FLAGS, NUMBER_TYPE), new FnParam(CONTEXT_NAME, null),
+        new FnParam('dirIndex', null)
+    ], [
+        renderFlagCheckIfStmt(1 /* Create */, createStatements),
+        renderFlagCheckIfStmt(2 /* Update */, updateStatements)
+    ], INFERRED_TYPE, null, contentQueriesFnName);
+}
+function stringAsType(str) {
+    return expressionType(literal(str));
+}
+function stringMapAsType(map) {
+    var mapValues = Object.keys(map).map(function (key) {
+        var value = Array.isArray(map[key]) ? map[key][0] : map[key];
+        return {
+            key: key,
+            value: literal(value),
+            quoted: true,
+        };
+    });
+    return expressionType(literalMap(mapValues));
+}
+function stringArrayAsType(arr) {
+    return arr.length > 0 ? expressionType(literalArr(arr.map(function (value) { return literal(value); }))) :
+        NONE_TYPE;
+}
+function createTypeForDef(meta, typeBase) {
+    // On the type side, remove newlines from the selector as it will need to fit into a TypeScript
+    // string literal, which must be on one line.
+    var selectorForType = meta.selector !== null ? meta.selector.replace(/\n/g, '') : null;
+    return expressionType(importExpr(typeBase, [
+        typeWithParameters(meta.type.type, meta.typeArgumentCount),
+        selectorForType !== null ? stringAsType(selectorForType) : NONE_TYPE,
+        meta.exportAs !== null ? stringArrayAsType(meta.exportAs) : NONE_TYPE,
+        stringMapAsType(meta.inputs),
+        stringMapAsType(meta.outputs),
+        stringArrayAsType(meta.queries.map(function (q) { return q.propertyName; })),
+    ]));
+}
+// Define and update any view queries
+function createViewQueriesFunction(viewQueries, constantPool, name) {
+    var createStatements = [];
+    var updateStatements = [];
+    var tempAllocator = temporaryAllocator(updateStatements, TEMPORARY_NAME);
+    viewQueries.forEach(function (query) {
+        var queryInstruction = query.static ? Identifiers$1.staticViewQuery : Identifiers$1.viewQuery;
+        // creation, e.g. r3.viewQuery(somePredicate, true);
+        var queryDefinition = importExpr(queryInstruction).callFn(prepareQueryParams(query, constantPool));
+        createStatements.push(queryDefinition.toStmt());
+        // update, e.g. (r3.queryRefresh(tmp = r3.loadQuery()) && (ctx.someDir = tmp));
+        var temporary = tempAllocator();
+        var getQueryList = importExpr(Identifiers$1.loadQuery).callFn([]);
+        var refresh = importExpr(Identifiers$1.queryRefresh).callFn([temporary.set(getQueryList)]);
+        var updateDirective = variable(CONTEXT_NAME)
+            .prop(query.propertyName)
+            .set(query.first ? temporary.prop('first') : temporary);
+        updateStatements.push(refresh.and(updateDirective).toStmt());
+    });
+    var viewQueryFnName = name ? name + "_Query" : null;
+    return fn([new FnParam(RENDER_FLAGS, NUMBER_TYPE), new FnParam(CONTEXT_NAME, null)], [
+        renderFlagCheckIfStmt(1 /* Create */, createStatements),
+        renderFlagCheckIfStmt(2 /* Update */, updateStatements)
+    ], INFERRED_TYPE, null, viewQueryFnName);
+}
+// Return a host binding function or null if one is not necessary.
+function createHostBindingsFunction(hostBindingsMetadata, typeSourceSpan, bindingParser, constantPool, selector, name, definitionMap) {
+    var bindingContext = variable(CONTEXT_NAME);
+    var styleBuilder = new StylingBuilder(bindingContext);
+    var _a = hostBindingsMetadata.specialAttributes, styleAttr = _a.styleAttr, classAttr = _a.classAttr;
+    if (styleAttr !== undefined) {
+        styleBuilder.registerStyleAttr(styleAttr);
+    }
+    if (classAttr !== undefined) {
+        styleBuilder.registerClassAttr(classAttr);
+    }
+    var createStatements = [];
+    var updateStatements = [];
+    var hostBindingSourceSpan = typeSourceSpan;
+    var directiveSummary = metadataAsSummary(hostBindingsMetadata);
+    // Calculate host event bindings
+    var eventBindings = bindingParser.createDirectiveHostEventAsts(directiveSummary, hostBindingSourceSpan);
+    if (eventBindings && eventBindings.length) {
+        var listeners = createHostListeners(eventBindings, name);
+        createStatements.push.apply(createStatements, __spread(listeners));
+    }
+    // Calculate the host property bindings
+    var bindings = bindingParser.createBoundHostProperties(directiveSummary, hostBindingSourceSpan);
+    var allOtherBindings = [];
+    // We need to calculate the total amount of binding slots required by
+    // all the instructions together before any value conversions happen.
+    // Value conversions may require additional slots for interpolation and
+    // bindings with pipes. These calculates happen after this block.
+    var totalHostVarsCount = 0;
+    bindings && bindings.forEach(function (binding) {
+        var name = binding.name;
+        var stylingInputWasSet = styleBuilder.registerInputBasedOnName(name, binding.expression, binding.sourceSpan);
+        if (stylingInputWasSet) {
+            totalHostVarsCount += MIN_STYLING_BINDING_SLOTS_REQUIRED;
+        }
+        else {
+            allOtherBindings.push(binding);
+            totalHostVarsCount++;
+        }
+    });
+    var valueConverter;
+    var getValueConverter = function () {
+        if (!valueConverter) {
+            var hostVarsCountFn = function (numSlots) {
+                var originalVarsCount = totalHostVarsCount;
+                totalHostVarsCount += numSlots;
+                return originalVarsCount;
+            };
+            valueConverter = new ValueConverter(constantPool, function () { return error('Unexpected node'); }, // new nodes are illegal here
+            hostVarsCountFn, function () { return error('Unexpected pipe'); }); // pipes are illegal here
+        }
+        return valueConverter;
+    };
+    var propertyBindings = [];
+    var attributeBindings = [];
+    var syntheticHostBindings = [];
+    allOtherBindings.forEach(function (binding) {
+        // resolve literal arrays and literal objects
+        var value = binding.expression.visit(getValueConverter());
+        var bindingExpr = bindingFn(bindingContext, value);
+        var _a = getBindingNameAndInstruction(binding), bindingName = _a.bindingName, instruction = _a.instruction, isAttribute = _a.isAttribute;
+        var securityContexts = bindingParser.calcPossibleSecurityContexts(selector, bindingName, isAttribute)
+            .filter(function (context) { return context !== SecurityContext.NONE; });
+        var sanitizerFn = null;
+        if (securityContexts.length) {
+            if (securityContexts.length === 2 &&
+                securityContexts.indexOf(SecurityContext.URL) > -1 &&
+                securityContexts.indexOf(SecurityContext.RESOURCE_URL) > -1) {
+                // Special case for some URL attributes (such as "src" and "href") that may be a part
+                // of different security contexts. In this case we use special santitization function and
+                // select the actual sanitizer at runtime based on a tag name that is provided while
+                // invoking sanitization function.
+                sanitizerFn = importExpr(Identifiers$1.sanitizeUrlOrResourceUrl);
+            }
+            else {
+                sanitizerFn = resolveSanitizationFn(securityContexts[0], isAttribute);
+            }
+        }
+        var instructionParams = [literal(bindingName), bindingExpr.currValExpr];
+        if (sanitizerFn) {
+            instructionParams.push(sanitizerFn);
+        }
+        updateStatements.push.apply(updateStatements, __spread(bindingExpr.stmts));
+        if (instruction === Identifiers$1.hostProperty) {
+            propertyBindings.push(instructionParams);
+        }
+        else if (instruction === Identifiers$1.attribute) {
+            attributeBindings.push(instructionParams);
+        }
+        else if (instruction === Identifiers$1.updateSyntheticHostBinding) {
+            syntheticHostBindings.push(instructionParams);
+        }
+        else {
+            updateStatements.push(importExpr(instruction).callFn(instructionParams).toStmt());
+        }
+    });
+    if (propertyBindings.length > 0) {
+        updateStatements.push(chainedInstruction(Identifiers$1.hostProperty, propertyBindings).toStmt());
+    }
+    if (attributeBindings.length > 0) {
+        updateStatements.push(chainedInstruction(Identifiers$1.attribute, attributeBindings).toStmt());
+    }
+    if (syntheticHostBindings.length > 0) {
+        updateStatements.push(chainedInstruction(Identifiers$1.updateSyntheticHostBinding, syntheticHostBindings).toStmt());
+    }
+    // since we're dealing with directives/components and both have hostBinding
+    // functions, we need to generate a special hostAttrs instruction that deals
+    // with both the assignment of styling as well as static attributes to the host
+    // element. The instruction below will instruct all initial styling (styling
+    // that is inside of a host binding within a directive/component) to be attached
+    // to the host element alongside any of the provided host attributes that were
+    // collected earlier.
+    var hostAttrs = convertAttributesToExpressions(hostBindingsMetadata.attributes);
+    styleBuilder.assignHostAttrs(hostAttrs, definitionMap);
+    if (styleBuilder.hasBindings) {
+        // finally each binding that was registered in the statement above will need to be added to
+        // the update block of a component/directive templateFn/hostBindingsFn so that the bindings
+        // are evaluated and updated for the element.
+        styleBuilder.buildUpdateLevelInstructions(getValueConverter()).forEach(function (instruction) {
+            if (instruction.calls.length > 0) {
+                var calls_1 = [];
+                instruction.calls.forEach(function (call) {
+                    // we subtract a value of `1` here because the binding slot was already allocated
+                    // at the top of this method when all the input bindings were counted.
+                    totalHostVarsCount +=
+                        Math.max(call.allocateBindingSlots - MIN_STYLING_BINDING_SLOTS_REQUIRED, 0);
+                    calls_1.push(convertStylingCall(call, bindingContext, bindingFn));
+                });
+                updateStatements.push(chainedInstruction(instruction.reference, calls_1).toStmt());
+            }
+        });
+    }
+    if (totalHostVarsCount) {
+        definitionMap.set('hostVars', literal(totalHostVarsCount));
+    }
+    if (createStatements.length > 0 || updateStatements.length > 0) {
+        var hostBindingsFnName = name ? name + "_HostBindings" : null;
+        var statements = [];
+        if (createStatements.length > 0) {
+            statements.push(renderFlagCheckIfStmt(1 /* Create */, createStatements));
+        }
+        if (updateStatements.length > 0) {
+            statements.push(renderFlagCheckIfStmt(2 /* Update */, updateStatements));
+        }
+        return fn([new FnParam(RENDER_FLAGS, NUMBER_TYPE), new FnParam(CONTEXT_NAME, null)], statements, INFERRED_TYPE, null, hostBindingsFnName);
+    }
+    return null;
+}
+function bindingFn(implicit, value) {
+    return convertPropertyBinding(null, implicit, value, 'b', BindingForm.TrySimple, function () { return error('Unexpected interpolation'); });
+}
+function convertStylingCall(call, bindingContext, bindingFn) {
+    return call.params(function (value) { return bindingFn(bindingContext, value).currValExpr; });
+}
+function getBindingNameAndInstruction(binding) {
+    var bindingName = binding.name;
+    var instruction;
+    // Check to see if this is an attr binding or a property binding
+    var attrMatches = bindingName.match(ATTR_REGEX);
+    if (attrMatches) {
+        bindingName = attrMatches[1];
+        instruction = Identifiers$1.attribute;
+    }
+    else {
+        if (binding.isAnimation) {
+            bindingName = prepareSyntheticPropertyName(bindingName);
+            // host bindings that have a synthetic property (e.g. @foo) should always be rendered
+            // in the context of the component and not the parent. Therefore there is a special
+            // compatibility instruction available for this purpose.
+            instruction = Identifiers$1.updateSyntheticHostBinding;
+        }
+        else {
+            instruction = Identifiers$1.hostProperty;
+        }
+    }
+    return { bindingName: bindingName, instruction: instruction, isAttribute: !!attrMatches };
+}
+function createHostListeners(eventBindings, name) {
+    var listeners = [];
+    var syntheticListeners = [];
+    var instructions = [];
+    eventBindings.forEach(function (binding) {
+        var bindingName = binding.name && sanitizeIdentifier(binding.name);
+        var bindingFnName = binding.type === 1 /* Animation */ ?
+            prepareSyntheticListenerFunctionName(bindingName, binding.targetOrPhase) :
+            bindingName;
+        var handlerName = name && bindingName ? name + "_" + bindingFnName + "_HostBindingHandler" : null;
+        var params = prepareEventListenerParameters(BoundEvent.fromParsedEvent(binding), handlerName);
+        if (binding.type == 1 /* Animation */) {
+            syntheticListeners.push(params);
+        }
+        else {
+            listeners.push(params);
+        }
+    });
+    if (syntheticListeners.length > 0) {
+        instructions.push(chainedInstruction(Identifiers$1.componentHostSyntheticListener, syntheticListeners).toStmt());
+    }
+    if (listeners.length > 0) {
+        instructions.push(chainedInstruction(Identifiers$1.listener, listeners).toStmt());
+    }
+    return instructions;
+}
+function metadataAsSummary(meta) {
+    // clang-format off
+    return {
+        // This is used by the BindingParser, which only deals with listeners and properties. There's no
+        // need to pass attributes to it.
+        hostAttributes: {},
+        hostListeners: meta.listeners,
+        hostProperties: meta.properties,
+    };
+    // clang-format on
+}
+function typeMapToExpressionMap(map, outputCtx) {
+    // Convert each map entry into another entry where the value is an expression importing the type.
+    var entries = Array.from(map).map(function (_a) {
+        var _b = __read(_a, 2), key = _b[0], type = _b[1];
+        return [key, outputCtx.importExpr(type)];
+    });
+    return new Map(entries);
+}
+var HOST_REG_EXP$1 = /^(?:\[([^\]]+)\])|(?:\(([^\)]+)\))$/;
+function parseHostBindings(host) {
+    var e_4, _a;
+    var attributes = {};
+    var listeners = {};
+    var properties = {};
+    var specialAttributes = {};
+    try {
+        for (var _b = __values(Object.keys(host)), _c = _b.next(); !_c.done; _c = _b.next()) {
+            var key = _c.value;
+            var value = host[key];
+            var matches = key.match(HOST_REG_EXP$1);
+            if (matches === null) {
+                switch (key) {
+                    case 'class':
+                        if (typeof value !== 'string') {
+                            // TODO(alxhub): make this a diagnostic.
+                            throw new Error("Class binding must be string");
+                        }
+                        specialAttributes.classAttr = value;
+                        break;
+                    case 'style':
+                        if (typeof value !== 'string') {
+                            // TODO(alxhub): make this a diagnostic.
+                            throw new Error("Style binding must be string");
+                        }
+                        specialAttributes.styleAttr = value;
+                        break;
+                    default:
+                        if (typeof value === 'string') {
+                            attributes[key] = literal(value);
+                        }
+                        else {
+                            attributes[key] = value;
+                        }
+                }
+            }
+            else if (matches[1 /* Binding */] != null) {
+                if (typeof value !== 'string') {
+                    // TODO(alxhub): make this a diagnostic.
+                    throw new Error("Property binding must be string");
+                }
+                // synthetic properties (the ones that have a `@` as a prefix)
+                // are still treated the same as regular properties. Therefore
+                // there is no point in storing them in a separate map.
+                properties[matches[1 /* Binding */]] = value;
+            }
+            else if (matches[2 /* Event */] != null) {
+                if (typeof value !== 'string') {
+                    // TODO(alxhub): make this a diagnostic.
+                    throw new Error("Event binding must be string");
+                }
+                listeners[matches[2 /* Event */]] = value;
+            }
+        }
+    }
+    catch (e_4_1) { e_4 = { error: e_4_1 }; }
+    finally {
+        try {
+            if (_c && !_c.done && (_a = _b.return)) _a.call(_b);
+        }
+        finally { if (e_4) throw e_4.error; }
+    }
+    return { attributes: attributes, listeners: listeners, properties: properties, specialAttributes: specialAttributes };
+}
+/**
+ * Verifies host bindings and returns the list of errors (if any). Empty array indicates that a
+ * given set of host bindings has no errors.
+ *
+ * @param bindings set of host bindings to verify.
+ * @param sourceSpan source span where host bindings were defined.
+ * @returns array of errors associated with a given set of host bindings.
+ */
+function verifyHostBindings(bindings, sourceSpan) {
+    var summary = metadataAsSummary(bindings);
+    // TODO: abstract out host bindings verification logic and use it instead of
+    // creating events and properties ASTs to detect errors (FW-996)
+    var bindingParser = makeBindingParser();
+    bindingParser.createDirectiveHostEventAsts(summary, sourceSpan);
+    bindingParser.createBoundHostProperties(summary, sourceSpan);
+    return bindingParser.errors;
+}
+function compileStyles(styles, selector, hostSelector) {
+    var shadowCss = new ShadowCss();
+    return styles.map(function (style) { return shadowCss.shimCssText(style, selector, hostSelector); });
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * An interface for retrieving documents by URL that the compiler uses
+ * to load templates.
+ */
+var ResourceLoader = /** @class */ (function () {
+    function ResourceLoader() {
+    }
+    ResourceLoader.prototype.get = function (url) { return ''; };
+    return ResourceLoader;
+}());
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var CompilerFacadeImpl = /** @class */ (function () {
+    function CompilerFacadeImpl(jitEvaluator) {
+        if (jitEvaluator === void 0) { jitEvaluator = new JitEvaluator(); }
+        this.jitEvaluator = jitEvaluator;
+        this.R3ResolvedDependencyType = R3ResolvedDependencyType;
+        this.R3FactoryTarget = R3FactoryTarget;
+        this.ResourceLoader = ResourceLoader;
+        this.elementSchemaRegistry = new DomElementSchemaRegistry();
+    }
+    CompilerFacadeImpl.prototype.compilePipe = function (angularCoreEnv, sourceMapUrl, facade) {
+        var metadata = {
+            name: facade.name,
+            type: wrapReference$1(facade.type),
+            internalType: new WrappedNodeExpr(facade.type),
+            typeArgumentCount: facade.typeArgumentCount,
+            deps: convertR3DependencyMetadataArray(facade.deps),
+            pipeName: facade.pipeName,
+            pure: facade.pure,
+        };
+        var res = compilePipeFromMetadata(metadata);
+        return this.jitExpression(res.expression, angularCoreEnv, sourceMapUrl, []);
+    };
+    CompilerFacadeImpl.prototype.compileInjectable = function (angularCoreEnv, sourceMapUrl, facade) {
+        var _a = compileInjectable({
+            name: facade.name,
+            type: wrapReference$1(facade.type),
+            internalType: new WrappedNodeExpr(facade.type),
+            typeArgumentCount: facade.typeArgumentCount,
+            providedIn: computeProvidedIn(facade.providedIn),
+            useClass: wrapExpression(facade, USE_CLASS),
+            useFactory: wrapExpression(facade, USE_FACTORY),
+            useValue: wrapExpression(facade, USE_VALUE),
+            useExisting: wrapExpression(facade, USE_EXISTING),
+            userDeps: convertR3DependencyMetadataArray(facade.userDeps) || undefined,
+        }), expression = _a.expression, statements = _a.statements;
+        return this.jitExpression(expression, angularCoreEnv, sourceMapUrl, statements);
+    };
+    CompilerFacadeImpl.prototype.compileInjector = function (angularCoreEnv, sourceMapUrl, facade) {
+        var meta = {
+            name: facade.name,
+            type: wrapReference$1(facade.type),
+            internalType: new WrappedNodeExpr(facade.type),
+            deps: convertR3DependencyMetadataArray(facade.deps),
+            providers: new WrappedNodeExpr(facade.providers),
+            imports: facade.imports.map(function (i) { return new WrappedNodeExpr(i); }),
+        };
+        var res = compileInjector(meta);
+        return this.jitExpression(res.expression, angularCoreEnv, sourceMapUrl, res.statements);
+    };
+    CompilerFacadeImpl.prototype.compileNgModule = function (angularCoreEnv, sourceMapUrl, facade) {
+        var meta = {
+            type: wrapReference$1(facade.type),
+            internalType: new WrappedNodeExpr(facade.type),
+            adjacentType: new WrappedNodeExpr(facade.type),
+            bootstrap: facade.bootstrap.map(wrapReference$1),
+            declarations: facade.declarations.map(wrapReference$1),
+            imports: facade.imports.map(wrapReference$1),
+            exports: facade.exports.map(wrapReference$1),
+            emitInline: true,
+            containsForwardDecls: false,
+            schemas: facade.schemas ? facade.schemas.map(wrapReference$1) : null,
+            id: facade.id ? new WrappedNodeExpr(facade.id) : null,
+        };
+        var res = compileNgModule(meta);
+        return this.jitExpression(res.expression, angularCoreEnv, sourceMapUrl, []);
+    };
+    CompilerFacadeImpl.prototype.compileDirective = function (angularCoreEnv, sourceMapUrl, facade) {
+        var constantPool = new ConstantPool();
+        var bindingParser = makeBindingParser();
+        var meta = convertDirectiveFacadeToMetadata(facade);
+        var res = compileDirectiveFromMetadata(meta, constantPool, bindingParser);
+        return this.jitExpression(res.expression, angularCoreEnv, sourceMapUrl, constantPool.statements);
+    };
+    CompilerFacadeImpl.prototype.compileComponent = function (angularCoreEnv, sourceMapUrl, facade) {
+        // The ConstantPool is a requirement of the JIT'er.
+        var constantPool = new ConstantPool();
+        var interpolationConfig = facade.interpolation ?
+            InterpolationConfig.fromArray(facade.interpolation) :
+            DEFAULT_INTERPOLATION_CONFIG;
+        // Parse the template and check for errors.
+        var template = parseTemplate(facade.template, sourceMapUrl, { preserveWhitespaces: facade.preserveWhitespaces, interpolationConfig: interpolationConfig });
+        if (template.errors !== undefined) {
+            var errors = template.errors.map(function (err) { return err.toString(); }).join(', ');
+            throw new Error("Errors during JIT compilation of template for " + facade.name + ": " + errors);
+        }
+        // Compile the component metadata, including template, into an expression.
+        // TODO(alxhub): implement inputs, outputs, queries, etc.
+        var metadata = __assign(__assign(__assign({}, facade), convertDirectiveFacadeToMetadata(facade)), { selector: facade.selector || this.elementSchemaRegistry.getDefaultComponentElementName(), template: template, wrapDirectivesAndPipesInClosure: false, styles: __spread(facade.styles, template.styles), encapsulation: facade.encapsulation, interpolation: interpolationConfig, changeDetection: facade.changeDetection, animations: facade.animations != null ? new WrappedNodeExpr(facade.animations) : null, viewProviders: facade.viewProviders != null ? new WrappedNodeExpr(facade.viewProviders) :
+                null, relativeContextFilePath: '', i18nUseExternalIds: true });
+        var res = compileComponentFromMetadata(metadata, constantPool, makeBindingParser(interpolationConfig));
+        var jitExpressionSourceMap = "ng:///" + facade.name + ".js";
+        return this.jitExpression(res.expression, angularCoreEnv, jitExpressionSourceMap, constantPool.statements);
+    };
+    CompilerFacadeImpl.prototype.compileFactory = function (angularCoreEnv, sourceMapUrl, meta) {
+        var factoryRes = compileFactoryFunction({
+            name: meta.name,
+            type: wrapReference$1(meta.type),
+            internalType: new WrappedNodeExpr(meta.type),
+            typeArgumentCount: meta.typeArgumentCount,
+            deps: convertR3DependencyMetadataArray(meta.deps),
+            injectFn: meta.injectFn === 'directiveInject' ? Identifiers.directiveInject :
+                Identifiers.inject,
+            target: meta.target,
+        });
+        return this.jitExpression(factoryRes.factory, angularCoreEnv, sourceMapUrl, factoryRes.statements);
+    };
+    CompilerFacadeImpl.prototype.createParseSourceSpan = function (kind, typeName, sourceUrl) {
+        return r3JitTypeSourceSpan(kind, typeName, sourceUrl);
+    };
+    /**
+     * JIT compiles an expression and returns the result of executing that expression.
+     *
+     * @param def the definition which will be compiled and executed to get the value to patch
+     * @param context an object map of @angular/core symbol names to symbols which will be available
+     * in the context of the compiled expression
+     * @param sourceUrl a URL to use for the source map of the compiled expression
+     * @param preStatements a collection of statements that should be evaluated before the expression.
+     */
+    CompilerFacadeImpl.prototype.jitExpression = function (def, context, sourceUrl, preStatements) {
+        // The ConstantPool may contain Statements which declare variables used in the final expression.
+        // Therefore, its statements need to precede the actual JIT operation. The final statement is a
+        // declaration of $def which is set to the expression being compiled.
+        var statements = __spread(preStatements, [
+            new DeclareVarStmt('$def', def, undefined, [StmtModifier.Exported]),
+        ]);
+        var res = this.jitEvaluator.evaluateStatements(sourceUrl, statements, new R3JitReflector(context), /* enableSourceMaps */ true);
+        return res['$def'];
+    };
+    return CompilerFacadeImpl;
+}());
+var USE_CLASS = Object.keys({ useClass: null })[0];
+var USE_FACTORY = Object.keys({ useFactory: null })[0];
+var USE_VALUE = Object.keys({ useValue: null })[0];
+var USE_EXISTING = Object.keys({ useExisting: null })[0];
+var wrapReference$1 = function (value) {
+    var wrapped = new WrappedNodeExpr(value);
+    return { value: wrapped, type: wrapped };
+};
+function convertToR3QueryMetadata(facade) {
+    return __assign(__assign({}, facade), { predicate: Array.isArray(facade.predicate) ? facade.predicate :
+            new WrappedNodeExpr(facade.predicate), read: facade.read ? new WrappedNodeExpr(facade.read) : null, static: facade.static });
+}
+function convertDirectiveFacadeToMetadata(facade) {
+    var inputsFromMetadata = parseInputOutputs(facade.inputs || []);
+    var outputsFromMetadata = parseInputOutputs(facade.outputs || []);
+    var propMetadata = facade.propMetadata;
+    var inputsFromType = {};
+    var outputsFromType = {};
+    var _loop_1 = function (field) {
+        if (propMetadata.hasOwnProperty(field)) {
+            propMetadata[field].forEach(function (ann) {
+                if (isInput(ann)) {
+                    inputsFromType[field] =
+                        ann.bindingPropertyName ? [ann.bindingPropertyName, field] : field;
+                }
+                else if (isOutput(ann)) {
+                    outputsFromType[field] = ann.bindingPropertyName || field;
+                }
+            });
+        }
+    };
+    for (var field in propMetadata) {
+        _loop_1(field);
+    }
+    return __assign(__assign({}, facade), { typeSourceSpan: facade.typeSourceSpan, type: wrapReference$1(facade.type), internalType: new WrappedNodeExpr(facade.type), deps: convertR3DependencyMetadataArray(facade.deps), host: extractHostBindings(facade.propMetadata, facade.typeSourceSpan, facade.host), inputs: __assign(__assign({}, inputsFromMetadata), inputsFromType), outputs: __assign(__assign({}, outputsFromMetadata), outputsFromType), queries: facade.queries.map(convertToR3QueryMetadata), providers: facade.providers != null ? new WrappedNodeExpr(facade.providers) : null, viewQueries: facade.viewQueries.map(convertToR3QueryMetadata), fullInheritance: false });
+}
+function wrapExpression(obj, property) {
+    if (obj.hasOwnProperty(property)) {
+        return new WrappedNodeExpr(obj[property]);
+    }
+    else {
+        return undefined;
+    }
+}
+function computeProvidedIn(providedIn) {
+    if (providedIn == null || typeof providedIn === 'string') {
+        return new LiteralExpr(providedIn);
+    }
+    else {
+        return new WrappedNodeExpr(providedIn);
+    }
+}
+function convertR3DependencyMetadata(facade) {
+    var tokenExpr;
+    if (facade.token === null) {
+        tokenExpr = new LiteralExpr(null);
+    }
+    else if (facade.resolved === R3ResolvedDependencyType.Attribute) {
+        tokenExpr = new LiteralExpr(facade.token);
+    }
+    else {
+        tokenExpr = new WrappedNodeExpr(facade.token);
+    }
+    return {
+        token: tokenExpr,
+        resolved: facade.resolved,
+        host: facade.host,
+        optional: facade.optional,
+        self: facade.self,
+        skipSelf: facade.skipSelf
+    };
+}
+function convertR3DependencyMetadataArray(facades) {
+    return facades == null ? null : facades.map(convertR3DependencyMetadata);
+}
+function extractHostBindings(propMetadata, sourceSpan, host) {
+    // First parse the declarations from the metadata.
+    var bindings = parseHostBindings(host || {});
+    // After that check host bindings for errors
+    var errors = verifyHostBindings(bindings, sourceSpan);
+    if (errors.length) {
+        throw new Error(errors.map(function (error) { return error.msg; }).join('\n'));
+    }
+    var _loop_2 = function (field) {
+        if (propMetadata.hasOwnProperty(field)) {
+            propMetadata[field].forEach(function (ann) {
+                if (isHostBinding(ann)) {
+                    bindings.properties[ann.hostPropertyName || field] = field;
+                }
+                else if (isHostListener(ann)) {
+                    bindings.listeners[ann.eventName || field] = field + "(" + (ann.args || []).join(',') + ")";
+                }
+            });
+        }
+    };
+    // Next, loop over the properties of the object, looking for @HostBinding and @HostListener.
+    for (var field in propMetadata) {
+        _loop_2(field);
+    }
+    return bindings;
+}
+function isHostBinding(value) {
+    return value.ngMetadataName === 'HostBinding';
+}
+function isHostListener(value) {
+    return value.ngMetadataName === 'HostListener';
+}
+function isInput(value) {
+    return value.ngMetadataName === 'Input';
+}
+function isOutput(value) {
+    return value.ngMetadataName === 'Output';
+}
+function parseInputOutputs(values) {
+    return values.reduce(function (map, value) {
+        var _a = __read(value.split(',').map(function (piece) { return piece.trim(); }), 2), field = _a[0], property = _a[1];
+        map[field] = property || field;
+        return map;
+    }, {});
+}
+function publishFacade(global) {
+    var ng = global.ng || (global.ng = {});
+    ng.ɵcompilerFacade = new CompilerFacadeImpl();
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var VERSION$1 = new Version('9.0.0');
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var CompilerConfig = /** @class */ (function () {
+    function CompilerConfig(_a) {
+        var _b = _a === void 0 ? {} : _a, _c = _b.defaultEncapsulation, defaultEncapsulation = _c === void 0 ? ViewEncapsulation.Emulated : _c, _d = _b.useJit, useJit = _d === void 0 ? true : _d, _e = _b.jitDevMode, jitDevMode = _e === void 0 ? false : _e, _f = _b.missingTranslation, missingTranslation = _f === void 0 ? null : _f, preserveWhitespaces = _b.preserveWhitespaces, strictInjectionParameters = _b.strictInjectionParameters;
+        this.defaultEncapsulation = defaultEncapsulation;
+        this.useJit = !!useJit;
+        this.jitDevMode = !!jitDevMode;
+        this.missingTranslation = missingTranslation;
+        this.preserveWhitespaces = preserveWhitespacesDefault(noUndefined(preserveWhitespaces));
+        this.strictInjectionParameters = strictInjectionParameters === true;
+    }
+    return CompilerConfig;
+}());
+function preserveWhitespacesDefault(preserveWhitespacesOption, defaultSetting) {
+    if (defaultSetting === void 0) { defaultSetting = false; }
+    return preserveWhitespacesOption === null ? defaultSetting : preserveWhitespacesOption;
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var DirectiveNormalizer = /** @class */ (function () {
+    function DirectiveNormalizer(_resourceLoader, _urlResolver, _htmlParser, _config) {
+        this._resourceLoader = _resourceLoader;
+        this._urlResolver = _urlResolver;
+        this._htmlParser = _htmlParser;
+        this._config = _config;
+        this._resourceLoaderCache = new Map();
+    }
+    DirectiveNormalizer.prototype.clearCache = function () { this._resourceLoaderCache.clear(); };
+    DirectiveNormalizer.prototype.clearCacheFor = function (normalizedDirective) {
+        var _this = this;
+        if (!normalizedDirective.isComponent) {
+            return;
+        }
+        var template = normalizedDirective.template;
+        this._resourceLoaderCache.delete(template.templateUrl);
+        template.externalStylesheets.forEach(function (stylesheet) { _this._resourceLoaderCache.delete(stylesheet.moduleUrl); });
+    };
+    DirectiveNormalizer.prototype._fetch = function (url) {
+        var result = this._resourceLoaderCache.get(url);
+        if (!result) {
+            result = this._resourceLoader.get(url);
+            this._resourceLoaderCache.set(url, result);
+        }
+        return result;
+    };
+    DirectiveNormalizer.prototype.normalizeTemplate = function (prenormData) {
+        var _this = this;
+        if (isDefined(prenormData.template)) {
+            if (isDefined(prenormData.templateUrl)) {
+                throw syntaxError("'" + stringify(prenormData.componentType) + "' component cannot define both template and templateUrl");
+            }
+            if (typeof prenormData.template !== 'string') {
+                throw syntaxError("The template specified for component " + stringify(prenormData.componentType) + " is not a string");
+            }
+        }
+        else if (isDefined(prenormData.templateUrl)) {
+            if (typeof prenormData.templateUrl !== 'string') {
+                throw syntaxError("The templateUrl specified for component " + stringify(prenormData.componentType) + " is not a string");
+            }
+        }
+        else {
+            throw syntaxError("No template specified for component " + stringify(prenormData.componentType));
+        }
+        if (isDefined(prenormData.preserveWhitespaces) &&
+            typeof prenormData.preserveWhitespaces !== 'boolean') {
+            throw syntaxError("The preserveWhitespaces option for component " + stringify(prenormData.componentType) + " must be a boolean");
+        }
+        return SyncAsync.then(this._preParseTemplate(prenormData), function (preparsedTemplate) { return _this._normalizeTemplateMetadata(prenormData, preparsedTemplate); });
+    };
+    DirectiveNormalizer.prototype._preParseTemplate = function (prenomData) {
+        var _this = this;
+        var template;
+        var templateUrl;
+        if (prenomData.template != null) {
+            template = prenomData.template;
+            templateUrl = prenomData.moduleUrl;
+        }
+        else {
+            templateUrl = this._urlResolver.resolve(prenomData.moduleUrl, prenomData.templateUrl);
+            template = this._fetch(templateUrl);
+        }
+        return SyncAsync.then(template, function (template) { return _this._preparseLoadedTemplate(prenomData, template, templateUrl); });
+    };
+    DirectiveNormalizer.prototype._preparseLoadedTemplate = function (prenormData, template, templateAbsUrl) {
+        var isInline = !!prenormData.template;
+        var interpolationConfig = InterpolationConfig.fromArray(prenormData.interpolation);
+        var templateUrl = templateSourceUrl({ reference: prenormData.ngModuleType }, { type: { reference: prenormData.componentType } }, { isInline: isInline, templateUrl: templateAbsUrl });
+        var rootNodesAndErrors = this._htmlParser.parse(template, templateUrl, { tokenizeExpansionForms: true, interpolationConfig: interpolationConfig });
+        if (rootNodesAndErrors.errors.length > 0) {
+            var errorString = rootNodesAndErrors.errors.join('\n');
+            throw syntaxError("Template parse errors:\n" + errorString);
+        }
+        var templateMetadataStyles = this._normalizeStylesheet(new CompileStylesheetMetadata({ styles: prenormData.styles, moduleUrl: prenormData.moduleUrl }));
+        var visitor = new TemplatePreparseVisitor();
+        visitAll$1(visitor, rootNodesAndErrors.rootNodes);
+        var templateStyles = this._normalizeStylesheet(new CompileStylesheetMetadata({ styles: visitor.styles, styleUrls: visitor.styleUrls, moduleUrl: templateAbsUrl }));
+        var styles = templateMetadataStyles.styles.concat(templateStyles.styles);
+        var inlineStyleUrls = templateMetadataStyles.styleUrls.concat(templateStyles.styleUrls);
+        var styleUrls = this
+            ._normalizeStylesheet(new CompileStylesheetMetadata({ styleUrls: prenormData.styleUrls, moduleUrl: prenormData.moduleUrl }))
+            .styleUrls;
+        return {
+            template: template,
+            templateUrl: templateAbsUrl, isInline: isInline,
+            htmlAst: rootNodesAndErrors, styles: styles, inlineStyleUrls: inlineStyleUrls, styleUrls: styleUrls,
+            ngContentSelectors: visitor.ngContentSelectors,
+        };
+    };
+    DirectiveNormalizer.prototype._normalizeTemplateMetadata = function (prenormData, preparsedTemplate) {
+        var _this = this;
+        return SyncAsync.then(this._loadMissingExternalStylesheets(preparsedTemplate.styleUrls.concat(preparsedTemplate.inlineStyleUrls)), function (externalStylesheets) { return _this._normalizeLoadedTemplateMetadata(prenormData, preparsedTemplate, externalStylesheets); });
+    };
+    DirectiveNormalizer.prototype._normalizeLoadedTemplateMetadata = function (prenormData, preparsedTemplate, stylesheets) {
+        // Algorithm:
+        // - produce exactly 1 entry per original styleUrl in
+        // CompileTemplateMetadata.externalStylesheets with all styles inlined
+        // - inline all styles that are referenced by the template into CompileTemplateMetadata.styles.
+        // Reason: be able to determine how many stylesheets there are even without loading
+        // the template nor the stylesheets, so we can create a stub for TypeScript always synchronously
+        // (as resource loading may be async)
+        var _this = this;
+        var styles = __spread(preparsedTemplate.styles);
+        this._inlineStyles(preparsedTemplate.inlineStyleUrls, stylesheets, styles);
+        var styleUrls = preparsedTemplate.styleUrls;
+        var externalStylesheets = styleUrls.map(function (styleUrl) {
+            var stylesheet = stylesheets.get(styleUrl);
+            var styles = __spread(stylesheet.styles);
+            _this._inlineStyles(stylesheet.styleUrls, stylesheets, styles);
+            return new CompileStylesheetMetadata({ moduleUrl: styleUrl, styles: styles });
+        });
+        var encapsulation = prenormData.encapsulation;
+        if (encapsulation == null) {
+            encapsulation = this._config.defaultEncapsulation;
+        }
+        if (encapsulation === ViewEncapsulation.Emulated && styles.length === 0 &&
+            styleUrls.length === 0) {
+            encapsulation = ViewEncapsulation.None;
+        }
+        return new CompileTemplateMetadata({
+            encapsulation: encapsulation,
+            template: preparsedTemplate.template,
+            templateUrl: preparsedTemplate.templateUrl,
+            htmlAst: preparsedTemplate.htmlAst, styles: styles, styleUrls: styleUrls,
+            ngContentSelectors: preparsedTemplate.ngContentSelectors,
+            animations: prenormData.animations,
+            interpolation: prenormData.interpolation,
+            isInline: preparsedTemplate.isInline, externalStylesheets: externalStylesheets,
+            preserveWhitespaces: preserveWhitespacesDefault(prenormData.preserveWhitespaces, this._config.preserveWhitespaces),
+        });
+    };
+    DirectiveNormalizer.prototype._inlineStyles = function (styleUrls, stylesheets, targetStyles) {
+        var _this = this;
+        styleUrls.forEach(function (styleUrl) {
+            var stylesheet = stylesheets.get(styleUrl);
+            stylesheet.styles.forEach(function (style) { return targetStyles.push(style); });
+            _this._inlineStyles(stylesheet.styleUrls, stylesheets, targetStyles);
+        });
+    };
+    DirectiveNormalizer.prototype._loadMissingExternalStylesheets = function (styleUrls, loadedStylesheets) {
+        var _this = this;
+        if (loadedStylesheets === void 0) { loadedStylesheets = new Map(); }
+        return SyncAsync.then(SyncAsync.all(styleUrls.filter(function (styleUrl) { return !loadedStylesheets.has(styleUrl); })
+            .map(function (styleUrl) { return SyncAsync.then(_this._fetch(styleUrl), function (loadedStyle) {
+            var stylesheet = _this._normalizeStylesheet(new CompileStylesheetMetadata({ styles: [loadedStyle], moduleUrl: styleUrl }));
+            loadedStylesheets.set(styleUrl, stylesheet);
+            return _this._loadMissingExternalStylesheets(stylesheet.styleUrls, loadedStylesheets);
+        }); })), function (_) { return loadedStylesheets; });
+    };
+    DirectiveNormalizer.prototype._normalizeStylesheet = function (stylesheet) {
+        var _this = this;
+        var moduleUrl = stylesheet.moduleUrl;
+        var allStyleUrls = stylesheet.styleUrls.filter(isStyleUrlResolvable)
+            .map(function (url) { return _this._urlResolver.resolve(moduleUrl, url); });
+        var allStyles = stylesheet.styles.map(function (style) {
+            var styleWithImports = extractStyleUrls(_this._urlResolver, moduleUrl, style);
+            allStyleUrls.push.apply(allStyleUrls, __spread(styleWithImports.styleUrls));
+            return styleWithImports.style;
+        });
+        return new CompileStylesheetMetadata({ styles: allStyles, styleUrls: allStyleUrls, moduleUrl: moduleUrl });
+    };
+    return DirectiveNormalizer;
+}());
+var TemplatePreparseVisitor = /** @class */ (function () {
+    function TemplatePreparseVisitor() {
+        this.ngContentSelectors = [];
+        this.styles = [];
+        this.styleUrls = [];
+        this.ngNonBindableStackCount = 0;
+    }
+    TemplatePreparseVisitor.prototype.visitElement = function (ast, context) {
+        var preparsedElement = preparseElement(ast);
+        switch (preparsedElement.type) {
+            case PreparsedElementType.NG_CONTENT:
+                if (this.ngNonBindableStackCount === 0) {
+                    this.ngContentSelectors.push(preparsedElement.selectAttr);
+                }
+                break;
+            case PreparsedElementType.STYLE:
+                var textContent_1 = '';
+                ast.children.forEach(function (child) {
+                    if (child instanceof Text$3) {
+                        textContent_1 += child.value;
+                    }
+                });
+                this.styles.push(textContent_1);
+                break;
+            case PreparsedElementType.STYLESHEET:
+                this.styleUrls.push(preparsedElement.hrefAttr);
+                break;
+            default:
+                break;
+        }
+        if (preparsedElement.nonBindable) {
+            this.ngNonBindableStackCount++;
+        }
+        visitAll$1(this, ast.children);
+        if (preparsedElement.nonBindable) {
+            this.ngNonBindableStackCount--;
+        }
+        return null;
+    };
+    TemplatePreparseVisitor.prototype.visitExpansion = function (ast, context) { visitAll$1(this, ast.cases); };
+    TemplatePreparseVisitor.prototype.visitExpansionCase = function (ast, context) {
+        visitAll$1(this, ast.expression);
+    };
+    TemplatePreparseVisitor.prototype.visitComment = function (ast, context) { return null; };
+    TemplatePreparseVisitor.prototype.visitAttribute = function (ast, context) { return null; };
+    TemplatePreparseVisitor.prototype.visitText = function (ast, context) { return null; };
+    return TemplatePreparseVisitor;
+}());
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var QUERY_METADATA_IDENTIFIERS = [
+    createViewChild,
+    createViewChildren,
+    createContentChild,
+    createContentChildren,
+];
+/*
+ * Resolve a `Type` for {@link Directive}.
+ *
+ * This interface can be overridden by the application developer to create custom behavior.
+ *
+ * See {@link Compiler}
+ */
+var DirectiveResolver = /** @class */ (function () {
+    function DirectiveResolver(_reflector) {
+        this._reflector = _reflector;
+    }
+    DirectiveResolver.prototype.isDirective = function (type) {
+        var typeMetadata = this._reflector.annotations(resolveForwardRef(type));
+        return typeMetadata && typeMetadata.some(isDirectiveMetadata);
+    };
+    DirectiveResolver.prototype.resolve = function (type, throwIfNotFound) {
+        if (throwIfNotFound === void 0) { throwIfNotFound = true; }
+        var typeMetadata = this._reflector.annotations(resolveForwardRef(type));
+        if (typeMetadata) {
+            var metadata = findLast(typeMetadata, isDirectiveMetadata);
+            if (metadata) {
+                var propertyMetadata = this._reflector.propMetadata(type);
+                var guards = this._reflector.guards(type);
+                return this._mergeWithPropertyMetadata(metadata, propertyMetadata, guards, type);
+            }
+        }
+        if (throwIfNotFound) {
+            throw new Error("No Directive annotation found on " + stringify(type));
+        }
+        return null;
+    };
+    DirectiveResolver.prototype._mergeWithPropertyMetadata = function (dm, propertyMetadata, guards, directiveType) {
+        var inputs = [];
+        var outputs = [];
+        var host = {};
+        var queries = {};
+        Object.keys(propertyMetadata).forEach(function (propName) {
+            var input = findLast(propertyMetadata[propName], function (a) { return createInput.isTypeOf(a); });
+            if (input) {
+                if (input.bindingPropertyName) {
+                    inputs.push(propName + ": " + input.bindingPropertyName);
+                }
+                else {
+                    inputs.push(propName);
+                }
+            }
+            var output = findLast(propertyMetadata[propName], function (a) { return createOutput.isTypeOf(a); });
+            if (output) {
+                if (output.bindingPropertyName) {
+                    outputs.push(propName + ": " + output.bindingPropertyName);
+                }
+                else {
+                    outputs.push(propName);
+                }
+            }
+            var hostBindings = propertyMetadata[propName].filter(function (a) { return createHostBinding.isTypeOf(a); });
+            hostBindings.forEach(function (hostBinding) {
+                if (hostBinding.hostPropertyName) {
+                    var startWith = hostBinding.hostPropertyName[0];
+                    if (startWith === '(') {
+                        throw new Error("@HostBinding can not bind to events. Use @HostListener instead.");
+                    }
+                    else if (startWith === '[') {
+                        throw new Error("@HostBinding parameter should be a property name, 'class.<name>', or 'attr.<name>'.");
+                    }
+                    host["[" + hostBinding.hostPropertyName + "]"] = propName;
+                }
+                else {
+                    host["[" + propName + "]"] = propName;
+                }
+            });
+            var hostListeners = propertyMetadata[propName].filter(function (a) { return createHostListener.isTypeOf(a); });
+            hostListeners.forEach(function (hostListener) {
+                var args = hostListener.args || [];
+                host["(" + hostListener.eventName + ")"] = propName + "(" + args.join(',') + ")";
+            });
+            var query = findLast(propertyMetadata[propName], function (a) { return QUERY_METADATA_IDENTIFIERS.some(function (i) { return i.isTypeOf(a); }); });
+            if (query) {
+                queries[propName] = query;
+            }
+        });
+        return this._merge(dm, inputs, outputs, host, queries, guards, directiveType);
+    };
+    DirectiveResolver.prototype._extractPublicName = function (def) { return splitAtColon(def, [null, def])[1].trim(); };
+    DirectiveResolver.prototype._dedupeBindings = function (bindings) {
+        var names = new Set();
+        var publicNames = new Set();
+        var reversedResult = [];
+        // go last to first to allow later entries to overwrite previous entries
+        for (var i = bindings.length - 1; i >= 0; i--) {
+            var binding = bindings[i];
+            var name_1 = this._extractPublicName(binding);
+            publicNames.add(name_1);
+            if (!names.has(name_1)) {
+                names.add(name_1);
+                reversedResult.push(binding);
+            }
+        }
+        return reversedResult.reverse();
+    };
+    DirectiveResolver.prototype._merge = function (directive, inputs, outputs, host, queries, guards, directiveType) {
+        var mergedInputs = this._dedupeBindings(directive.inputs ? directive.inputs.concat(inputs) : inputs);
+        var mergedOutputs = this._dedupeBindings(directive.outputs ? directive.outputs.concat(outputs) : outputs);
+        var mergedHost = directive.host ? __assign(__assign({}, directive.host), host) : host;
+        var mergedQueries = directive.queries ? __assign(__assign({}, directive.queries), queries) : queries;
+        if (createComponent.isTypeOf(directive)) {
+            var comp = directive;
+            return createComponent({
+                selector: comp.selector,
+                inputs: mergedInputs,
+                outputs: mergedOutputs,
+                host: mergedHost,
+                exportAs: comp.exportAs,
+                moduleId: comp.moduleId,
+                queries: mergedQueries,
+                changeDetection: comp.changeDetection,
+                providers: comp.providers,
+                viewProviders: comp.viewProviders,
+                entryComponents: comp.entryComponents,
+                template: comp.template,
+                templateUrl: comp.templateUrl,
+                styles: comp.styles,
+                styleUrls: comp.styleUrls,
+                encapsulation: comp.encapsulation,
+                animations: comp.animations,
+                interpolation: comp.interpolation,
+                preserveWhitespaces: directive.preserveWhitespaces,
+            });
+        }
+        else {
+            return createDirective({
+                selector: directive.selector,
+                inputs: mergedInputs,
+                outputs: mergedOutputs,
+                host: mergedHost,
+                exportAs: directive.exportAs,
+                queries: mergedQueries,
+                providers: directive.providers, guards: guards
+            });
+        }
+    };
+    return DirectiveResolver;
+}());
+function isDirectiveMetadata(type) {
+    return createDirective.isTypeOf(type) || createComponent.isTypeOf(type);
+}
+function findLast(arr, condition) {
+    for (var i = arr.length - 1; i >= 0; i--) {
+        if (condition(arr[i])) {
+            return arr[i];
+        }
+    }
+    return null;
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * An i18n error.
+ */
+var I18nError = /** @class */ (function (_super) {
+    __extends(I18nError, _super);
+    function I18nError(span, msg) {
+        return _super.call(this, span, msg) || this;
+    }
+    return I18nError;
+}(ParseError));
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var _I18N_ATTR = 'i18n';
+var _I18N_ATTR_PREFIX = 'i18n-';
+var _I18N_COMMENT_PREFIX_REGEXP = /^i18n:?/;
+var MEANING_SEPARATOR = '|';
+var ID_SEPARATOR = '@@';
+var i18nCommentsWarned = false;
+/**
+ * Extract translatable messages from an html AST
+ */
+function extractMessages(nodes, interpolationConfig, implicitTags, implicitAttrs) {
+    var visitor = new _Visitor$2(implicitTags, implicitAttrs);
+    return visitor.extract(nodes, interpolationConfig);
+}
+function mergeTranslations(nodes, translations, interpolationConfig, implicitTags, implicitAttrs) {
+    var visitor = new _Visitor$2(implicitTags, implicitAttrs);
+    return visitor.merge(nodes, translations, interpolationConfig);
+}
+var ExtractionResult = /** @class */ (function () {
+    function ExtractionResult(messages, errors) {
+        this.messages = messages;
+        this.errors = errors;
+    }
+    return ExtractionResult;
+}());
+var _VisitorMode;
+(function (_VisitorMode) {
+    _VisitorMode[_VisitorMode["Extract"] = 0] = "Extract";
+    _VisitorMode[_VisitorMode["Merge"] = 1] = "Merge";
+})(_VisitorMode || (_VisitorMode = {}));
+/**
+ * This Visitor is used:
+ * 1. to extract all the translatable strings from an html AST (see `extract()`),
+ * 2. to replace the translatable strings with the actual translations (see `merge()`)
+ *
+ * @internal
+ */
+var _Visitor$2 = /** @class */ (function () {
+    function _Visitor(_implicitTags, _implicitAttrs) {
+        this._implicitTags = _implicitTags;
+        this._implicitAttrs = _implicitAttrs;
+    }
+    /**
+     * Extracts the messages from the tree
+     */
+    _Visitor.prototype.extract = function (nodes, interpolationConfig) {
+        var _this = this;
+        this._init(_VisitorMode.Extract, interpolationConfig);
+        nodes.forEach(function (node) { return node.visit(_this, null); });
+        if (this._inI18nBlock) {
+            this._reportError(nodes[nodes.length - 1], 'Unclosed block');
+        }
+        return new ExtractionResult(this._messages, this._errors);
+    };
+    /**
+     * Returns a tree where all translatable nodes are translated
+     */
+    _Visitor.prototype.merge = function (nodes, translations, interpolationConfig) {
+        this._init(_VisitorMode.Merge, interpolationConfig);
+        this._translations = translations;
+        // Construct a single fake root element
+        var wrapper = new Element$1('wrapper', [], nodes, undefined, undefined, undefined);
+        var translatedNode = wrapper.visit(this, null);
+        if (this._inI18nBlock) {
+            this._reportError(nodes[nodes.length - 1], 'Unclosed block');
+        }
+        return new ParseTreeResult(translatedNode.children, this._errors);
+    };
+    _Visitor.prototype.visitExpansionCase = function (icuCase, context) {
+        // Parse cases for translatable html attributes
+        var expression = visitAll$1(this, icuCase.expression, context);
+        if (this._mode === _VisitorMode.Merge) {
+            return new ExpansionCase(icuCase.value, expression, icuCase.sourceSpan, icuCase.valueSourceSpan, icuCase.expSourceSpan);
+        }
+    };
+    _Visitor.prototype.visitExpansion = function (icu, context) {
+        this._mayBeAddBlockChildren(icu);
+        var wasInIcu = this._inIcu;
+        if (!this._inIcu) {
+            // nested ICU messages should not be extracted but top-level translated as a whole
+            if (this._isInTranslatableSection) {
+                this._addMessage([icu]);
+            }
+            this._inIcu = true;
+        }
+        var cases = visitAll$1(this, icu.cases, context);
+        if (this._mode === _VisitorMode.Merge) {
+            icu = new Expansion(icu.switchValue, icu.type, cases, icu.sourceSpan, icu.switchValueSourceSpan);
+        }
+        this._inIcu = wasInIcu;
+        return icu;
+    };
+    _Visitor.prototype.visitComment = function (comment, context) {
+        var isOpening = _isOpeningComment(comment);
+        if (isOpening && this._isInTranslatableSection) {
+            this._reportError(comment, 'Could not start a block inside a translatable section');
+            return;
+        }
+        var isClosing = _isClosingComment(comment);
+        if (isClosing && !this._inI18nBlock) {
+            this._reportError(comment, 'Trying to close an unopened block');
+            return;
+        }
+        if (!this._inI18nNode && !this._inIcu) {
+            if (!this._inI18nBlock) {
+                if (isOpening) {
+                    // deprecated from v5 you should use <ng-container i18n> instead of i18n comments
+                    if (!i18nCommentsWarned && console && console.warn) {
+                        i18nCommentsWarned = true;
+                        var details = comment.sourceSpan.details ? ", " + comment.sourceSpan.details : '';
+                        // TODO(ocombe): use a log service once there is a public one available
+                        console.warn("I18n comments are deprecated, use an <ng-container> element instead (" + comment.sourceSpan.start + details + ")");
+                    }
+                    this._inI18nBlock = true;
+                    this._blockStartDepth = this._depth;
+                    this._blockChildren = [];
+                    this._blockMeaningAndDesc =
+                        comment.value.replace(_I18N_COMMENT_PREFIX_REGEXP, '').trim();
+                    this._openTranslatableSection(comment);
+                }
+            }
+            else {
+                if (isClosing) {
+                    if (this._depth == this._blockStartDepth) {
+                        this._closeTranslatableSection(comment, this._blockChildren);
+                        this._inI18nBlock = false;
+                        var message = this._addMessage(this._blockChildren, this._blockMeaningAndDesc);
+                        // merge attributes in sections
+                        var nodes = this._translateMessage(comment, message);
+                        return visitAll$1(this, nodes);
+                    }
+                    else {
+                        this._reportError(comment, 'I18N blocks should not cross element boundaries');
+                        return;
+                    }
+                }
+            }
+        }
+    };
+    _Visitor.prototype.visitText = function (text, context) {
+        if (this._isInTranslatableSection) {
+            this._mayBeAddBlockChildren(text);
+        }
+        return text;
+    };
+    _Visitor.prototype.visitElement = function (el, context) {
+        var _this = this;
+        this._mayBeAddBlockChildren(el);
+        this._depth++;
+        var wasInI18nNode = this._inI18nNode;
+        var wasInImplicitNode = this._inImplicitNode;
+        var childNodes = [];
+        var translatedChildNodes = undefined;
+        // Extract:
+        // - top level nodes with the (implicit) "i18n" attribute if not already in a section
+        // - ICU messages
+        var i18nAttr = _getI18nAttr(el);
+        var i18nMeta = i18nAttr ? i18nAttr.value : '';
+        var isImplicit = this._implicitTags.some(function (tag) { return el.name === tag; }) && !this._inIcu &&
+            !this._isInTranslatableSection;
+        var isTopLevelImplicit = !wasInImplicitNode && isImplicit;
+        this._inImplicitNode = wasInImplicitNode || isImplicit;
+        if (!this._isInTranslatableSection && !this._inIcu) {
+            if (i18nAttr || isTopLevelImplicit) {
+                this._inI18nNode = true;
+                var message = this._addMessage(el.children, i18nMeta);
+                translatedChildNodes = this._translateMessage(el, message);
+            }
+            if (this._mode == _VisitorMode.Extract) {
+                var isTranslatable = i18nAttr || isTopLevelImplicit;
+                if (isTranslatable)
+                    this._openTranslatableSection(el);
+                visitAll$1(this, el.children);
+                if (isTranslatable)
+                    this._closeTranslatableSection(el, el.children);
+            }
+        }
+        else {
+            if (i18nAttr || isTopLevelImplicit) {
+                this._reportError(el, 'Could not mark an element as translatable inside a translatable section');
+            }
+            if (this._mode == _VisitorMode.Extract) {
+                // Descend into child nodes for extraction
+                visitAll$1(this, el.children);
+            }
+        }
+        if (this._mode === _VisitorMode.Merge) {
+            var visitNodes = translatedChildNodes || el.children;
+            visitNodes.forEach(function (child) {
+                var visited = child.visit(_this, context);
+                if (visited && !_this._isInTranslatableSection) {
+                    // Do not add the children from translatable sections (= i18n blocks here)
+                    // They will be added later in this loop when the block closes (i.e. on `<!-- /i18n -->`)
+                    childNodes = childNodes.concat(visited);
+                }
+            });
+        }
+        this._visitAttributesOf(el);
+        this._depth--;
+        this._inI18nNode = wasInI18nNode;
+        this._inImplicitNode = wasInImplicitNode;
+        if (this._mode === _VisitorMode.Merge) {
+            var translatedAttrs = this._translateAttributes(el);
+            return new Element$1(el.name, translatedAttrs, childNodes, el.sourceSpan, el.startSourceSpan, el.endSourceSpan);
+        }
+        return null;
+    };
+    _Visitor.prototype.visitAttribute = function (attribute, context) {
+        throw new Error('unreachable code');
+    };
+    _Visitor.prototype._init = function (mode, interpolationConfig) {
+        this._mode = mode;
+        this._inI18nBlock = false;
+        this._inI18nNode = false;
+        this._depth = 0;
+        this._inIcu = false;
+        this._msgCountAtSectionStart = undefined;
+        this._errors = [];
+        this._messages = [];
+        this._inImplicitNode = false;
+        this._createI18nMessage = createI18nMessageFactory(interpolationConfig);
+    };
+    // looks for translatable attributes
+    _Visitor.prototype._visitAttributesOf = function (el) {
+        var _this = this;
+        var explicitAttrNameToValue = {};
+        var implicitAttrNames = this._implicitAttrs[el.name] || [];
+        el.attrs.filter(function (attr) { return attr.name.startsWith(_I18N_ATTR_PREFIX); })
+            .forEach(function (attr) { return explicitAttrNameToValue[attr.name.slice(_I18N_ATTR_PREFIX.length)] =
+            attr.value; });
+        el.attrs.forEach(function (attr) {
+            if (attr.name in explicitAttrNameToValue) {
+                _this._addMessage([attr], explicitAttrNameToValue[attr.name]);
+            }
+            else if (implicitAttrNames.some(function (name) { return attr.name === name; })) {
+                _this._addMessage([attr]);
+            }
+        });
+    };
+    // add a translatable message
+    _Visitor.prototype._addMessage = function (ast, msgMeta) {
+        if (ast.length == 0 ||
+            ast.length == 1 && ast[0] instanceof Attribute && !ast[0].value) {
+            // Do not create empty messages
+            return null;
+        }
+        var _a = _parseMessageMeta(msgMeta), meaning = _a.meaning, description = _a.description, id = _a.id;
+        var message = this._createI18nMessage(ast, meaning, description, id);
+        this._messages.push(message);
+        return message;
+    };
+    // Translates the given message given the `TranslationBundle`
+    // This is used for translating elements / blocks - see `_translateAttributes` for attributes
+    // no-op when called in extraction mode (returns [])
+    _Visitor.prototype._translateMessage = function (el, message) {
+        if (message && this._mode === _VisitorMode.Merge) {
+            var nodes = this._translations.get(message);
+            if (nodes) {
+                return nodes;
+            }
+            this._reportError(el, "Translation unavailable for message id=\"" + this._translations.digest(message) + "\"");
+        }
+        return [];
+    };
+    // translate the attributes of an element and remove i18n specific attributes
+    _Visitor.prototype._translateAttributes = function (el) {
+        var _this = this;
+        var attributes = el.attrs;
+        var i18nParsedMessageMeta = {};
+        attributes.forEach(function (attr) {
+            if (attr.name.startsWith(_I18N_ATTR_PREFIX)) {
+                i18nParsedMessageMeta[attr.name.slice(_I18N_ATTR_PREFIX.length)] =
+                    _parseMessageMeta(attr.value);
+            }
+        });
+        var translatedAttributes = [];
+        attributes.forEach(function (attr) {
+            if (attr.name === _I18N_ATTR || attr.name.startsWith(_I18N_ATTR_PREFIX)) {
+                // strip i18n specific attributes
+                return;
+            }
+            if (attr.value && attr.value != '' && i18nParsedMessageMeta.hasOwnProperty(attr.name)) {
+                var _a = i18nParsedMessageMeta[attr.name], meaning = _a.meaning, description = _a.description, id = _a.id;
+                var message = _this._createI18nMessage([attr], meaning, description, id);
+                var nodes = _this._translations.get(message);
+                if (nodes) {
+                    if (nodes.length == 0) {
+                        translatedAttributes.push(new Attribute(attr.name, '', attr.sourceSpan));
+                    }
+                    else if (nodes[0] instanceof Text$3) {
+                        var value = nodes[0].value;
+                        translatedAttributes.push(new Attribute(attr.name, value, attr.sourceSpan));
+                    }
+                    else {
+                        _this._reportError(el, "Unexpected translation for attribute \"" + attr.name + "\" (id=\"" + (id || _this._translations.digest(message)) + "\")");
+                    }
+                }
+                else {
+                    _this._reportError(el, "Translation unavailable for attribute \"" + attr.name + "\" (id=\"" + (id || _this._translations.digest(message)) + "\")");
+                }
+            }
+            else {
+                translatedAttributes.push(attr);
+            }
+        });
+        return translatedAttributes;
+    };
+    /**
+     * Add the node as a child of the block when:
+     * - we are in a block,
+     * - we are not inside a ICU message (those are handled separately),
+     * - the node is a "direct child" of the block
+     */
+    _Visitor.prototype._mayBeAddBlockChildren = function (node) {
+        if (this._inI18nBlock && !this._inIcu && this._depth == this._blockStartDepth) {
+            this._blockChildren.push(node);
+        }
+    };
+    /**
+     * Marks the start of a section, see `_closeTranslatableSection`
+     */
+    _Visitor.prototype._openTranslatableSection = function (node) {
+        if (this._isInTranslatableSection) {
+            this._reportError(node, 'Unexpected section start');
+        }
+        else {
+            this._msgCountAtSectionStart = this._messages.length;
+        }
+    };
+    Object.defineProperty(_Visitor.prototype, "_isInTranslatableSection", {
+        /**
+         * A translatable section could be:
+         * - the content of translatable element,
+         * - nodes between `<!-- i18n -->` and `<!-- /i18n -->` comments
+         */
+        get: function () {
+            return this._msgCountAtSectionStart !== void 0;
+        },
+        enumerable: true,
+        configurable: true
+    });
+    /**
+     * Terminates a section.
+     *
+     * If a section has only one significant children (comments not significant) then we should not
+     * keep the message from this children:
+     *
+     * `<p i18n="meaning|description">{ICU message}</p>` would produce two messages:
+     * - one for the <p> content with meaning and description,
+     * - another one for the ICU message.
+     *
+     * In this case the last message is discarded as it contains less information (the AST is
+     * otherwise identical).
+     *
+     * Note that we should still keep messages extracted from attributes inside the section (ie in the
+     * ICU message here)
+     */
+    _Visitor.prototype._closeTranslatableSection = function (node, directChildren) {
+        if (!this._isInTranslatableSection) {
+            this._reportError(node, 'Unexpected section end');
+            return;
+        }
+        var startIndex = this._msgCountAtSectionStart;
+        var significantChildren = directChildren.reduce(function (count, node) { return count + (node instanceof Comment ? 0 : 1); }, 0);
+        if (significantChildren == 1) {
+            for (var i = this._messages.length - 1; i >= startIndex; i--) {
+                var ast = this._messages[i].nodes;
+                if (!(ast.length == 1 && ast[0] instanceof Text$1)) {
+                    this._messages.splice(i, 1);
+                    break;
+                }
+            }
+        }
+        this._msgCountAtSectionStart = undefined;
+    };
+    _Visitor.prototype._reportError = function (node, msg) {
+        this._errors.push(new I18nError(node.sourceSpan, msg));
+    };
+    return _Visitor;
+}());
+function _isOpeningComment(n) {
+    return !!(n instanceof Comment && n.value && n.value.startsWith('i18n'));
+}
+function _isClosingComment(n) {
+    return !!(n instanceof Comment && n.value && n.value === '/i18n');
+}
+function _getI18nAttr(p) {
+    return p.attrs.find(function (attr) { return attr.name === _I18N_ATTR; }) || null;
+}
+function _parseMessageMeta(i18n) {
+    if (!i18n)
+        return { meaning: '', description: '', id: '' };
+    var idIndex = i18n.indexOf(ID_SEPARATOR);
+    var descIndex = i18n.indexOf(MEANING_SEPARATOR);
+    var _a = __read((idIndex > -1) ? [i18n.slice(0, idIndex), i18n.slice(idIndex + 2)] : [i18n, ''], 2), meaningAndDesc = _a[0], id = _a[1];
+    var _b = __read((descIndex > -1) ?
+        [meaningAndDesc.slice(0, descIndex), meaningAndDesc.slice(descIndex + 1)] :
+        ['', meaningAndDesc], 2), meaning = _b[0], description = _b[1];
+    return { meaning: meaning, description: description, id: id.trim() };
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var XmlTagDefinition = /** @class */ (function () {
+    function XmlTagDefinition() {
+        this.closedByParent = false;
+        this.contentType = TagContentType.PARSABLE_DATA;
+        this.isVoid = false;
+        this.ignoreFirstLf = false;
+        this.canSelfClose = true;
+    }
+    XmlTagDefinition.prototype.requireExtraParent = function (currentParent) { return false; };
+    XmlTagDefinition.prototype.isClosedByChild = function (name) { return false; };
+    return XmlTagDefinition;
+}());
+var _TAG_DEFINITION = new XmlTagDefinition();
+function getXmlTagDefinition(tagName) {
+    return _TAG_DEFINITION;
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var XmlParser = /** @class */ (function (_super) {
+    __extends(XmlParser, _super);
+    function XmlParser() {
+        return _super.call(this, getXmlTagDefinition) || this;
+    }
+    XmlParser.prototype.parse = function (source, url, options) {
+        return _super.prototype.parse.call(this, source, url, options);
+    };
+    return XmlParser;
+}(Parser));
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var _VERSION = '1.2';
+var _XMLNS = 'urn:oasis:names:tc:xliff:document:1.2';
+// TODO(vicb): make this a param (s/_/-/)
+var _DEFAULT_SOURCE_LANG = 'en';
+var _PLACEHOLDER_TAG$1 = 'x';
+var _MARKER_TAG = 'mrk';
+var _FILE_TAG = 'file';
+var _SOURCE_TAG$1 = 'source';
+var _SEGMENT_SOURCE_TAG = 'seg-source';
+var _ALT_TRANS_TAG = 'alt-trans';
+var _TARGET_TAG = 'target';
+var _UNIT_TAG = 'trans-unit';
+var _CONTEXT_GROUP_TAG = 'context-group';
+var _CONTEXT_TAG = 'context';
+// http://docs.oasis-open.org/xliff/v1.2/os/xliff-core.html
+// http://docs.oasis-open.org/xliff/v1.2/xliff-profile-html/xliff-profile-html-1.2.html
+var Xliff = /** @class */ (function (_super) {
+    __extends(Xliff, _super);
+    function Xliff() {
+        return _super !== null && _super.apply(this, arguments) || this;
+    }
+    Xliff.prototype.write = function (messages, locale) {
+        var visitor = new _WriteVisitor();
+        var transUnits = [];
+        messages.forEach(function (message) {
+            var _a;
+            var contextTags = [];
+            message.sources.forEach(function (source) {
+                var contextGroupTag = new Tag(_CONTEXT_GROUP_TAG, { purpose: 'location' });
+                contextGroupTag.children.push(new CR(10), new Tag(_CONTEXT_TAG, { 'context-type': 'sourcefile' }, [new Text$2(source.filePath)]), new CR(10), new Tag(_CONTEXT_TAG, { 'context-type': 'linenumber' }, [new Text$2("" + source.startLine)]), new CR(8));
+                contextTags.push(new CR(8), contextGroupTag);
+            });
+            var transUnit = new Tag(_UNIT_TAG, { id: message.id, datatype: 'html' });
+            (_a = transUnit.children).push.apply(_a, __spread([new CR(8), new Tag(_SOURCE_TAG$1, {}, visitor.serialize(message.nodes))], contextTags));
+            if (message.description) {
+                transUnit.children.push(new CR(8), new Tag('note', { priority: '1', from: 'description' }, [new Text$2(message.description)]));
+            }
+            if (message.meaning) {
+                transUnit.children.push(new CR(8), new Tag('note', { priority: '1', from: 'meaning' }, [new Text$2(message.meaning)]));
+            }
+            transUnit.children.push(new CR(6));
+            transUnits.push(new CR(6), transUnit);
+        });
+        var body = new Tag('body', {}, __spread(transUnits, [new CR(4)]));
+        var file = new Tag('file', {
+            'source-language': locale || _DEFAULT_SOURCE_LANG,
+            datatype: 'plaintext',
+            original: 'ng2.template',
+        }, [new CR(4), body, new CR(2)]);
+        var xliff = new Tag('xliff', { version: _VERSION, xmlns: _XMLNS }, [new CR(2), file, new CR()]);
+        return serialize([
+            new Declaration({ version: '1.0', encoding: 'UTF-8' }), new CR(), xliff, new CR()
+        ]);
+    };
+    Xliff.prototype.load = function (content, url) {
+        // xliff to xml nodes
+        var xliffParser = new XliffParser();
+        var _a = xliffParser.parse(content, url), locale = _a.locale, msgIdToHtml = _a.msgIdToHtml, errors = _a.errors;
+        // xml nodes to i18n nodes
+        var i18nNodesByMsgId = {};
+        var converter = new XmlToI18n();
+        Object.keys(msgIdToHtml).forEach(function (msgId) {
+            var _a = converter.convert(msgIdToHtml[msgId], url), i18nNodes = _a.i18nNodes, e = _a.errors;
+            errors.push.apply(errors, __spread(e));
+            i18nNodesByMsgId[msgId] = i18nNodes;
+        });
+        if (errors.length) {
+            throw new Error("xliff parse errors:\n" + errors.join('\n'));
+        }
+        return { locale: locale, i18nNodesByMsgId: i18nNodesByMsgId };
+    };
+    Xliff.prototype.digest = function (message) { return digest(message); };
+    return Xliff;
+}(Serializer));
+var _WriteVisitor = /** @class */ (function () {
+    function _WriteVisitor() {
+    }
+    _WriteVisitor.prototype.visitText = function (text, context) { return [new Text$2(text.value)]; };
+    _WriteVisitor.prototype.visitContainer = function (container, context) {
+        var _this = this;
+        var nodes = [];
+        container.children.forEach(function (node) { return nodes.push.apply(nodes, __spread(node.visit(_this))); });
+        return nodes;
+    };
+    _WriteVisitor.prototype.visitIcu = function (icu, context) {
+        var _this = this;
+        var nodes = [new Text$2("{" + icu.expressionPlaceholder + ", " + icu.type + ", ")];
+        Object.keys(icu.cases).forEach(function (c) {
+            nodes.push.apply(nodes, __spread([new Text$2(c + " {")], icu.cases[c].visit(_this), [new Text$2("} ")]));
+        });
+        nodes.push(new Text$2("}"));
+        return nodes;
+    };
+    _WriteVisitor.prototype.visitTagPlaceholder = function (ph, context) {
+        var ctype = getCtypeForTag(ph.tag);
+        if (ph.isVoid) {
+            // void tags have no children nor closing tags
+            return [new Tag(_PLACEHOLDER_TAG$1, { id: ph.startName, ctype: ctype, 'equiv-text': "<" + ph.tag + "/>" })];
+        }
+        var startTagPh = new Tag(_PLACEHOLDER_TAG$1, { id: ph.startName, ctype: ctype, 'equiv-text': "<" + ph.tag + ">" });
+        var closeTagPh = new Tag(_PLACEHOLDER_TAG$1, { id: ph.closeName, ctype: ctype, 'equiv-text': "</" + ph.tag + ">" });
+        return __spread([startTagPh], this.serialize(ph.children), [closeTagPh]);
+    };
+    _WriteVisitor.prototype.visitPlaceholder = function (ph, context) {
+        return [new Tag(_PLACEHOLDER_TAG$1, { id: ph.name, 'equiv-text': "{{" + ph.value + "}}" })];
+    };
+    _WriteVisitor.prototype.visitIcuPlaceholder = function (ph, context) {
+        var equivText = "{" + ph.value.expression + ", " + ph.value.type + ", " + Object.keys(ph.value.cases).map(function (value) { return value + ' {...}'; }).join(' ') + "}";
+        return [new Tag(_PLACEHOLDER_TAG$1, { id: ph.name, 'equiv-text': equivText })];
+    };
+    _WriteVisitor.prototype.serialize = function (nodes) {
+        var _this = this;
+        return [].concat.apply([], __spread(nodes.map(function (node) { return node.visit(_this); })));
+    };
+    return _WriteVisitor;
+}());
+// TODO(vicb): add error management (structure)
+// Extract messages as xml nodes from the xliff file
+var XliffParser = /** @class */ (function () {
+    function XliffParser() {
+        this._locale = null;
+    }
+    XliffParser.prototype.parse = function (xliff, url) {
+        this._unitMlString = null;
+        this._msgIdToHtml = {};
+        var xml = new XmlParser().parse(xliff, url);
+        this._errors = xml.errors;
+        visitAll$1(this, xml.rootNodes, null);
+        return {
+            msgIdToHtml: this._msgIdToHtml,
+            errors: this._errors,
+            locale: this._locale,
+        };
+    };
+    XliffParser.prototype.visitElement = function (element, context) {
+        switch (element.name) {
+            case _UNIT_TAG:
+                this._unitMlString = null;
+                var idAttr = element.attrs.find(function (attr) { return attr.name === 'id'; });
+                if (!idAttr) {
+                    this._addError(element, "<" + _UNIT_TAG + "> misses the \"id\" attribute");
+                }
+                else {
+                    var id = idAttr.value;
+                    if (this._msgIdToHtml.hasOwnProperty(id)) {
+                        this._addError(element, "Duplicated translations for msg " + id);
+                    }
+                    else {
+                        visitAll$1(this, element.children, null);
+                        if (typeof this._unitMlString === 'string') {
+                            this._msgIdToHtml[id] = this._unitMlString;
+                        }
+                        else {
+                            this._addError(element, "Message " + id + " misses a translation");
+                        }
+                    }
+                }
+                break;
+            // ignore those tags
+            case _SOURCE_TAG$1:
+            case _SEGMENT_SOURCE_TAG:
+            case _ALT_TRANS_TAG:
+                break;
+            case _TARGET_TAG:
+                var innerTextStart = element.startSourceSpan.end.offset;
+                var innerTextEnd = element.endSourceSpan.start.offset;
+                var content = element.startSourceSpan.start.file.content;
+                var innerText = content.slice(innerTextStart, innerTextEnd);
+                this._unitMlString = innerText;
+                break;
+            case _FILE_TAG:
+                var localeAttr = element.attrs.find(function (attr) { return attr.name === 'target-language'; });
+                if (localeAttr) {
+                    this._locale = localeAttr.value;
+                }
+                visitAll$1(this, element.children, null);
+                break;
+            default:
+                // TODO(vicb): assert file structure, xliff version
+                // For now only recurse on unhandled nodes
+                visitAll$1(this, element.children, null);
+        }
+    };
+    XliffParser.prototype.visitAttribute = function (attribute, context) { };
+    XliffParser.prototype.visitText = function (text, context) { };
+    XliffParser.prototype.visitComment = function (comment, context) { };
+    XliffParser.prototype.visitExpansion = function (expansion, context) { };
+    XliffParser.prototype.visitExpansionCase = function (expansionCase, context) { };
+    XliffParser.prototype._addError = function (node, message) {
+        this._errors.push(new I18nError(node.sourceSpan, message));
+    };
+    return XliffParser;
+}());
+// Convert ml nodes (xliff syntax) to i18n nodes
+var XmlToI18n = /** @class */ (function () {
+    function XmlToI18n() {
+    }
+    XmlToI18n.prototype.convert = function (message, url) {
+        var xmlIcu = new XmlParser().parse(message, url, { tokenizeExpansionForms: true });
+        this._errors = xmlIcu.errors;
+        var i18nNodes = this._errors.length > 0 || xmlIcu.rootNodes.length == 0 ?
+            [] : [].concat.apply([], __spread(visitAll$1(this, xmlIcu.rootNodes)));
+        return {
+            i18nNodes: i18nNodes,
+            errors: this._errors,
+        };
+    };
+    XmlToI18n.prototype.visitText = function (text, context) { return new Text$1(text.value, text.sourceSpan); };
+    XmlToI18n.prototype.visitElement = function (el, context) {
+        if (el.name === _PLACEHOLDER_TAG$1) {
+            var nameAttr = el.attrs.find(function (attr) { return attr.name === 'id'; });
+            if (nameAttr) {
+                return new Placeholder('', nameAttr.value, el.sourceSpan);
+            }
+            this._addError(el, "<" + _PLACEHOLDER_TAG$1 + "> misses the \"id\" attribute");
+            return null;
+        }
+        if (el.name === _MARKER_TAG) {
+            return [].concat.apply([], __spread(visitAll$1(this, el.children)));
+        }
+        this._addError(el, "Unexpected tag");
+        return null;
+    };
+    XmlToI18n.prototype.visitExpansion = function (icu, context) {
+        var caseMap = {};
+        visitAll$1(this, icu.cases).forEach(function (c) {
+            caseMap[c.value] = new Container(c.nodes, icu.sourceSpan);
+        });
+        return new Icu$1(icu.switchValue, icu.type, caseMap, icu.sourceSpan);
+    };
+    XmlToI18n.prototype.visitExpansionCase = function (icuCase, context) {
+        return {
+            value: icuCase.value,
+            nodes: visitAll$1(this, icuCase.expression),
+        };
+    };
+    XmlToI18n.prototype.visitComment = function (comment, context) { };
+    XmlToI18n.prototype.visitAttribute = function (attribute, context) { };
+    XmlToI18n.prototype._addError = function (node, message) {
+        this._errors.push(new I18nError(node.sourceSpan, message));
+    };
+    return XmlToI18n;
+}());
+function getCtypeForTag(tag) {
+    switch (tag.toLowerCase()) {
+        case 'br':
+            return 'lb';
+        case 'img':
+            return 'image';
+        default:
+            return "x-" + tag;
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var _VERSION$1 = '2.0';
+var _XMLNS$1 = 'urn:oasis:names:tc:xliff:document:2.0';
+// TODO(vicb): make this a param (s/_/-/)
+var _DEFAULT_SOURCE_LANG$1 = 'en';
+var _PLACEHOLDER_TAG$2 = 'ph';
+var _PLACEHOLDER_SPANNING_TAG = 'pc';
+var _MARKER_TAG$1 = 'mrk';
+var _XLIFF_TAG = 'xliff';
+var _SOURCE_TAG$2 = 'source';
+var _TARGET_TAG$1 = 'target';
+var _UNIT_TAG$1 = 'unit';
+// http://docs.oasis-open.org/xliff/xliff-core/v2.0/os/xliff-core-v2.0-os.html
+var Xliff2 = /** @class */ (function (_super) {
+    __extends(Xliff2, _super);
+    function Xliff2() {
+        return _super !== null && _super.apply(this, arguments) || this;
+    }
+    Xliff2.prototype.write = function (messages, locale) {
+        var visitor = new _WriteVisitor$1();
+        var units = [];
+        messages.forEach(function (message) {
+            var unit = new Tag(_UNIT_TAG$1, { id: message.id });
+            var notes = new Tag('notes');
+            if (message.description || message.meaning) {
+                if (message.description) {
+                    notes.children.push(new CR(8), new Tag('note', { category: 'description' }, [new Text$2(message.description)]));
+                }
+                if (message.meaning) {
+                    notes.children.push(new CR(8), new Tag('note', { category: 'meaning' }, [new Text$2(message.meaning)]));
+                }
+            }
+            message.sources.forEach(function (source) {
+                notes.children.push(new CR(8), new Tag('note', { category: 'location' }, [
+                    new Text$2(source.filePath + ":" + source.startLine + (source.endLine !== source.startLine ? ',' + source.endLine : ''))
+                ]));
+            });
+            notes.children.push(new CR(6));
+            unit.children.push(new CR(6), notes);
+            var segment = new Tag('segment');
+            segment.children.push(new CR(8), new Tag(_SOURCE_TAG$2, {}, visitor.serialize(message.nodes)), new CR(6));
+            unit.children.push(new CR(6), segment, new CR(4));
+            units.push(new CR(4), unit);
+        });
+        var file = new Tag('file', { 'original': 'ng.template', id: 'ngi18n' }, __spread(units, [new CR(2)]));
+        var xliff = new Tag(_XLIFF_TAG, { version: _VERSION$1, xmlns: _XMLNS$1, srcLang: locale || _DEFAULT_SOURCE_LANG$1 }, [new CR(2), file, new CR()]);
+        return serialize([
+            new Declaration({ version: '1.0', encoding: 'UTF-8' }), new CR(), xliff, new CR()
+        ]);
+    };
+    Xliff2.prototype.load = function (content, url) {
+        // xliff to xml nodes
+        var xliff2Parser = new Xliff2Parser();
+        var _a = xliff2Parser.parse(content, url), locale = _a.locale, msgIdToHtml = _a.msgIdToHtml, errors = _a.errors;
+        // xml nodes to i18n nodes
+        var i18nNodesByMsgId = {};
+        var converter = new XmlToI18n$1();
+        Object.keys(msgIdToHtml).forEach(function (msgId) {
+            var _a = converter.convert(msgIdToHtml[msgId], url), i18nNodes = _a.i18nNodes, e = _a.errors;
+            errors.push.apply(errors, __spread(e));
+            i18nNodesByMsgId[msgId] = i18nNodes;
+        });
+        if (errors.length) {
+            throw new Error("xliff2 parse errors:\n" + errors.join('\n'));
+        }
+        return { locale: locale, i18nNodesByMsgId: i18nNodesByMsgId };
+    };
+    Xliff2.prototype.digest = function (message) { return decimalDigest(message); };
+    return Xliff2;
+}(Serializer));
+var _WriteVisitor$1 = /** @class */ (function () {
+    function _WriteVisitor() {
+    }
+    _WriteVisitor.prototype.visitText = function (text, context) { return [new Text$2(text.value)]; };
+    _WriteVisitor.prototype.visitContainer = function (container, context) {
+        var _this = this;
+        var nodes = [];
+        container.children.forEach(function (node) { return nodes.push.apply(nodes, __spread(node.visit(_this))); });
+        return nodes;
+    };
+    _WriteVisitor.prototype.visitIcu = function (icu, context) {
+        var _this = this;
+        var nodes = [new Text$2("{" + icu.expressionPlaceholder + ", " + icu.type + ", ")];
+        Object.keys(icu.cases).forEach(function (c) {
+            nodes.push.apply(nodes, __spread([new Text$2(c + " {")], icu.cases[c].visit(_this), [new Text$2("} ")]));
+        });
+        nodes.push(new Text$2("}"));
+        return nodes;
+    };
+    _WriteVisitor.prototype.visitTagPlaceholder = function (ph, context) {
+        var _this = this;
+        var type = getTypeForTag(ph.tag);
+        if (ph.isVoid) {
+            var tagPh = new Tag(_PLACEHOLDER_TAG$2, {
+                id: (this._nextPlaceholderId++).toString(),
+                equiv: ph.startName,
+                type: type,
+                disp: "<" + ph.tag + "/>",
+            });
+            return [tagPh];
+        }
+        var tagPc = new Tag(_PLACEHOLDER_SPANNING_TAG, {
+            id: (this._nextPlaceholderId++).toString(),
+            equivStart: ph.startName,
+            equivEnd: ph.closeName,
+            type: type,
+            dispStart: "<" + ph.tag + ">",
+            dispEnd: "</" + ph.tag + ">",
+        });
+        var nodes = [].concat.apply([], __spread(ph.children.map(function (node) { return node.visit(_this); })));
+        if (nodes.length) {
+            nodes.forEach(function (node) { return tagPc.children.push(node); });
+        }
+        else {
+            tagPc.children.push(new Text$2(''));
+        }
+        return [tagPc];
+    };
+    _WriteVisitor.prototype.visitPlaceholder = function (ph, context) {
+        var idStr = (this._nextPlaceholderId++).toString();
+        return [new Tag(_PLACEHOLDER_TAG$2, {
+                id: idStr,
+                equiv: ph.name,
+                disp: "{{" + ph.value + "}}",
+            })];
+    };
+    _WriteVisitor.prototype.visitIcuPlaceholder = function (ph, context) {
+        var cases = Object.keys(ph.value.cases).map(function (value) { return value + ' {...}'; }).join(' ');
+        var idStr = (this._nextPlaceholderId++).toString();
+        return [new Tag(_PLACEHOLDER_TAG$2, { id: idStr, equiv: ph.name, disp: "{" + ph.value.expression + ", " + ph.value.type + ", " + cases + "}" })];
+    };
+    _WriteVisitor.prototype.serialize = function (nodes) {
+        var _this = this;
+        this._nextPlaceholderId = 0;
+        return [].concat.apply([], __spread(nodes.map(function (node) { return node.visit(_this); })));
+    };
+    return _WriteVisitor;
+}());
+// Extract messages as xml nodes from the xliff file
+var Xliff2Parser = /** @class */ (function () {
+    function Xliff2Parser() {
+        this._locale = null;
+    }
+    Xliff2Parser.prototype.parse = function (xliff, url) {
+        this._unitMlString = null;
+        this._msgIdToHtml = {};
+        var xml = new XmlParser().parse(xliff, url);
+        this._errors = xml.errors;
+        visitAll$1(this, xml.rootNodes, null);
+        return {
+            msgIdToHtml: this._msgIdToHtml,
+            errors: this._errors,
+            locale: this._locale,
+        };
+    };
+    Xliff2Parser.prototype.visitElement = function (element, context) {
+        switch (element.name) {
+            case _UNIT_TAG$1:
+                this._unitMlString = null;
+                var idAttr = element.attrs.find(function (attr) { return attr.name === 'id'; });
+                if (!idAttr) {
+                    this._addError(element, "<" + _UNIT_TAG$1 + "> misses the \"id\" attribute");
+                }
+                else {
+                    var id = idAttr.value;
+                    if (this._msgIdToHtml.hasOwnProperty(id)) {
+                        this._addError(element, "Duplicated translations for msg " + id);
+                    }
+                    else {
+                        visitAll$1(this, element.children, null);
+                        if (typeof this._unitMlString === 'string') {
+                            this._msgIdToHtml[id] = this._unitMlString;
+                        }
+                        else {
+                            this._addError(element, "Message " + id + " misses a translation");
+                        }
+                    }
+                }
+                break;
+            case _SOURCE_TAG$2:
+                // ignore source message
+                break;
+            case _TARGET_TAG$1:
+                var innerTextStart = element.startSourceSpan.end.offset;
+                var innerTextEnd = element.endSourceSpan.start.offset;
+                var content = element.startSourceSpan.start.file.content;
+                var innerText = content.slice(innerTextStart, innerTextEnd);
+                this._unitMlString = innerText;
+                break;
+            case _XLIFF_TAG:
+                var localeAttr = element.attrs.find(function (attr) { return attr.name === 'trgLang'; });
+                if (localeAttr) {
+                    this._locale = localeAttr.value;
+                }
+                var versionAttr = element.attrs.find(function (attr) { return attr.name === 'version'; });
+                if (versionAttr) {
+                    var version = versionAttr.value;
+                    if (version !== '2.0') {
+                        this._addError(element, "The XLIFF file version " + version + " is not compatible with XLIFF 2.0 serializer");
+                    }
+                    else {
+                        visitAll$1(this, element.children, null);
+                    }
+                }
+                break;
+            default:
+                visitAll$1(this, element.children, null);
+        }
+    };
+    Xliff2Parser.prototype.visitAttribute = function (attribute, context) { };
+    Xliff2Parser.prototype.visitText = function (text, context) { };
+    Xliff2Parser.prototype.visitComment = function (comment, context) { };
+    Xliff2Parser.prototype.visitExpansion = function (expansion, context) { };
+    Xliff2Parser.prototype.visitExpansionCase = function (expansionCase, context) { };
+    Xliff2Parser.prototype._addError = function (node, message) {
+        this._errors.push(new I18nError(node.sourceSpan, message));
+    };
+    return Xliff2Parser;
+}());
+// Convert ml nodes (xliff syntax) to i18n nodes
+var XmlToI18n$1 = /** @class */ (function () {
+    function XmlToI18n() {
+    }
+    XmlToI18n.prototype.convert = function (message, url) {
+        var xmlIcu = new XmlParser().parse(message, url, { tokenizeExpansionForms: true });
+        this._errors = xmlIcu.errors;
+        var i18nNodes = this._errors.length > 0 || xmlIcu.rootNodes.length == 0 ?
+            [] : [].concat.apply([], __spread(visitAll$1(this, xmlIcu.rootNodes)));
+        return {
+            i18nNodes: i18nNodes,
+            errors: this._errors,
+        };
+    };
+    XmlToI18n.prototype.visitText = function (text, context) { return new Text$1(text.value, text.sourceSpan); };
+    XmlToI18n.prototype.visitElement = function (el, context) {
+        var _this = this;
+        switch (el.name) {
+            case _PLACEHOLDER_TAG$2:
+                var nameAttr = el.attrs.find(function (attr) { return attr.name === 'equiv'; });
+                if (nameAttr) {
+                    return [new Placeholder('', nameAttr.value, el.sourceSpan)];
+                }
+                this._addError(el, "<" + _PLACEHOLDER_TAG$2 + "> misses the \"equiv\" attribute");
+                break;
+            case _PLACEHOLDER_SPANNING_TAG:
+                var startAttr = el.attrs.find(function (attr) { return attr.name === 'equivStart'; });
+                var endAttr = el.attrs.find(function (attr) { return attr.name === 'equivEnd'; });
+                if (!startAttr) {
+                    this._addError(el, "<" + _PLACEHOLDER_TAG$2 + "> misses the \"equivStart\" attribute");
+                }
+                else if (!endAttr) {
+                    this._addError(el, "<" + _PLACEHOLDER_TAG$2 + "> misses the \"equivEnd\" attribute");
+                }
+                else {
+                    var startId = startAttr.value;
+                    var endId = endAttr.value;
+                    var nodes = [];
+                    return nodes.concat.apply(nodes, __spread([new Placeholder('', startId, el.sourceSpan)], el.children.map(function (node) { return node.visit(_this, null); }), [new Placeholder('', endId, el.sourceSpan)]));
+                }
+                break;
+            case _MARKER_TAG$1:
+                return [].concat.apply([], __spread(visitAll$1(this, el.children)));
+            default:
+                this._addError(el, "Unexpected tag");
+        }
+        return null;
+    };
+    XmlToI18n.prototype.visitExpansion = function (icu, context) {
+        var caseMap = {};
+        visitAll$1(this, icu.cases).forEach(function (c) {
+            caseMap[c.value] = new Container(c.nodes, icu.sourceSpan);
+        });
+        return new Icu$1(icu.switchValue, icu.type, caseMap, icu.sourceSpan);
+    };
+    XmlToI18n.prototype.visitExpansionCase = function (icuCase, context) {
+        return {
+            value: icuCase.value,
+            nodes: [].concat.apply([], __spread(visitAll$1(this, icuCase.expression))),
+        };
+    };
+    XmlToI18n.prototype.visitComment = function (comment, context) { };
+    XmlToI18n.prototype.visitAttribute = function (attribute, context) { };
+    XmlToI18n.prototype._addError = function (node, message) {
+        this._errors.push(new I18nError(node.sourceSpan, message));
+    };
+    return XmlToI18n;
+}());
+function getTypeForTag(tag) {
+    switch (tag.toLowerCase()) {
+        case 'br':
+        case 'b':
+        case 'i':
+        case 'u':
+            return 'fmt';
+        case 'img':
+            return 'image';
+        case 'a':
+            return 'link';
+        default:
+            return 'other';
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var _TRANSLATIONS_TAG = 'translationbundle';
+var _TRANSLATION_TAG = 'translation';
+var _PLACEHOLDER_TAG$3 = 'ph';
+var Xtb = /** @class */ (function (_super) {
+    __extends(Xtb, _super);
+    function Xtb() {
+        return _super !== null && _super.apply(this, arguments) || this;
+    }
+    Xtb.prototype.write = function (messages, locale) { throw new Error('Unsupported'); };
+    Xtb.prototype.load = function (content, url) {
+        // xtb to xml nodes
+        var xtbParser = new XtbParser();
+        var _a = xtbParser.parse(content, url), locale = _a.locale, msgIdToHtml = _a.msgIdToHtml, errors = _a.errors;
+        // xml nodes to i18n nodes
+        var i18nNodesByMsgId = {};
+        var converter = new XmlToI18n$2();
+        // Because we should be able to load xtb files that rely on features not supported by angular,
+        // we need to delay the conversion of html to i18n nodes so that non angular messages are not
+        // converted
+        Object.keys(msgIdToHtml).forEach(function (msgId) {
+            var valueFn = function () {
+                var _a = converter.convert(msgIdToHtml[msgId], url), i18nNodes = _a.i18nNodes, errors = _a.errors;
+                if (errors.length) {
+                    throw new Error("xtb parse errors:\n" + errors.join('\n'));
+                }
+                return i18nNodes;
+            };
+            createLazyProperty(i18nNodesByMsgId, msgId, valueFn);
+        });
+        if (errors.length) {
+            throw new Error("xtb parse errors:\n" + errors.join('\n'));
+        }
+        return { locale: locale, i18nNodesByMsgId: i18nNodesByMsgId };
+    };
+    Xtb.prototype.digest = function (message) { return digest$1(message); };
+    Xtb.prototype.createNameMapper = function (message) {
+        return new SimplePlaceholderMapper(message, toPublicName);
+    };
+    return Xtb;
+}(Serializer));
+function createLazyProperty(messages, id, valueFn) {
+    Object.defineProperty(messages, id, {
+        configurable: true,
+        enumerable: true,
+        get: function () {
+            var value = valueFn();
+            Object.defineProperty(messages, id, { enumerable: true, value: value });
+            return value;
+        },
+        set: function (_) { throw new Error('Could not overwrite an XTB translation'); },
+    });
+}
+// Extract messages as xml nodes from the xtb file
+var XtbParser = /** @class */ (function () {
+    function XtbParser() {
+        this._locale = null;
+    }
+    XtbParser.prototype.parse = function (xtb, url) {
+        this._bundleDepth = 0;
+        this._msgIdToHtml = {};
+        // We can not parse the ICU messages at this point as some messages might not originate
+        // from Angular that could not be lex'd.
+        var xml = new XmlParser().parse(xtb, url);
+        this._errors = xml.errors;
+        visitAll$1(this, xml.rootNodes);
+        return {
+            msgIdToHtml: this._msgIdToHtml,
+            errors: this._errors,
+            locale: this._locale,
+        };
+    };
+    XtbParser.prototype.visitElement = function (element, context) {
+        switch (element.name) {
+            case _TRANSLATIONS_TAG:
+                this._bundleDepth++;
+                if (this._bundleDepth > 1) {
+                    this._addError(element, "<" + _TRANSLATIONS_TAG + "> elements can not be nested");
+                }
+                var langAttr = element.attrs.find(function (attr) { return attr.name === 'lang'; });
+                if (langAttr) {
+                    this._locale = langAttr.value;
+                }
+                visitAll$1(this, element.children, null);
+                this._bundleDepth--;
+                break;
+            case _TRANSLATION_TAG:
+                var idAttr = element.attrs.find(function (attr) { return attr.name === 'id'; });
+                if (!idAttr) {
+                    this._addError(element, "<" + _TRANSLATION_TAG + "> misses the \"id\" attribute");
+                }
+                else {
+                    var id = idAttr.value;
+                    if (this._msgIdToHtml.hasOwnProperty(id)) {
+                        this._addError(element, "Duplicated translations for msg " + id);
+                    }
+                    else {
+                        var innerTextStart = element.startSourceSpan.end.offset;
+                        var innerTextEnd = element.endSourceSpan.start.offset;
+                        var content = element.startSourceSpan.start.file.content;
+                        var innerText = content.slice(innerTextStart, innerTextEnd);
+                        this._msgIdToHtml[id] = innerText;
+                    }
+                }
+                break;
+            default:
+                this._addError(element, 'Unexpected tag');
+        }
+    };
+    XtbParser.prototype.visitAttribute = function (attribute, context) { };
+    XtbParser.prototype.visitText = function (text, context) { };
+    XtbParser.prototype.visitComment = function (comment, context) { };
+    XtbParser.prototype.visitExpansion = function (expansion, context) { };
+    XtbParser.prototype.visitExpansionCase = function (expansionCase, context) { };
+    XtbParser.prototype._addError = function (node, message) {
+        this._errors.push(new I18nError(node.sourceSpan, message));
+    };
+    return XtbParser;
+}());
+// Convert ml nodes (xtb syntax) to i18n nodes
+var XmlToI18n$2 = /** @class */ (function () {
+    function XmlToI18n() {
+    }
+    XmlToI18n.prototype.convert = function (message, url) {
+        var xmlIcu = new XmlParser().parse(message, url, { tokenizeExpansionForms: true });
+        this._errors = xmlIcu.errors;
+        var i18nNodes = this._errors.length > 0 || xmlIcu.rootNodes.length == 0 ?
+            [] :
+            visitAll$1(this, xmlIcu.rootNodes);
+        return {
+            i18nNodes: i18nNodes,
+            errors: this._errors,
+        };
+    };
+    XmlToI18n.prototype.visitText = function (text, context) { return new Text$1(text.value, text.sourceSpan); };
+    XmlToI18n.prototype.visitExpansion = function (icu, context) {
+        var caseMap = {};
+        visitAll$1(this, icu.cases).forEach(function (c) {
+            caseMap[c.value] = new Container(c.nodes, icu.sourceSpan);
+        });
+        return new Icu$1(icu.switchValue, icu.type, caseMap, icu.sourceSpan);
+    };
+    XmlToI18n.prototype.visitExpansionCase = function (icuCase, context) {
+        return {
+            value: icuCase.value,
+            nodes: visitAll$1(this, icuCase.expression),
+        };
+    };
+    XmlToI18n.prototype.visitElement = function (el, context) {
+        if (el.name === _PLACEHOLDER_TAG$3) {
+            var nameAttr = el.attrs.find(function (attr) { return attr.name === 'name'; });
+            if (nameAttr) {
+                return new Placeholder('', nameAttr.value, el.sourceSpan);
+            }
+            this._addError(el, "<" + _PLACEHOLDER_TAG$3 + "> misses the \"name\" attribute");
+        }
+        else {
+            this._addError(el, "Unexpected tag");
+        }
+        return null;
+    };
+    XmlToI18n.prototype.visitComment = function (comment, context) { };
+    XmlToI18n.prototype.visitAttribute = function (attribute, context) { };
+    XmlToI18n.prototype._addError = function (node, message) {
+        this._errors.push(new I18nError(node.sourceSpan, message));
+    };
+    return XmlToI18n;
+}());
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * A container for translated messages
+ */
+var TranslationBundle = /** @class */ (function () {
+    function TranslationBundle(_i18nNodesByMsgId, locale, digest, mapperFactory, missingTranslationStrategy, console) {
+        if (_i18nNodesByMsgId === void 0) { _i18nNodesByMsgId = {}; }
+        if (missingTranslationStrategy === void 0) { missingTranslationStrategy = MissingTranslationStrategy.Warning; }
+        this._i18nNodesByMsgId = _i18nNodesByMsgId;
+        this.digest = digest;
+        this.mapperFactory = mapperFactory;
+        this._i18nToHtml = new I18nToHtmlVisitor(_i18nNodesByMsgId, locale, digest, mapperFactory, missingTranslationStrategy, console);
+    }
+    // Creates a `TranslationBundle` by parsing the given `content` with the `serializer`.
+    TranslationBundle.load = function (content, url, serializer, missingTranslationStrategy, console) {
+        var _a = serializer.load(content, url), locale = _a.locale, i18nNodesByMsgId = _a.i18nNodesByMsgId;
+        var digestFn = function (m) { return serializer.digest(m); };
+        var mapperFactory = function (m) { return serializer.createNameMapper(m); };
+        return new TranslationBundle(i18nNodesByMsgId, locale, digestFn, mapperFactory, missingTranslationStrategy, console);
+    };
+    // Returns the translation as HTML nodes from the given source message.
+    TranslationBundle.prototype.get = function (srcMsg) {
+        var html = this._i18nToHtml.convert(srcMsg);
+        if (html.errors.length) {
+            throw new Error(html.errors.join('\n'));
+        }
+        return html.nodes;
+    };
+    TranslationBundle.prototype.has = function (srcMsg) { return this.digest(srcMsg) in this._i18nNodesByMsgId; };
+    return TranslationBundle;
+}());
+var I18nToHtmlVisitor = /** @class */ (function () {
+    function I18nToHtmlVisitor(_i18nNodesByMsgId, _locale, _digest, _mapperFactory, _missingTranslationStrategy, _console) {
+        if (_i18nNodesByMsgId === void 0) { _i18nNodesByMsgId = {}; }
+        this._i18nNodesByMsgId = _i18nNodesByMsgId;
+        this._locale = _locale;
+        this._digest = _digest;
+        this._mapperFactory = _mapperFactory;
+        this._missingTranslationStrategy = _missingTranslationStrategy;
+        this._console = _console;
+        this._contextStack = [];
+        this._errors = [];
+    }
+    I18nToHtmlVisitor.prototype.convert = function (srcMsg) {
+        this._contextStack.length = 0;
+        this._errors.length = 0;
+        // i18n to text
+        var text = this._convertToText(srcMsg);
+        // text to html
+        var url = srcMsg.nodes[0].sourceSpan.start.file.url;
+        var html = new HtmlParser().parse(text, url, { tokenizeExpansionForms: true });
+        return {
+            nodes: html.rootNodes,
+            errors: __spread(this._errors, html.errors),
+        };
+    };
+    I18nToHtmlVisitor.prototype.visitText = function (text, context) {
+        // `convert()` uses an `HtmlParser` to return `html.Node`s
+        // we should then make sure that any special characters are escaped
+        return escapeXml(text.value);
+    };
+    I18nToHtmlVisitor.prototype.visitContainer = function (container, context) {
+        var _this = this;
+        return container.children.map(function (n) { return n.visit(_this); }).join('');
+    };
+    I18nToHtmlVisitor.prototype.visitIcu = function (icu, context) {
+        var _this = this;
+        var cases = Object.keys(icu.cases).map(function (k) { return k + " {" + icu.cases[k].visit(_this) + "}"; });
+        // TODO(vicb): Once all format switch to using expression placeholders
+        // we should throw when the placeholder is not in the source message
+        var exp = this._srcMsg.placeholders.hasOwnProperty(icu.expression) ?
+            this._srcMsg.placeholders[icu.expression] :
+            icu.expression;
+        return "{" + exp + ", " + icu.type + ", " + cases.join(' ') + "}";
+    };
+    I18nToHtmlVisitor.prototype.visitPlaceholder = function (ph, context) {
+        var phName = this._mapper(ph.name);
+        if (this._srcMsg.placeholders.hasOwnProperty(phName)) {
+            return this._srcMsg.placeholders[phName];
+        }
+        if (this._srcMsg.placeholderToMessage.hasOwnProperty(phName)) {
+            return this._convertToText(this._srcMsg.placeholderToMessage[phName]);
+        }
+        this._addError(ph, "Unknown placeholder \"" + ph.name + "\"");
+        return '';
+    };
+    // Loaded message contains only placeholders (vs tag and icu placeholders).
+    // However when a translation can not be found, we need to serialize the source message
+    // which can contain tag placeholders
+    I18nToHtmlVisitor.prototype.visitTagPlaceholder = function (ph, context) {
+        var _this = this;
+        var tag = "" + ph.tag;
+        var attrs = Object.keys(ph.attrs).map(function (name) { return name + "=\"" + ph.attrs[name] + "\""; }).join(' ');
+        if (ph.isVoid) {
+            return "<" + tag + " " + attrs + "/>";
+        }
+        var children = ph.children.map(function (c) { return c.visit(_this); }).join('');
+        return "<" + tag + " " + attrs + ">" + children + "</" + tag + ">";
+    };
+    // Loaded message contains only placeholders (vs tag and icu placeholders).
+    // However when a translation can not be found, we need to serialize the source message
+    // which can contain tag placeholders
+    I18nToHtmlVisitor.prototype.visitIcuPlaceholder = function (ph, context) {
+        // An ICU placeholder references the source message to be serialized
+        return this._convertToText(this._srcMsg.placeholderToMessage[ph.name]);
+    };
+    /**
+     * Convert a source message to a translated text string:
+     * - text nodes are replaced with their translation,
+     * - placeholders are replaced with their content,
+     * - ICU nodes are converted to ICU expressions.
+     */
+    I18nToHtmlVisitor.prototype._convertToText = function (srcMsg) {
+        var _this = this;
+        var id = this._digest(srcMsg);
+        var mapper = this._mapperFactory ? this._mapperFactory(srcMsg) : null;
+        var nodes;
+        this._contextStack.push({ msg: this._srcMsg, mapper: this._mapper });
+        this._srcMsg = srcMsg;
+        if (this._i18nNodesByMsgId.hasOwnProperty(id)) {
+            // When there is a translation use its nodes as the source
+            // And create a mapper to convert serialized placeholder names to internal names
+            nodes = this._i18nNodesByMsgId[id];
+            this._mapper = function (name) { return mapper ? mapper.toInternalName(name) : name; };
+        }
+        else {
+            // When no translation has been found
+            // - report an error / a warning / nothing,
+            // - use the nodes from the original message
+            // - placeholders are already internal and need no mapper
+            if (this._missingTranslationStrategy === MissingTranslationStrategy.Error) {
+                var ctx = this._locale ? " for locale \"" + this._locale + "\"" : '';
+                this._addError(srcMsg.nodes[0], "Missing translation for message \"" + id + "\"" + ctx);
+            }
+            else if (this._console &&
+                this._missingTranslationStrategy === MissingTranslationStrategy.Warning) {
+                var ctx = this._locale ? " for locale \"" + this._locale + "\"" : '';
+                this._console.warn("Missing translation for message \"" + id + "\"" + ctx);
+            }
+            nodes = srcMsg.nodes;
+            this._mapper = function (name) { return name; };
+        }
+        var text = nodes.map(function (node) { return node.visit(_this); }).join('');
+        var context = this._contextStack.pop();
+        this._srcMsg = context.msg;
+        this._mapper = context.mapper;
+        return text;
+    };
+    I18nToHtmlVisitor.prototype._addError = function (el, msg) {
+        this._errors.push(new I18nError(el.sourceSpan, msg));
+    };
+    return I18nToHtmlVisitor;
+}());
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var I18NHtmlParser = /** @class */ (function () {
+    function I18NHtmlParser(_htmlParser, translations, translationsFormat, missingTranslation, console) {
+        if (missingTranslation === void 0) { missingTranslation = MissingTranslationStrategy.Warning; }
+        this._htmlParser = _htmlParser;
+        if (translations) {
+            var serializer = createSerializer(translationsFormat);
+            this._translationBundle =
+                TranslationBundle.load(translations, 'i18n', serializer, missingTranslation, console);
+        }
+        else {
+            this._translationBundle =
+                new TranslationBundle({}, null, digest, undefined, missingTranslation, console);
+        }
+    }
+    I18NHtmlParser.prototype.parse = function (source, url, options) {
+        if (options === void 0) { options = {}; }
+        var interpolationConfig = options.interpolationConfig || DEFAULT_INTERPOLATION_CONFIG;
+        var parseResult = this._htmlParser.parse(source, url, __assign({ interpolationConfig: interpolationConfig }, options));
+        if (parseResult.errors.length) {
+            return new ParseTreeResult(parseResult.rootNodes, parseResult.errors);
+        }
+        return mergeTranslations(parseResult.rootNodes, this._translationBundle, interpolationConfig, [], {});
+    };
+    return I18NHtmlParser;
+}());
+function createSerializer(format) {
+    format = (format || 'xlf').toLowerCase();
+    switch (format) {
+        case 'xmb':
+            return new Xmb();
+        case 'xtb':
+            return new Xtb();
+        case 'xliff2':
+        case 'xlf2':
+            return new Xliff2();
+        case 'xliff':
+        case 'xlf':
+        default:
+            return new Xliff();
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var QUOTED_KEYS = '$quoted$';
+function convertValueToOutputAst(ctx, value, type) {
+    if (type === void 0) { type = null; }
+    return visitValue(value, new _ValueOutputAstTransformer(ctx), type);
+}
+var _ValueOutputAstTransformer = /** @class */ (function () {
+    function _ValueOutputAstTransformer(ctx) {
+        this.ctx = ctx;
+    }
+    _ValueOutputAstTransformer.prototype.visitArray = function (arr, type) {
+        var _this = this;
+        return literalArr(arr.map(function (value) { return visitValue(value, _this, null); }), type);
+    };
+    _ValueOutputAstTransformer.prototype.visitStringMap = function (map, type) {
+        var _this = this;
+        var entries = [];
+        var quotedSet = new Set(map && map[QUOTED_KEYS]);
+        Object.keys(map).forEach(function (key) {
+            entries.push(new LiteralMapEntry(key, visitValue(map[key], _this, null), quotedSet.has(key)));
+        });
+        return new LiteralMapExpr(entries, type);
+    };
+    _ValueOutputAstTransformer.prototype.visitPrimitive = function (value, type) { return literal(value, type); };
+    _ValueOutputAstTransformer.prototype.visitOther = function (value, type) {
+        if (value instanceof Expression) {
+            return value;
+        }
+        else {
+            return this.ctx.importExpr(value);
+        }
+    };
+    return _ValueOutputAstTransformer;
+}());
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+function mapEntry$1(key, value) {
+    return { key: key, value: value, quoted: false };
+}
+var InjectableCompiler = /** @class */ (function () {
+    function InjectableCompiler(reflector, alwaysGenerateDef) {
+        this.reflector = reflector;
+        this.alwaysGenerateDef = alwaysGenerateDef;
+        this.tokenInjector = reflector.resolveExternalReference(Identifiers.Injector);
+    }
+    InjectableCompiler.prototype.depsArray = function (deps, ctx) {
+        var _this = this;
+        return deps.map(function (dep) {
+            var token = dep;
+            var args = [token];
+            var flags = 0 /* Default */;
+            if (Array.isArray(dep)) {
+                for (var i = 0; i < dep.length; i++) {
+                    var v = dep[i];
+                    if (v) {
+                        if (v.ngMetadataName === 'Optional') {
+                            flags |= 8 /* Optional */;
+                        }
+                        else if (v.ngMetadataName === 'SkipSelf') {
+                            flags |= 4 /* SkipSelf */;
+                        }
+                        else if (v.ngMetadataName === 'Self') {
+                            flags |= 2 /* Self */;
+                        }
+                        else if (v.ngMetadataName === 'Inject') {
+                            token = v.token;
+                        }
+                        else {
+                            token = v;
+                        }
+                    }
+                }
+            }
+            var tokenExpr;
+            if (typeof token === 'string') {
+                tokenExpr = literal(token);
+            }
+            else if (token === _this.tokenInjector) {
+                tokenExpr = importExpr(Identifiers.INJECTOR);
+            }
+            else {
+                tokenExpr = ctx.importExpr(token);
+            }
+            if (flags !== 0 /* Default */) {
+                args = [tokenExpr, literal(flags)];
+            }
+            else {
+                args = [tokenExpr];
+            }
+            return importExpr(Identifiers.inject).callFn(args);
+        });
+    };
+    InjectableCompiler.prototype.factoryFor = function (injectable, ctx) {
+        var retValue;
+        if (injectable.useExisting) {
+            retValue = importExpr(Identifiers.inject).callFn([ctx.importExpr(injectable.useExisting)]);
+        }
+        else if (injectable.useFactory) {
+            var deps = injectable.deps || [];
+            if (deps.length > 0) {
+                retValue = ctx.importExpr(injectable.useFactory).callFn(this.depsArray(deps, ctx));
+            }
+            else {
+                return ctx.importExpr(injectable.useFactory);
+            }
+        }
+        else if (injectable.useValue) {
+            retValue = convertValueToOutputAst(ctx, injectable.useValue);
+        }
+        else {
+            var clazz = injectable.useClass || injectable.symbol;
+            var depArgs = this.depsArray(this.reflector.parameters(clazz), ctx);
+            retValue = new InstantiateExpr(ctx.importExpr(clazz), depArgs);
+        }
+        return fn([], [new ReturnStatement(retValue)], undefined, undefined, injectable.symbol.name + '_Factory');
+    };
+    InjectableCompiler.prototype.injectableDef = function (injectable, ctx) {
+        var providedIn = NULL_EXPR;
+        if (injectable.providedIn !== undefined) {
+            if (injectable.providedIn === null) {
+                providedIn = NULL_EXPR;
+            }
+            else if (typeof injectable.providedIn === 'string') {
+                providedIn = literal(injectable.providedIn);
+            }
+            else {
+                providedIn = ctx.importExpr(injectable.providedIn);
+            }
+        }
+        var def = [
+            mapEntry$1('factory', this.factoryFor(injectable, ctx)),
+            mapEntry$1('token', ctx.importExpr(injectable.type.reference)),
+            mapEntry$1('providedIn', providedIn),
+        ];
+        return importExpr(Identifiers.ɵɵdefineInjectable).callFn([literalMap(def)]);
+    };
+    InjectableCompiler.prototype.compile = function (injectable, ctx) {
+        if (this.alwaysGenerateDef || injectable.providedIn !== undefined) {
+            var className = identifierName(injectable.type);
+            var clazz = new ClassStmt(className, null, [
+                new ClassField('ɵprov', INFERRED_TYPE, [StmtModifier.Static], this.injectableDef(injectable, ctx)),
+            ], [], new ClassMethod(null, [], []), []);
+            ctx.statements.push(clazz);
+        }
+    };
+    return InjectableCompiler;
+}());
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var STRIP_SRC_FILE_SUFFIXES = /(\.ts|\.d\.ts|\.js|\.jsx|\.tsx)$/;
+var GENERATED_FILE = /\.ngfactory\.|\.ngsummary\./;
+var JIT_SUMMARY_FILE = /\.ngsummary\./;
+var JIT_SUMMARY_NAME = /NgSummary$/;
+function ngfactoryFilePath(filePath, forceSourceFile) {
+    if (forceSourceFile === void 0) { forceSourceFile = false; }
+    var urlWithSuffix = splitTypescriptSuffix(filePath, forceSourceFile);
+    return urlWithSuffix[0] + ".ngfactory" + normalizeGenFileSuffix(urlWithSuffix[1]);
+}
+function stripGeneratedFileSuffix(filePath) {
+    return filePath.replace(GENERATED_FILE, '.');
+}
+function isGeneratedFile(filePath) {
+    return GENERATED_FILE.test(filePath);
+}
+function splitTypescriptSuffix(path, forceSourceFile) {
+    if (forceSourceFile === void 0) { forceSourceFile = false; }
+    if (path.endsWith('.d.ts')) {
+        return [path.slice(0, -5), forceSourceFile ? '.ts' : '.d.ts'];
+    }
+    var lastDot = path.lastIndexOf('.');
+    if (lastDot !== -1) {
+        return [path.substring(0, lastDot), path.substring(lastDot)];
+    }
+    return [path, ''];
+}
+function normalizeGenFileSuffix(srcFileSuffix) {
+    return srcFileSuffix === '.tsx' ? '.ts' : srcFileSuffix;
+}
+function summaryFileName(fileName) {
+    var fileNameWithoutSuffix = fileName.replace(STRIP_SRC_FILE_SUFFIXES, '');
+    return fileNameWithoutSuffix + ".ngsummary.json";
+}
+function summaryForJitFileName(fileName, forceSourceFile) {
+    if (forceSourceFile === void 0) { forceSourceFile = false; }
+    var urlWithSuffix = splitTypescriptSuffix(stripGeneratedFileSuffix(fileName), forceSourceFile);
+    return urlWithSuffix[0] + ".ngsummary" + urlWithSuffix[1];
+}
+function stripSummaryForJitFileSuffix(filePath) {
+    return filePath.replace(JIT_SUMMARY_FILE, '.');
+}
+function summaryForJitName(symbolName) {
+    return symbolName + "NgSummary";
+}
+function stripSummaryForJitNameSuffix(symbolName) {
+    return symbolName.replace(JIT_SUMMARY_NAME, '');
+}
+var LOWERED_SYMBOL = /\u0275\d+/;
+function isLoweredSymbol(name) {
+    return LOWERED_SYMBOL.test(name);
+}
+function createLoweredSymbol(id) {
+    return "\u0275" + id;
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var LifecycleHooks;
+(function (LifecycleHooks) {
+    LifecycleHooks[LifecycleHooks["OnInit"] = 0] = "OnInit";
+    LifecycleHooks[LifecycleHooks["OnDestroy"] = 1] = "OnDestroy";
+    LifecycleHooks[LifecycleHooks["DoCheck"] = 2] = "DoCheck";
+    LifecycleHooks[LifecycleHooks["OnChanges"] = 3] = "OnChanges";
+    LifecycleHooks[LifecycleHooks["AfterContentInit"] = 4] = "AfterContentInit";
+    LifecycleHooks[LifecycleHooks["AfterContentChecked"] = 5] = "AfterContentChecked";
+    LifecycleHooks[LifecycleHooks["AfterViewInit"] = 6] = "AfterViewInit";
+    LifecycleHooks[LifecycleHooks["AfterViewChecked"] = 7] = "AfterViewChecked";
+})(LifecycleHooks || (LifecycleHooks = {}));
+var LIFECYCLE_HOOKS_VALUES = [
+    LifecycleHooks.OnInit, LifecycleHooks.OnDestroy, LifecycleHooks.DoCheck, LifecycleHooks.OnChanges,
+    LifecycleHooks.AfterContentInit, LifecycleHooks.AfterContentChecked, LifecycleHooks.AfterViewInit,
+    LifecycleHooks.AfterViewChecked
+];
+function hasLifecycleHook(reflector, hook, token) {
+    return reflector.hasLifecycleHook(token, getHookName(hook));
+}
+function getAllLifecycleHooks(reflector, token) {
+    return LIFECYCLE_HOOKS_VALUES.filter(function (hook) { return hasLifecycleHook(reflector, hook, token); });
+}
+function getHookName(hook) {
+    switch (hook) {
+        case LifecycleHooks.OnInit:
+            return 'ngOnInit';
+        case LifecycleHooks.OnDestroy:
+            return 'ngOnDestroy';
+        case LifecycleHooks.DoCheck:
+            return 'ngDoCheck';
+        case LifecycleHooks.OnChanges:
+            return 'ngOnChanges';
+        case LifecycleHooks.AfterContentInit:
+            return 'ngAfterContentInit';
+        case LifecycleHooks.AfterContentChecked:
+            return 'ngAfterContentChecked';
+        case LifecycleHooks.AfterViewInit:
+            return 'ngAfterViewInit';
+        case LifecycleHooks.AfterViewChecked:
+            return 'ngAfterViewChecked';
+        default:
+            // This default case is not needed by TypeScript compiler, as the switch is exhaustive.
+            // However Closure Compiler does not understand that and reports an error in typed mode.
+            // The `throw new Error` below works around the problem, and the unexpected: never variable
+            // makes sure tsc still checks this code is unreachable.
+            var unexpected = hook;
+            throw new Error("unexpected " + unexpected);
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var ERROR_COMPONENT_TYPE = 'ngComponentType';
+// Design notes:
+// - don't lazily create metadata:
+//   For some metadata, we need to do async work sometimes,
+//   so the user has to kick off this loading.
+//   But we want to report errors even when the async work is
+//   not required to check that the user would have been able
+//   to wait correctly.
+var CompileMetadataResolver = /** @class */ (function () {
+    function CompileMetadataResolver(_config, _htmlParser, _ngModuleResolver, _directiveResolver, _pipeResolver, _summaryResolver, _schemaRegistry, _directiveNormalizer, _console, _staticSymbolCache, _reflector, _errorCollector) {
+        this._config = _config;
+        this._htmlParser = _htmlParser;
+        this._ngModuleResolver = _ngModuleResolver;
+        this._directiveResolver = _directiveResolver;
+        this._pipeResolver = _pipeResolver;
+        this._summaryResolver = _summaryResolver;
+        this._schemaRegistry = _schemaRegistry;
+        this._directiveNormalizer = _directiveNormalizer;
+        this._console = _console;
+        this._staticSymbolCache = _staticSymbolCache;
+        this._reflector = _reflector;
+        this._errorCollector = _errorCollector;
+        this._nonNormalizedDirectiveCache = new Map();
+        this._directiveCache = new Map();
+        this._summaryCache = new Map();
+        this._pipeCache = new Map();
+        this._ngModuleCache = new Map();
+        this._ngModuleOfTypes = new Map();
+        this._shallowModuleCache = new Map();
+    }
+    CompileMetadataResolver.prototype.getReflector = function () { return this._reflector; };
+    CompileMetadataResolver.prototype.clearCacheFor = function (type) {
+        var dirMeta = this._directiveCache.get(type);
+        this._directiveCache.delete(type);
+        this._nonNormalizedDirectiveCache.delete(type);
+        this._summaryCache.delete(type);
+        this._pipeCache.delete(type);
+        this._ngModuleOfTypes.delete(type);
+        // Clear all of the NgModule as they contain transitive information!
+        this._ngModuleCache.clear();
+        if (dirMeta) {
+            this._directiveNormalizer.clearCacheFor(dirMeta);
+        }
+    };
+    CompileMetadataResolver.prototype.clearCache = function () {
+        this._directiveCache.clear();
+        this._nonNormalizedDirectiveCache.clear();
+        this._summaryCache.clear();
+        this._pipeCache.clear();
+        this._ngModuleCache.clear();
+        this._ngModuleOfTypes.clear();
+        this._directiveNormalizer.clearCache();
+    };
+    CompileMetadataResolver.prototype._createProxyClass = function (baseType, name) {
+        var delegate = null;
+        var proxyClass = function () {
+            if (!delegate) {
+                throw new Error("Illegal state: Class " + name + " for type " + stringify(baseType) + " is not compiled yet!");
+            }
+            return delegate.apply(this, arguments);
+        };
+        proxyClass.setDelegate = function (d) {
+            delegate = d;
+            proxyClass.prototype = d.prototype;
+        };
+        // Make stringify work correctly
+        proxyClass.overriddenName = name;
+        return proxyClass;
+    };
+    CompileMetadataResolver.prototype.getGeneratedClass = function (dirType, name) {
+        if (dirType instanceof StaticSymbol) {
+            return this._staticSymbolCache.get(ngfactoryFilePath(dirType.filePath), name);
+        }
+        else {
+            return this._createProxyClass(dirType, name);
+        }
+    };
+    CompileMetadataResolver.prototype.getComponentViewClass = function (dirType) {
+        return this.getGeneratedClass(dirType, viewClassName(dirType, 0));
+    };
+    CompileMetadataResolver.prototype.getHostComponentViewClass = function (dirType) {
+        return this.getGeneratedClass(dirType, hostViewClassName(dirType));
+    };
+    CompileMetadataResolver.prototype.getHostComponentType = function (dirType) {
+        var name = identifierName({ reference: dirType }) + "_Host";
+        if (dirType instanceof StaticSymbol) {
+            return this._staticSymbolCache.get(dirType.filePath, name);
+        }
+        return this._createProxyClass(dirType, name);
+    };
+    CompileMetadataResolver.prototype.getRendererType = function (dirType) {
+        if (dirType instanceof StaticSymbol) {
+            return this._staticSymbolCache.get(ngfactoryFilePath(dirType.filePath), rendererTypeName(dirType));
+        }
+        else {
+            // returning an object as proxy,
+            // that we fill later during runtime compilation.
+            return {};
+        }
+    };
+    CompileMetadataResolver.prototype.getComponentFactory = function (selector, dirType, inputs, outputs) {
+        if (dirType instanceof StaticSymbol) {
+            return this._staticSymbolCache.get(ngfactoryFilePath(dirType.filePath), componentFactoryName(dirType));
+        }
+        else {
+            var hostView = this.getHostComponentViewClass(dirType);
+            // Note: ngContentSelectors will be filled later once the template is
+            // loaded.
+            var createComponentFactory = this._reflector.resolveExternalReference(Identifiers.createComponentFactory);
+            return createComponentFactory(selector, dirType, hostView, inputs, outputs, []);
+        }
+    };
+    CompileMetadataResolver.prototype.initComponentFactory = function (factory, ngContentSelectors) {
+        var _a;
+        if (!(factory instanceof StaticSymbol)) {
+            (_a = factory.ngContentSelectors).push.apply(_a, __spread(ngContentSelectors));
+        }
+    };
+    CompileMetadataResolver.prototype._loadSummary = function (type, kind) {
+        var typeSummary = this._summaryCache.get(type);
+        if (!typeSummary) {
+            var summary = this._summaryResolver.resolveSummary(type);
+            typeSummary = summary ? summary.type : null;
+            this._summaryCache.set(type, typeSummary || null);
+        }
+        return typeSummary && typeSummary.summaryKind === kind ? typeSummary : null;
+    };
+    CompileMetadataResolver.prototype.getHostComponentMetadata = function (compMeta, hostViewType) {
+        var hostType = this.getHostComponentType(compMeta.type.reference);
+        if (!hostViewType) {
+            hostViewType = this.getHostComponentViewClass(hostType);
+        }
+        // Note: ! is ok here as this method should only be called with normalized directive
+        // metadata, which always fills in the selector.
+        var template = CssSelector.parse(compMeta.selector)[0].getMatchingElementTemplate();
+        var templateUrl = '';
+        var htmlAst = this._htmlParser.parse(template, templateUrl);
+        return CompileDirectiveMetadata.create({
+            isHost: true,
+            type: { reference: hostType, diDeps: [], lifecycleHooks: [] },
+            template: new CompileTemplateMetadata({
+                encapsulation: ViewEncapsulation.None,
+                template: template,
+                templateUrl: templateUrl,
+                htmlAst: htmlAst,
+                styles: [],
+                styleUrls: [],
+                ngContentSelectors: [],
+                animations: [],
+                isInline: true,
+                externalStylesheets: [],
+                interpolation: null,
+                preserveWhitespaces: false,
+            }),
+            exportAs: null,
+            changeDetection: ChangeDetectionStrategy.Default,
+            inputs: [],
+            outputs: [],
+            host: {},
+            isComponent: true,
+            selector: '*',
+            providers: [],
+            viewProviders: [],
+            queries: [],
+            guards: {},
+            viewQueries: [],
+            componentViewType: hostViewType,
+            rendererType: { id: '__Host__', encapsulation: ViewEncapsulation.None, styles: [], data: {} },
+            entryComponents: [],
+            componentFactory: null
+        });
+    };
+    CompileMetadataResolver.prototype.loadDirectiveMetadata = function (ngModuleType, directiveType, isSync) {
+        var _this = this;
+        if (this._directiveCache.has(directiveType)) {
+            return null;
+        }
+        directiveType = resolveForwardRef(directiveType);
+        var _a = this.getNonNormalizedDirectiveMetadata(directiveType), annotation = _a.annotation, metadata = _a.metadata;
+        var createDirectiveMetadata = function (templateMetadata) {
+            var normalizedDirMeta = new CompileDirectiveMetadata({
+                isHost: false,
+                type: metadata.type,
+                isComponent: metadata.isComponent,
+                selector: metadata.selector,
+                exportAs: metadata.exportAs,
+                changeDetection: metadata.changeDetection,
+                inputs: metadata.inputs,
+                outputs: metadata.outputs,
+                hostListeners: metadata.hostListeners,
+                hostProperties: metadata.hostProperties,
+                hostAttributes: metadata.hostAttributes,
+                providers: metadata.providers,
+                viewProviders: metadata.viewProviders,
+                queries: metadata.queries,
+                guards: metadata.guards,
+                viewQueries: metadata.viewQueries,
+                entryComponents: metadata.entryComponents,
+                componentViewType: metadata.componentViewType,
+                rendererType: metadata.rendererType,
+                componentFactory: metadata.componentFactory,
+                template: templateMetadata
+            });
+            if (templateMetadata) {
+                _this.initComponentFactory(metadata.componentFactory, templateMetadata.ngContentSelectors);
+            }
+            _this._directiveCache.set(directiveType, normalizedDirMeta);
+            _this._summaryCache.set(directiveType, normalizedDirMeta.toSummary());
+            return null;
+        };
+        if (metadata.isComponent) {
+            var template = metadata.template;
+            var templateMeta = this._directiveNormalizer.normalizeTemplate({
+                ngModuleType: ngModuleType,
+                componentType: directiveType,
+                moduleUrl: this._reflector.componentModuleUrl(directiveType, annotation),
+                encapsulation: template.encapsulation,
+                template: template.template,
+                templateUrl: template.templateUrl,
+                styles: template.styles,
+                styleUrls: template.styleUrls,
+                animations: template.animations,
+                interpolation: template.interpolation,
+                preserveWhitespaces: template.preserveWhitespaces
+            });
+            if (isPromise(templateMeta) && isSync) {
+                this._reportError(componentStillLoadingError(directiveType), directiveType);
+                return null;
+            }
+            return SyncAsync.then(templateMeta, createDirectiveMetadata);
+        }
+        else {
+            // directive
+            createDirectiveMetadata(null);
+            return null;
+        }
+    };
+    CompileMetadataResolver.prototype.getNonNormalizedDirectiveMetadata = function (directiveType) {
+        var _this = this;
+        directiveType = resolveForwardRef(directiveType);
+        if (!directiveType) {
+            return null;
+        }
+        var cacheEntry = this._nonNormalizedDirectiveCache.get(directiveType);
+        if (cacheEntry) {
+            return cacheEntry;
+        }
+        var dirMeta = this._directiveResolver.resolve(directiveType, false);
+        if (!dirMeta) {
+            return null;
+        }
+        var nonNormalizedTemplateMetadata = undefined;
+        if (createComponent.isTypeOf(dirMeta)) {
+            // component
+            var compMeta = dirMeta;
+            assertArrayOfStrings('styles', compMeta.styles);
+            assertArrayOfStrings('styleUrls', compMeta.styleUrls);
+            assertInterpolationSymbols('interpolation', compMeta.interpolation);
+            var animations = compMeta.animations;
+            nonNormalizedTemplateMetadata = new CompileTemplateMetadata({
+                encapsulation: noUndefined(compMeta.encapsulation),
+                template: noUndefined(compMeta.template),
+                templateUrl: noUndefined(compMeta.templateUrl),
+                htmlAst: null,
+                styles: compMeta.styles || [],
+                styleUrls: compMeta.styleUrls || [],
+                animations: animations || [],
+                interpolation: noUndefined(compMeta.interpolation),
+                isInline: !!compMeta.template,
+                externalStylesheets: [],
+                ngContentSelectors: [],
+                preserveWhitespaces: noUndefined(dirMeta.preserveWhitespaces),
+            });
+        }
+        var changeDetectionStrategy = null;
+        var viewProviders = [];
+        var entryComponentMetadata = [];
+        var selector = dirMeta.selector;
+        if (createComponent.isTypeOf(dirMeta)) {
+            // Component
+            var compMeta = dirMeta;
+            changeDetectionStrategy = compMeta.changeDetection;
+            if (compMeta.viewProviders) {
+                viewProviders = this._getProvidersMetadata(compMeta.viewProviders, entryComponentMetadata, "viewProviders for \"" + stringifyType(directiveType) + "\"", [], directiveType);
+            }
+            if (compMeta.entryComponents) {
+                entryComponentMetadata = flattenAndDedupeArray(compMeta.entryComponents)
+                    .map(function (type) { return _this._getEntryComponentMetadata(type); })
+                    .concat(entryComponentMetadata);
+            }
+            if (!selector) {
+                selector = this._schemaRegistry.getDefaultComponentElementName();
+            }
+        }
+        else {
+            // Directive
+            if (!selector) {
+                selector = null;
+            }
+        }
+        var providers = [];
+        if (dirMeta.providers != null) {
+            providers = this._getProvidersMetadata(dirMeta.providers, entryComponentMetadata, "providers for \"" + stringifyType(directiveType) + "\"", [], directiveType);
+        }
+        var queries = [];
+        var viewQueries = [];
+        if (dirMeta.queries != null) {
+            queries = this._getQueriesMetadata(dirMeta.queries, false, directiveType);
+            viewQueries = this._getQueriesMetadata(dirMeta.queries, true, directiveType);
+        }
+        var metadata = CompileDirectiveMetadata.create({
+            isHost: false,
+            selector: selector,
+            exportAs: noUndefined(dirMeta.e

@@ -1,0 +1,12 @@
+e = imported;
+        if (!isNgModule(importedType)) {
+            throw new Error("Importing " + importedType.name + " which does not have a \u0275mod property");
+        }
+        // When this module imports another, the imported module's exported directives and pipes are
+        // added to the compilation scope of this module.
+        var importedScope = transitiveScopesFor(importedType, forceRecalc);
+        importedScope.exported.directives.forEach(function (entry) { return scopes.compilation.directives.add(entry); });
+        importedScope.exported.pipes.forEach(function (entry) { return scopes.compilation.pipes.add(entry); });
+    });
+    maybeUnwrapFn(def.exports).forEach(function (exported) {
+        var exportedType = exported

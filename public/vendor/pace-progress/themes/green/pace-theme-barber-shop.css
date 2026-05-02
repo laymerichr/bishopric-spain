@@ -1,0 +1,109 @@
+unction attrNames(attrs) {
+    return attrs.map(function(attr) {
+      return options.name(attr.name);
+    });
+  }
+
+  function shouldSkipUID(token, uid) {
+    return !uid || token.indexOf(uid) === -1;
+  }
+
+  function shouldSkipUIDs(token) {
+    return shouldSkipUID(token, uidIgnore) && shouldSkipUID(token, uidAttr);
+  }
+
+  function scan(input) {
+    var currentTag, currentType;
+    new HTMLParser(input, {
+      start: function(tag, attrs) {
+        if (attrChains) {
+          if (!attrChains[tag]) {
+            attrChains[tag] = new TokenChain();
+          }
+          attrChains[tag].add(attrNames(attrs).filter(shouldSkipUIDs));
+        }
+        for (var i = 0, len = attrs.length; i < len; i++) {
+          var attr = attrs[i];
+          if (classChain && attr.value && options.name(attr.name) === 'class') {
+            classChain.add(trimWhitespace(attr.value).split(/[ \t\n\f\r]+/).filter(shouldSkipUIDs));
+          }
+          else if (options.processScripts && attr.name.toLowerCase() === 'type') {
+            currentTag = tag;
+            currentType = attr.value;
+          }
+        }
+      },
+      end: function() {
+        currentTag = '';
+      },
+      chars: function(text) {
+        if (options.processScripts && specialContentTags(currentTag) &&
+            options.processScripts.indexOf(currentType) > -1) {
+          scan(text);
+        }
+      }
+    });
+  }
+
+  var log = options.log;
+  options.log = identity;
+  options.sortAttributes = false;
+  options.sortClassName = false;
+  scan(minify(value, options));
+  options.log = log;
+  if (attrChains) {
+    var attrSorters = Object.create(null);
+    for (var tag in attrChains) {
+      attrSorters[tag] = attrChains[tag].createSorter();
+    }
+    options.sortAttributes = function(tag, attrs) {
+      var sorter = attrSorters[tag];
+      if (sorter) {
+        var attrMap = Object.create(null);
+        var names = attrNames(attrs);
+        names.forEach(function(name, index) {
+          (attrMap[name] || (attrMap[name] = [])).push(attrs[index]);
+        });
+        sorter.sort(names).forEach(function(name, index) {
+          attrs[index] = attrMap[name].shift();
+        });
+      }
+    };
+  }
+  if (classChain) {
+    var sorter = classChain.createSorter();
+    options.sortClassName = function(value) {
+      return sorter.sort(value.split(/[ \n\f\r]+/)).join(' ');
+    };
+  }
+}
+
+function minify(value, options, partialMarkup) {
+  if (options.collapseWhitespace) {
+    value = collapseWhitespace(value, options, true, true);
+  }
+
+  var buffer = [],
+      charsPrevTag,
+      currentChars = '',
+      hasChars,
+      currentTag = '',
+      currentAttrs = [],
+      stackNoTrimWhitespace = [],
+      stackNoCollapseWhitespace = [],
+      optionalStartTag = '',
+      optionalEndTag = '',
+      ignoredMarkupChunks = [],
+      ignoredCustomMarkupChunks = [],
+      uidIgnore,
+      uidAttr,
+      uidPattern;
+
+  // temporarily replace ignored chunks with comments,
+  // so that we don't have to worry what's there.
+  // for all we care there might be
+  // completely-horribly-broken-alien-non-html-emoj-cthulhu-filled content
+  value = value.replace(/<!-- htmlmin:ignore -->([\s\S]*?)<!-- htmlmin:ignore -->/g, function(match, group1) {
+    if (!uidIgnore) {
+      uidIgnore = uniqueId(value);
+      var pattern = new RegExp('^' + uidIgnore +

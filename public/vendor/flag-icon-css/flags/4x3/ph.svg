@@ -1,0 +1,38 @@
+
+            this._maybeAddToChanges(record_1, value);
+            var prev = record_1._prev;
+            var next = record_1._next;
+            if (prev) {
+                prev._next = next;
+            }
+            if (next) {
+                next._prev = prev;
+            }
+            record_1._next = null;
+            record_1._prev = null;
+            return record_1;
+        }
+        var record = new KeyValueChangeRecord_(key);
+        this._records.set(key, record);
+        record.currentValue = value;
+        this._addToAdditions(record);
+        return record;
+    };
+    /** @internal */
+    DefaultKeyValueDiffer.prototype._reset = function () {
+        if (this.isDirty) {
+            var record = void 0;
+            // let `_previousMapHead` contain the state of the map before the changes
+            this._previousMapHead = this._mapHead;
+            for (record = this._previousMapHead; record !== null; record = record._next) {
+                record._nextPrevious = record._next;
+            }
+            // Update `record.previousValue` with the value of the item before the changes
+            // We need to update all changed items (that's those which have been added and changed)
+            for (record = this._changesHead; record !== null; record = record._nextChanged) {
+                record.previousValue = record.currentValue;
+            }
+            for (record = this._additionsHead; record != null; record = record._nextAdded) {
+                record.previousValue = record.currentValue;
+            }
+            this.

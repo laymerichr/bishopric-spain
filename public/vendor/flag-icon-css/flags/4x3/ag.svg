@@ -1,0 +1,18 @@
+{?=} localRefsIndex
+ * @param {?=} localRefExtractor A function which extracts local-refs values from the template.
+ *        Defaults to the current element associated with the local-ref.
+ *
+ * @return {?}
+ */
+function ɵɵtemplate(index, templateFn, decls, vars, tagName, attrsIndex, localRefsIndex, localRefExtractor) {
+    /** @type {?} */
+    const lView = getLView();
+    /** @type {?} */
+    const tView = getTView();
+    /** @type {?} */
+    const adjustedIndex = index + HEADER_OFFSET;
+    /** @type {?} */
+    const tNode = tView.firstCreatePass ?
+        templateFirstCreatePass(index, tView, lView, templateFn, decls, vars, tagName, attrsIndex, localRefsIndex) :
+        (/** @type {?} */ (tView.data[adjustedIndex]));
+    setPreviousOrP

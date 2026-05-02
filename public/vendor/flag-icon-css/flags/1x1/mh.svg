@@ -1,0 +1,34 @@
+#!/usr/bin/env node
+"use strict";
+
+var path = require('path');
+var fs = require('../lib/less-node/fs').default;
+var os = require('os');
+var utils = require('../lib/less/utils');
+var Constants = require('../lib/less/constants');
+
+var less = require('../lib/less-node').default;
+
+var errno;
+var mkdirp;
+
+try {
+  errno = require('errno');
+} catch (err) {
+  errno = null;
+}
+
+var pluginManager = new less.PluginManager(less);
+var fileManager = new less.FileManager();
+var plugins = [];
+var queuePlugins = [];
+var args = process.argv.slice(1);
+var silent = false;
+var verbose = false;
+var options = less.options;
+options.plugins = plugins;
+options.reUsePluginManager = true;
+var sourceMapOptions = {};
+var continueProcessing = true;
+
+var checkArgFunc = function checkAr

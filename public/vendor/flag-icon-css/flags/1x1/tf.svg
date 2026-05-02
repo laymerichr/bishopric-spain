@@ -1,0 +1,30 @@
+((/** @type {?} */ (tNode))))).template_);
+        tNode = tNode.next;
+    }
+}
+/** @type {?} */
+const TViewData = NG_DEV_MODE && createNamedArrayType('TViewData') || (/** @type {?} */ ((/** @type {?} */ (null))));
+/** @type {?} */
+let TVIEWDATA_EMPTY;
+// can't initialize here or it will not be tree shaken, because `LView`
+// constructor could have side-effects.
+/**
+ * This function clones a blueprint and creates TData.
+ *
+ * Simple slice will keep the same type, and we need it to be TData
+ * @param {?} list
+ * @return {?}
+ */
+function cloneToTViewData(list) {
+    if (TVIEWDATA_EMPTY === undefined)
+        TVIEWDATA_EMPTY = new TViewData();
+    return (/** @type {?} */ (TVIEWDATA_EMPTY.concat(list)));
+}
+/** @type {?} */
+const LViewBlueprint = NG_DEV_MODE && createNamedArrayType('LViewBlueprint') || (/** @type {?} */ ((/** @type {?} */ (null))));
+/** @type {?} */
+const MatchesArray = NG_DEV_MODE && createNamedArrayType('MatchesArray') || (/** @type {?} */ ((/** @type {?} */ (null))));
+/** @type {?} */
+const TViewComponents = NG_DEV_MODE && createNamedArrayType('TViewComponents') || (/** @type {?} */ ((/** @type {?} */ (null))));
+/** @type {?} */
+const TNodeLocalNames = NG_DEV_MOD

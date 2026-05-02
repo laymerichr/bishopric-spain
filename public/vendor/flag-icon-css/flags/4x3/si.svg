@@ -1,0 +1,51 @@
+rn Testability;
+}());
+/**
+ * A global registry of {@link Testability} instances for specific elements.
+ * @publicApi
+ */
+var TestabilityRegistry = /** @class */ (function () {
+    function TestabilityRegistry() {
+        /** @internal */
+        this._applications = new Map();
+        _testabilityGetter.addToWindow(this);
+    }
+    /**
+     * Registers an application with a testability hook so that it can be tracked
+     * @param token token of application, root element
+     * @param testability Testability hook
+     */
+    TestabilityRegistry.prototype.registerApplication = function (token, testability) {
+        this._applications.set(token, testability);
+    };
+    /**
+     * Unregisters an application.
+     * @param token token of application, root element
+     */
+    TestabilityRegistry.prototype.unregisterApplication = function (token) { this._applications.delete(token); };
+    /**
+     * Unregisters all applications
+     */
+    TestabilityRegistry.prototype.unregisterAllApplications = function () { this._applications.clear(); };
+    /**
+     * Get a testability hook associated with the application
+     * @param elem root element
+     */
+    TestabilityRegistry.prototype.getTestability = function (elem) { return this._applications.get(elem) || null; };
+    /**
+     * Get all registered testabilities
+     */
+    TestabilityRegistry.prototype.getAllTestabilities = function () { return Array.from(this._applications.values()); };
+    /**
+     * Get all registered applications(root elements)
+     */
+    TestabilityRegistry.prototype.getAllRootElements = function () { return Array.from(this._applications.keys()); };
+    /**
+     * Find testability of a node in the Tree
+     * @param elem node
+     * @param findInAncestors whether finding testability in ancestors if testability was not found in
+     * current node
+     */
+    TestabilityRegistry.prototype.findTestabilityInTree = function (elem, findInAncestors) {
+        if (findInAncestors === void 0) { findInAncestors = true; }
+        return _testabilityGetter.findT

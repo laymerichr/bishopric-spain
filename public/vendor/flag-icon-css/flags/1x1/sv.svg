@@ -1,0 +1,2319 @@
+se all of the dangerous javascript
+ * and urls have been removed.
+ *
+ */
+function ɵɵsanitizeHtml(unsafeHtml) {
+    /** @type {?} */
+    const sanitizer = getSanitizer();
+    if (sanitizer) {
+        return sanitizer.sanitize(SecurityContext.HTML, unsafeHtml) || '';
+    }
+    if (allowSanitizationBypassAndThrow(unsafeHtml, "HTML" /* Html */)) {
+        return unwrapSafeValue(unsafeHtml);
+    }
+    return _sanitizeHtml(getDocument(), renderStringify(unsafeHtml));
+}
+/**
+ * A `style` sanitizer which converts untrusted `style` **string** into trusted string by removing
+ * dangerous content.
+ *
+ * This method parses the `style` and locates potentially dangerous content (such as urls and
+ * javascript) and removes it.
+ *
+ * It is possible to mark a string as trusted by calling {\@link bypassSanitizationTrustStyle}.
+ *
+ * \@publicApi
+ * @param {?} unsafeStyle untrusted `style`, typically from the user.
+ * @return {?} `style` string which is safe to bind to the `style` properties, because all of the
+ * dangerous javascript and urls have been removed.
+ *
+ */
+function ɵɵsanitizeStyle(unsafeStyle) {
+    /** @type {?} */
+    const sanitizer = getSanitizer();
+    if (sanitizer) {
+        return sanitizer.sanitize(SecurityContext.STYLE, unsafeStyle) || '';
+    }
+    if (allowSanitizationBypassAndThrow(unsafeStyle, "Style" /* Style */)) {
+        return unwrapSafeValue(unsafeStyle);
+    }
+    return _sanitizeStyle(renderStringify(unsafeStyle));
+}
+/**
+ * A `url` sanitizer which converts untrusted `url` **string** into trusted string by removing
+ * dangerous
+ * content.
+ *
+ * This method parses the `url` and locates potentially dangerous content (such as javascript) and
+ * removes it.
+ *
+ * It is possible to mark a string as trusted by calling {\@link bypassSanitizationTrustUrl}.
+ *
+ * \@publicApi
+ * @param {?} unsafeUrl untrusted `url`, typically from the user.
+ * @return {?} `url` string which is safe to bind to the `src` properties such as `<img src>`, because
+ * all of the dangerous javascript has been removed.
+ *
+ */
+function ɵɵsanitizeUrl(unsafeUrl) {
+    /** @type {?} */
+    const sanitizer = getSanitizer();
+    if (sanitizer) {
+        return sanitizer.sanitize(SecurityContext.URL, unsafeUrl) || '';
+    }
+    if (allowSanitizationBypassAndThrow(unsafeUrl, "URL" /* Url */)) {
+        return unwrapSafeValue(unsafeUrl);
+    }
+    return _sanitizeUrl(renderStringify(unsafeUrl));
+}
+/**
+ * A `url` sanitizer which only lets trusted `url`s through.
+ *
+ * This passes only `url`s marked trusted by calling {\@link bypassSanitizationTrustResourceUrl}.
+ *
+ * \@publicApi
+ * @param {?} unsafeResourceUrl untrusted `url`, typically from the user.
+ * @return {?} `url` string which is safe to bind to the `src` properties such as `<img src>`, because
+ * only trusted `url`s have been allowed to pass.
+ *
+ */
+function ɵɵsanitizeResourceUrl(unsafeResourceUrl) {
+    /** @type {?} */
+    const sanitizer = getSanitizer();
+    if (sanitizer) {
+        return sanitizer.sanitize(SecurityContext.RESOURCE_URL, unsafeResourceUrl) || '';
+    }
+    if (allowSanitizationBypassAndThrow(unsafeResourceUrl, "ResourceURL" /* ResourceUrl */)) {
+        return unwrapSafeValue(unsafeResourceUrl);
+    }
+    throw new Error('unsafe value used in a resource URL context (see http://g.co/ng/security#xss)');
+}
+/**
+ * A `script` sanitizer which only lets trusted javascript through.
+ *
+ * This passes only `script`s marked trusted by calling {\@link
+ * bypassSanitizationTrustScript}.
+ *
+ * \@publicApi
+ * @param {?} unsafeScript untrusted `script`, typically from the user.
+ * @return {?} `url` string which is safe to bind to the `<script>` element such as `<img src>`,
+ * because only trusted `scripts` have been allowed to pass.
+ *
+ */
+function ɵɵsanitizeScript(unsafeScript) {
+    /** @type {?} */
+    const sanitizer = getSanitizer();
+    if (sanitizer) {
+        return sanitizer.sanitize(SecurityContext.SCRIPT, unsafeScript) || '';
+    }
+    if (allowSanitizationBypassAndThrow(unsafeScript, "Script" /* Script */)) {
+        return unwrapSafeValue(unsafeScript);
+    }
+    throw new Error('unsafe value used in a script context');
+}
+/**
+ * Detects which sanitizer to use for URL property, based on tag name and prop name.
+ *
+ * The rules are based on the RESOURCE_URL context config from
+ * `packages/compiler/src/schema/dom_security_schema.ts`.
+ * If tag and prop names don't match Resource URL schema, use URL sanitizer.
+ * @param {?} tag
+ * @param {?} prop
+ * @return {?}
+ */
+function getUrlSanitizer(tag, prop) {
+    if ((prop === 'src' && (tag === 'embed' || tag === 'frame' || tag === 'iframe' ||
+        tag === 'media' || tag === 'script')) ||
+        (prop === 'href' && (tag === 'base' || tag === 'link'))) {
+        return ɵɵsanitizeResourceUrl;
+    }
+    return ɵɵsanitizeUrl;
+}
+/**
+ * Sanitizes URL, selecting sanitizer function based on tag and property names.
+ *
+ * This function is used in case we can't define security context at compile time, when only prop
+ * name is available. This happens when we generate host bindings for Directives/Components. The
+ * host element is unknown at compile time, so we defer calculation of specific sanitizer to
+ * runtime.
+ *
+ * \@publicApi
+ * @param {?} unsafeUrl untrusted `url`, typically from the user.
+ * @param {?} tag target element tag name.
+ * @param {?} prop name of the property that contains the value.
+ * @return {?} `url` string which is safe to bind.
+ *
+ */
+function ɵɵsanitizeUrlOrResourceUrl(unsafeUrl, tag, prop) {
+    return getUrlSanitizer(tag, prop)(unsafeUrl);
+}
+/**
+ * The default style sanitizer will handle sanitization for style properties by
+ * sanitizing any CSS property that can include a `url` value (usually image-based properties)
+ *
+ * \@publicApi
+ * @type {?}
+ */
+const ɵɵdefaultStyleSanitizer = ((/** @type {?} */ ((/**
+ * @param {?} prop
+ * @param {?} value
+ * @param {?=} mode
+ * @return {?}
+ */
+function (prop, value, mode) {
+    if (value === undefined && mode === undefined) {
+        // This is a workaround for the fact that `StyleSanitizeFn` should not exist once PR#34480
+        // lands. For now the `StyleSanitizeFn` and should act like `(value: any) => string` as a
+        // work around.
+        return ɵɵsanitizeStyle(prop);
+    }
+    mode = mode || 3 /* ValidateAndSanitize */;
+    /** @type {?} */
+    let doSanitizeValue = true;
+    if (mode & 1 /* ValidateProperty */) {
+        doSanitizeValue = stylePropNeedsSanitization(prop);
+    }
+    if (mode & 2 /* SanitizeOnly */) {
+        return doSanitizeValue ? ɵɵsanitizeStyle(value) : unwrapSafeValue(value);
+    }
+    else {
+        return doSanitizeValue;
+    }
+}))));
+/**
+ * @param {?} prop
+ * @return {?}
+ */
+function stylePropNeedsSanitization(prop) {
+    return prop === 'background-image' || prop === 'backgroundImage' || prop === 'background' ||
+        prop === 'border-image' || prop === 'borderImage' || prop === 'border-image-source' ||
+        prop === 'borderImageSource' || prop === 'filter' || prop === 'list-style' ||
+        prop === 'listStyle' || prop === 'list-style-image' || prop === 'listStyleImage' ||
+        prop === 'clip-path' || prop === 'clipPath';
+}
+/**
+ * @param {?} name
+ * @return {?}
+ */
+function validateAgainstEventProperties(name) {
+    if (name.toLowerCase().startsWith('on')) {
+        /** @type {?} */
+        const msg = `Binding to event property '${name}' is disallowed for security reasons, ` +
+            `please use (${name.slice(2)})=...` +
+            `\nIf '${name}' is a directive input, make sure the directive is imported by the` +
+            ` current module.`;
+        throw new Error(msg);
+    }
+}
+/**
+ * @param {?} name
+ * @return {?}
+ */
+function validateAgainstEventAttributes(name) {
+    if (name.toLowerCase().startsWith('on')) {
+        /** @type {?} */
+        const msg = `Binding to event attribute '${name}' is disallowed for security reasons, ` +
+            `please use (${name.slice(2)})=...`;
+        throw new Error(msg);
+    }
+}
+/**
+ * @return {?}
+ */
+function getSanitizer() {
+    /** @type {?} */
+    const lView = getLView();
+    return lView && lView[SANITIZER];
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * THIS FILE CONTAINS CODE WHICH SHOULD BE TREE SHAKEN AND NEVER CALLED FROM PRODUCTION CODE!!!
+ */
+/**
+ * Creates an `Array` construction with a given name. This is useful when
+ * looking for memory consumption to see what time of array it is.
+ *
+ *
+ * @param name Name to give to the constructor
+ * @returns A subclass of `Array` if possible. This can only be done in
+ *          environments which support `class` construct.
+ */
+function createNamedArrayType(name) {
+    // This should never be called in prod mode, so let's verify that is the case.
+    if (ngDevMode) {
+        try {
+            // We need to do it this way so that TypeScript does not down-level the below code.
+            const FunctionConstructor = createNamedArrayType.constructor;
+            return (new FunctionConstructor('Array', `return class ${name} extends Array{}`))(Array);
+        }
+        catch (e) {
+            // If it does not work just give up and fall back to regular Array.
+            return Array;
+        }
+    }
+    else {
+        throw new Error('Looks like we are in \'prod mode\', but we are creating a named Array type, which is wrong! Check your code');
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+function normalizeDebugBindingName(name) {
+    // Attribute names with `$` (eg `x-y$`) are valid per spec, but unsupported by some browsers
+    name = camelCaseToDashCase(name.replace(/[$@]/g, '_'));
+    return `ng-reflect-${name}`;
+}
+const CAMEL_CASE_REGEXP = /([A-Z])/g;
+function camelCaseToDashCase(input) {
+    return input.replace(CAMEL_CASE_REGEXP, (...m) => '-' + m[1].toLowerCase());
+}
+function normalizeDebugBindingValue(value) {
+    try {
+        // Limit the size of the value as otherwise the DOM just gets polluted.
+        return value != null ? value.toString().slice(0, 30) : value;
+    }
+    catch (e) {
+        return '[ERROR] Exception while trying to serialize the value';
+    }
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/render3/interfaces/context.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * This property will be monkey-patched on elements, components and directives
+ * @type {?}
+ */
+const MONKEY_PATCH_KEY_NAME = '__ngContext__';
+/**
+ * The internal view context which is specific to a given DOM element, directive or
+ * component instance. Each value in here (besides the LView and element node details)
+ * can be present, null or undefined. If undefined then it implies the value has not been
+ * looked up yet, otherwise, if null, then a lookup was executed and nothing was found.
+ *
+ * Each value will get filled when the respective value is examined within the getContext
+ * function. The component, element and each directive instance will share the same instance
+ * of the context.
+ * @record
+ */
+function LContext() { }
+if (false) {
+    /**
+     * The component's parent view data.
+     * @type {?}
+     */
+    LContext.prototype.lView;
+    /**
+     * The index instance of the node.
+     * @type {?}
+     */
+    LContext.prototype.nodeIndex;
+    /**
+     * The instance of the DOM node that is attached to the lNode.
+     * @type {?}
+     */
+    LContext.prototype.native;
+    /**
+     * The instance of the Component node.
+     * @type {?}
+     */
+    LContext.prototype.component;
+    /**
+     * The list of active directives that exist on this element.
+     * @type {?}
+     */
+    LContext.prototype.directives;
+    /**
+     * The map of local references (local reference name => element or directive instance) that exist
+     * on this element.
+     * @type {?}
+     */
+    LContext.prototype.localRefs;
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/render3/util/view_utils.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * For efficiency reasons we often put several different data types (`RNode`, `LView`, `LContainer`)
+ * in same location in `LView`. This is because we don't want to pre-allocate space for it
+ * because the storage is sparse. This file contains utilities for dealing with such data types.
+ *
+ * How do we know what is stored at a given location in `LView`.
+ * - `Array.isArray(value) === false` => `RNode` (The normal storage value)
+ * - `Array.isArray(value) === true` => then the `value[0]` represents the wrapped value.
+ *   - `typeof value[TYPE] === 'object'` => `LView`
+ *      - This happens when we have a component at a given location
+ *   - `typeof value[TYPE] === true` => `LContainer`
+ *      - This happens when we have `LContainer` binding at a given location.
+ *
+ *
+ * NOTE: it is assumed that `Array.isArray` and `typeof` operations are very efficient.
+ */
+/**
+ * Returns `RNode`.
+ * @param {?} value wrapped value of `RNode`, `LView`, `LContainer`
+ * @return {?}
+ */
+function unwrapRNode(value) {
+    while (Array.isArray(value)) {
+        value = (/** @type {?} */ (value[HOST]));
+    }
+    return (/** @type {?} */ (value));
+}
+/**
+ * Returns `LView` or `null` if not found.
+ * @param {?} value wrapped value of `RNode`, `LView`, `LContainer`
+ * @return {?}
+ */
+function unwrapLView(value) {
+    while (Array.isArray(value)) {
+        // This check is same as `isLView()` but we don't call at as we don't want to call
+        // `Array.isArray()` twice and give JITer more work for inlining.
+        if (typeof value[TYPE] === 'object')
+            return (/** @type {?} */ (value));
+        value = (/** @type {?} */ (value[HOST]));
+    }
+    return null;
+}
+/**
+ * Returns `LContainer` or `null` if not found.
+ * @param {?} value wrapped value of `RNode`, `LView`, `LContainer`
+ * @return {?}
+ */
+function unwrapLContainer(value) {
+    while (Array.isArray(value)) {
+        // This check is same as `isLContainer()` but we don't call at as we don't want to call
+        // `Array.isArray()` twice and give JITer more work for inlining.
+        if (value[TYPE] === true)
+            return (/** @type {?} */ (value));
+        value = (/** @type {?} */ (value[HOST]));
+    }
+    return null;
+}
+/**
+ * Retrieves an element value from the provided `viewData`, by unwrapping
+ * from any containers, component views, or style contexts.
+ * @param {?} index
+ * @param {?} lView
+ * @return {?}
+ */
+function getNativeByIndex(index, lView) {
+    return unwrapRNode(lView[index + HEADER_OFFSET]);
+}
+/**
+ * Retrieve an `RNode` for a given `TNode` and `LView`.
+ *
+ * This function guarantees in dev mode to retrieve a non-null `RNode`.
+ *
+ * @param {?} tNode
+ * @param {?} lView
+ * @return {?}
+ */
+function getNativeByTNode(tNode, lView) {
+    ngDevMode && assertTNodeForLView(tNode, lView);
+    ngDevMode && assertDataInRange(lView, tNode.index);
+    /** @type {?} */
+    const node = unwrapRNode(lView[tNode.index]);
+    ngDevMode && !isProceduralRenderer(lView[RENDERER]) && assertDomNode(node);
+    return node;
+}
+/**
+ * Retrieve an `RNode` or `null` for a given `TNode` and `LView`.
+ *
+ * Some `TNode`s don't have associated `RNode`s. For example `Projection`
+ *
+ * @param {?} tNode
+ * @param {?} lView
+ * @return {?}
+ */
+function getNativeByTNodeOrNull(tNode, lView) {
+    /** @type {?} */
+    const index = tNode.index;
+    if (index !== -1) {
+        ngDevMode && assertTNodeForLView(tNode, lView);
+        /** @type {?} */
+        const node = unwrapRNode(lView[index]);
+        ngDevMode && node !== null && !isProceduralRenderer(lView[RENDERER]) && assertDomNode(node);
+        return node;
+    }
+    return null;
+}
+/**
+ * @param {?} tView
+ * @param {?} index
+ * @return {?}
+ */
+function getTNode(tView, index) {
+    ngDevMode && assertGreaterThan(index, -1, 'wrong index for TNode');
+    ngDevMode && assertLessThan(index, tView.data.length, 'wrong index for TNode');
+    return (/** @type {?} */ (tView.data[index + HEADER_OFFSET]));
+}
+/**
+ * Retrieves a value from any `LView` or `TData`.
+ * @template T
+ * @param {?} view
+ * @param {?} index
+ * @return {?}
+ */
+function load(view, index) {
+    ngDevMode && assertDataInRange(view, index + HEADER_OFFSET);
+    return view[index + HEADER_OFFSET];
+}
+/**
+ * @param {?} nodeIndex
+ * @param {?} hostView
+ * @return {?}
+ */
+function getComponentLViewByIndex(nodeIndex, hostView) {
+    // Could be an LView or an LContainer. If LContainer, unwrap to find LView.
+    ngDevMode && assertDataInRange(hostView, nodeIndex);
+    /** @type {?} */
+    const slotValue = hostView[nodeIndex];
+    /** @type {?} */
+    const lView = isLView(slotValue) ? slotValue : slotValue[HOST];
+    return lView;
+}
+/**
+ * Returns the monkey-patch value data present on the target (which could be
+ * a component, directive or a DOM node).
+ * @param {?} target
+ * @return {?}
+ */
+function readPatchedData(target) {
+    ngDevMode && assertDefined(target, 'Target expected');
+    return target[MONKEY_PATCH_KEY_NAME] || null;
+}
+/**
+ * @param {?} target
+ * @return {?}
+ */
+function readPatchedLView(target) {
+    /** @type {?} */
+    const value = readPatchedData(target);
+    if (value) {
+        return Array.isArray(value) ? value : ((/** @type {?} */ (value))).lView;
+    }
+    return null;
+}
+/**
+ * Checks whether a given view is in creation mode
+ * @param {?} view
+ * @return {?}
+ */
+function isCreationMode(view) {
+    return (view[FLAGS] & 4 /* CreationMode */) === 4 /* CreationMode */;
+}
+/**
+ * Returns a boolean for whether the view is attached to the change detection tree.
+ *
+ * Note: This determines whether a view should be checked, not whether it's inserted
+ * into a container. For that, you'll want `viewAttachedToContainer` below.
+ * @param {?} view
+ * @return {?}
+ */
+function viewAttachedToChangeDetector(view) {
+    return (view[FLAGS] & 128 /* Attached */) === 128 /* Attached */;
+}
+/**
+ * Returns a boolean for whether the view is attached to a container.
+ * @param {?} view
+ * @return {?}
+ */
+function viewAttachedToContainer(view) {
+    return isLContainer(view[PARENT]);
+}
+/**
+ * Returns a constant from `TConstants` instance.
+ * @template T
+ * @param {?} consts
+ * @param {?} index
+ * @return {?}
+ */
+function getConstant(consts, index) {
+    return consts === null || index == null ? null : (/** @type {?} */ ((/** @type {?} */ (consts[index]))));
+}
+/**
+ * Resets the pre-order hook flags of the view.
+ * @param {?} lView the LView on which the flags are reset
+ * @return {?}
+ */
+function resetPreOrderHookFlags(lView) {
+    lView[PREORDER_HOOK_FLAGS] = 0;
+}
+/**
+ * @param {?} lContainer
+ * @return {?}
+ */
+function getLContainerActiveIndex(lContainer) {
+    return lContainer[ACTIVE_INDEX] >> 1 /* SHIFT */;
+}
+/**
+ * @param {?} lContainer
+ * @param {?} index
+ * @return {?}
+ */
+function setLContainerActiveIndex(lContainer, index) {
+    lContainer[ACTIVE_INDEX] = index << 1 /* SHIFT */;
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/render3/context_discovery.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * Returns the matching `LContext` data for a given DOM node, directive or component instance.
+ *
+ * This function will examine the provided DOM element, component, or directive instance\'s
+ * monkey-patched property to derive the `LContext` data. Once called then the monkey-patched
+ * value will be that of the newly created `LContext`.
+ *
+ * If the monkey-patched value is the `LView` instance then the context value for that
+ * target will be created and the monkey-patch reference will be updated. Therefore when this
+ * function is called it may mutate the provided element\'s, component\'s or any of the associated
+ * directive\'s monkey-patch values.
+ *
+ * If the monkey-patch value is not detected then the code will walk up the DOM until an element
+ * is found which contains a monkey-patch reference. When that occurs then the provided element
+ * will be updated with a new context (which is then returned). If the monkey-patch value is not
+ * detected for a component/directive instance then it will throw an error (all components and
+ * directives should be automatically monkey-patched by ivy).
+ *
+ * @param {?} target Component, Directive or DOM Node.
+ * @return {?}
+ */
+function getLContext(target) {
+    /** @type {?} */
+    let mpValue = readPatchedData(target);
+    if (mpValue) {
+        // only when it's an array is it considered an LView instance
+        // ... otherwise it's an already constructed LContext instance
+        if (Array.isArray(mpValue)) {
+            /** @type {?} */
+            const lView = (/** @type {?} */ (mpValue));
+            /** @type {?} */
+            let nodeIndex;
+            /** @type {?} */
+            let component = undefined;
+            /** @type {?} */
+            let directives = undefined;
+            if (isComponentInstance(target)) {
+                nodeIndex = findViaComponent(lView, target);
+                if (nodeIndex == -1) {
+                    throw new Error('The provided component was not found in the application');
+                }
+                component = target;
+            }
+            else if (isDirectiveInstance(target)) {
+                nodeIndex = findViaDirective(lView, target);
+                if (nodeIndex == -1) {
+                    throw new Error('The provided directive was not found in the application');
+                }
+                directives = getDirectivesAtNodeIndex(nodeIndex, lView, false);
+            }
+            else {
+                nodeIndex = findViaNativeElement(lView, (/** @type {?} */ (target)));
+                if (nodeIndex == -1) {
+                    return null;
+                }
+            }
+            // the goal is not to fill the entire context full of data because the lookups
+            // are expensive. Instead, only the target data (the element, component, container, ICU
+            // expression or directive details) are filled into the context. If called multiple times
+            // with different target values then the missing target data will be filled in.
+            /** @type {?} */
+            const native = unwrapRNode(lView[nodeIndex]);
+            /** @type {?} */
+            const existingCtx = readPatchedData(native);
+            /** @type {?} */
+            const context = (existingCtx && !Array.isArray(existingCtx)) ?
+                existingCtx :
+                createLContext(lView, nodeIndex, native);
+            // only when the component has been discovered then update the monkey-patch
+            if (component && context.component === undefined) {
+                context.component = component;
+                attachPatchData(context.component, context);
+            }
+            // only when the directives have been discovered then update the monkey-patch
+            if (directives && context.directives === undefined) {
+                context.directives = directives;
+                for (let i = 0; i < directives.length; i++) {
+                    attachPatchData(directives[i], context);
+                }
+            }
+            attachPatchData(context.native, context);
+            mpValue = context;
+        }
+    }
+    else {
+        /** @type {?} */
+        const rElement = (/** @type {?} */ (target));
+        ngDevMode && assertDomNode(rElement);
+        // if the context is not found then we need to traverse upwards up the DOM
+        // to find the nearest element that has already been monkey patched with data
+        /** @type {?} */
+        let parent = (/** @type {?} */ (rElement));
+        while (parent = parent.parentNode) {
+            /** @type {?} */
+            const parentContext = readPatchedData(parent);
+            if (parentContext) {
+                /** @type {?} */
+                let lView;
+                if (Array.isArray(parentContext)) {
+                    lView = (/** @type {?} */ (parentContext));
+                }
+                else {
+                    lView = parentContext.lView;
+                }
+                // the edge of the app was also reached here through another means
+                // (maybe because the DOM was changed manually).
+                if (!lView) {
+                    return null;
+                }
+                /** @type {?} */
+                const index = findViaNativeElement(lView, rElement);
+                if (index >= 0) {
+                    /** @type {?} */
+                    const native = unwrapRNode(lView[index]);
+                    /** @type {?} */
+                    const context = createLContext(lView, index, native);
+                    attachPatchData(native, context);
+                    mpValue = context;
+                    break;
+                }
+            }
+        }
+    }
+    return ((/** @type {?} */ (mpValue))) || null;
+}
+/**
+ * Creates an empty instance of a `LContext` context
+ * @param {?} lView
+ * @param {?} nodeIndex
+ * @param {?} native
+ * @return {?}
+ */
+function createLContext(lView, nodeIndex, native) {
+    return {
+        lView,
+        nodeIndex,
+        native,
+        component: undefined,
+        directives: undefined,
+        localRefs: undefined,
+    };
+}
+/**
+ * Takes a component instance and returns the view for that component.
+ *
+ * @param {?} componentInstance
+ * @return {?} The component's view
+ */
+function getComponentViewByInstance(componentInstance) {
+    /** @type {?} */
+    let lView = readPatchedData(componentInstance);
+    /** @type {?} */
+    let view;
+    if (Array.isArray(lView)) {
+        /** @type {?} */
+        const nodeIndex = findViaComponent(lView, componentInstance);
+        view = getComponentLViewByIndex(nodeIndex, lView);
+        /** @type {?} */
+        const context = createLContext(lView, nodeIndex, (/** @type {?} */ (view[HOST])));
+        context.component = componentInstance;
+        attachPatchData(componentInstance, context);
+        attachPatchData(context.native, context);
+    }
+    else {
+        /** @type {?} */
+        const context = (/** @type {?} */ ((/** @type {?} */ (lView))));
+        view = getComponentLViewByIndex(context.nodeIndex, context.lView);
+    }
+    return view;
+}
+/**
+ * Assigns the given data to the given target (which could be a component,
+ * directive or DOM node instance) using monkey-patching.
+ * @param {?} target
+ * @param {?} data
+ * @return {?}
+ */
+function attachPatchData(target, data) {
+    target[MONKEY_PATCH_KEY_NAME] = data;
+}
+/**
+ * @param {?} instance
+ * @return {?}
+ */
+function isComponentInstance(instance) {
+    return instance && instance.constructor && instance.constructor.ɵcmp;
+}
+/**
+ * @param {?} instance
+ * @return {?}
+ */
+function isDirectiveInstance(instance) {
+    return instance && instance.constructor && instance.constructor.ɵdir;
+}
+/**
+ * Locates the element within the given LView and returns the matching index
+ * @param {?} lView
+ * @param {?} target
+ * @return {?}
+ */
+function findViaNativeElement(lView, target) {
+    /** @type {?} */
+    let tNode = lView[TVIEW].firstChild;
+    while (tNode) {
+        /** @type {?} */
+        const native = (/** @type {?} */ (getNativeByTNodeOrNull(tNode, lView)));
+        if (native === target) {
+            return tNode.index;
+        }
+        tNode = traverseNextElement(tNode);
+    }
+    return -1;
+}
+/**
+ * Locates the next tNode (child, sibling or parent).
+ * @param {?} tNode
+ * @return {?}
+ */
+function traverseNextElement(tNode) {
+    if (tNode.child) {
+        return tNode.child;
+    }
+    else if (tNode.next) {
+        return tNode.next;
+    }
+    else {
+        // Let's take the following template: <div><span>text</span></div><component/>
+        // After checking the text node, we need to find the next parent that has a "next" TNode,
+        // in this case the parent `div`, so that we can find the component.
+        while (tNode.parent && !tNode.parent.next) {
+            tNode = tNode.parent;
+        }
+        return tNode.parent && tNode.parent.next;
+    }
+}
+/**
+ * Locates the component within the given LView and returns the matching index
+ * @param {?} lView
+ * @param {?} componentInstance
+ * @return {?}
+ */
+function findViaComponent(lView, componentInstance) {
+    /** @type {?} */
+    const componentIndices = lView[TVIEW].components;
+    if (componentIndices) {
+        for (let i = 0; i < componentIndices.length; i++) {
+            /** @type {?} */
+            const elementComponentIndex = componentIndices[i];
+            /** @type {?} */
+            const componentView = getComponentLViewByIndex(elementComponentIndex, lView);
+            if (componentView[CONTEXT] === componentInstance) {
+                return elementComponentIndex;
+            }
+        }
+    }
+    else {
+        /** @type {?} */
+        const rootComponentView = getComponentLViewByIndex(HEADER_OFFSET, lView);
+        /** @type {?} */
+        const rootComponent = rootComponentView[CONTEXT];
+        if (rootComponent === componentInstance) {
+            // we are dealing with the root element here therefore we know that the
+            // element is the very first element after the HEADER data in the lView
+            return HEADER_OFFSET;
+        }
+    }
+    return -1;
+}
+/**
+ * Locates the directive within the given LView and returns the matching index
+ * @param {?} lView
+ * @param {?} directiveInstance
+ * @return {?}
+ */
+function findViaDirective(lView, directiveInstance) {
+    // if a directive is monkey patched then it will (by default)
+    // have a reference to the LView of the current view. The
+    // element bound to the directive being search lives somewhere
+    // in the view data. We loop through the nodes and check their
+    // list of directives for the instance.
+    /** @type {?} */
+    let tNode = lView[TVIEW].firstChild;
+    while (tNode) {
+        /** @type {?} */
+        const directiveIndexStart = tNode.directiveStart;
+        /** @type {?} */
+        const directiveIndexEnd = tNode.directiveEnd;
+        for (let i = directiveIndexStart; i < directiveIndexEnd; i++) {
+            if (lView[i] === directiveInstance) {
+                return tNode.index;
+            }
+        }
+        tNode = traverseNextElement(tNode);
+    }
+    return -1;
+}
+/**
+ * Returns a list of directives extracted from the given view based on the
+ * provided list of directive index values.
+ *
+ * @param {?} nodeIndex The node index
+ * @param {?} lView The target view data
+ * @param {?} includeComponents Whether or not to include components in returned directives
+ * @return {?}
+ */
+function getDirectivesAtNodeIndex(nodeIndex, lView, includeComponents) {
+    /** @type {?} */
+    const tNode = (/** @type {?} */ (lView[TVIEW].data[nodeIndex]));
+    /** @type {?} */
+    let directiveStartIndex = tNode.directiveStart;
+    if (directiveStartIndex == 0)
+        return EMPTY_ARRAY;
+    /** @type {?} */
+    const directiveEndIndex = tNode.directiveEnd;
+    if (!includeComponents && tNode.flags & 2 /* isComponentHost */)
+        directiveStartIndex++;
+    return lView.slice(directiveStartIndex, directiveEndIndex);
+}
+/**
+ * @param {?} nodeIndex
+ * @param {?} lView
+ * @return {?}
+ */
+function getComponentAtNodeIndex(nodeIndex, lView) {
+    /** @type {?} */
+    const tNode = (/** @type {?} */ (lView[TVIEW].data[nodeIndex]));
+    /** @type {?} */
+    let directiveStartIndex = tNode.directiveStart;
+    return tNode.flags & 2 /* isComponentHost */ ? lView[directiveStartIndex] : null;
+}
+/**
+ * Returns a map of local references (local reference name => element or directive instance) that
+ * exist on a given element.
+ * @param {?} lView
+ * @param {?} nodeIndex
+ * @return {?}
+ */
+function discoverLocalRefs(lView, nodeIndex) {
+    /** @type {?} */
+    const tNode = (/** @type {?} */ (lView[TVIEW].data[nodeIndex]));
+    if (tNode && tNode.localNames) {
+        /** @type {?} */
+        const result = {};
+        /** @type {?} */
+        let localIndex = tNode.index + 1;
+        for (let i = 0; i < tNode.localNames.length; i += 2) {
+            result[tNode.localNames[i]] = lView[localIndex];
+            localIndex++;
+        }
+        return result;
+    }
+    return null;
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/render3/errors.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * Called when directives inject each other (creating a circular dependency)
+ * @param {?} token
+ * @return {?}
+ */
+function throwCyclicDependencyError(token) {
+    throw new Error(`Cannot instantiate cyclic dependency! ${token}`);
+}
+/**
+ * Called when there are multiple component selectors that match a given node
+ * @param {?} tNode
+ * @return {?}
+ */
+function throwMultipleComponentError(tNode) {
+    throw new Error(`Multiple components match node with tagname ${tNode.tagName}`);
+}
+/**
+ * @return {?}
+ */
+function throwMixedMultiProviderError() {
+    throw new Error(`Cannot mix multi providers and regular providers`);
+}
+/**
+ * @param {?=} ngModuleType
+ * @param {?=} providers
+ * @param {?=} provider
+ * @return {?}
+ */
+function throwInvalidProviderError(ngModuleType, providers, provider) {
+    /** @type {?} */
+    let ngModuleDetail = '';
+    if (ngModuleType && providers) {
+        /** @type {?} */
+        const providerDetail = providers.map((/**
+         * @param {?} v
+         * @return {?}
+         */
+        v => v == provider ? '?' + provider + '?' : '...'));
+        ngModuleDetail =
+            ` - only instances of Provider and Type are allowed, got: [${providerDetail.join(', ')}]`;
+    }
+    throw new Error(`Invalid provider for the NgModule '${stringify(ngModuleType)}'` + ngModuleDetail);
+}
+/**
+ * Throws an ExpressionChangedAfterChecked error if checkNoChanges mode is on.
+ * @param {?} creationMode
+ * @param {?} oldValue
+ * @param {?} currValue
+ * @param {?=} propName
+ * @return {?}
+ */
+function throwErrorIfNoChangesMode(creationMode, oldValue, currValue, propName) {
+    /** @type {?} */
+    const field = propName ? ` for '${propName}'` : '';
+    /** @type {?} */
+    let msg = `ExpressionChangedAfterItHasBeenCheckedError: Expression has changed after it was checked. Previous value${field}: '${oldValue}'. Current value: '${currValue}'.`;
+    if (creationMode) {
+        msg +=
+            ` It seems like the view has been created after its parent and its children have been dirty checked.` +
+                ` Has it been created in a change detection hook?`;
+    }
+    // TODO: include debug context, see `viewDebugError` function in
+    // `packages/core/src/view/errors.ts` for reference.
+    // tslint:disable-next-line
+    debugger; // Left intentionally for better debugger experience.
+    throw new Error(msg);
+}
+/**
+ * @param {?} lView
+ * @param {?} rootIndex
+ * @param {?} expressionIndex
+ * @param {?} meta
+ * @param {?} changedValue
+ * @return {?}
+ */
+function constructDetailsForInterpolation(lView, rootIndex, expressionIndex, meta, changedValue) {
+    const [propName, prefix, ...chunks] = meta.split(INTERPOLATION_DELIMITER);
+    /** @type {?} */
+    let oldValue = prefix;
+    /** @type {?} */
+    let newValue = prefix;
+    for (let i = 0; i < chunks.length; i++) {
+        /** @type {?} */
+        const slotIdx = rootIndex + i;
+        oldValue += `${lView[slotIdx]}${chunks[i]}`;
+        newValue += `${slotIdx === expressionIndex ? changedValue : lView[slotIdx]}${chunks[i]}`;
+    }
+    return { propName, oldValue, newValue };
+}
+/**
+ * Constructs an object that contains details for the ExpressionChangedAfterItHasBeenCheckedError:
+ * - property name (for property bindings or interpolations)
+ * - old and new values, enriched using information from metadata
+ *
+ * More information on the metadata storage format can be found in `storePropertyBindingMetadata`
+ * function description.
+ * @param {?} lView
+ * @param {?} bindingIndex
+ * @param {?} oldValue
+ * @param {?} newValue
+ * @return {?}
+ */
+function getExpressionChangedErrorDetails(lView, bindingIndex, oldValue, newValue) {
+    /** @type {?} */
+    const tData = lView[TVIEW].data;
+    /** @type {?} */
+    const metadata = tData[bindingIndex];
+    if (typeof metadata === 'string') {
+        // metadata for property interpolation
+        if (metadata.indexOf(INTERPOLATION_DELIMITER) > -1) {
+            return constructDetailsForInterpolation(lView, bindingIndex, bindingIndex, metadata, newValue);
+        }
+        // metadata for property binding
+        return { propName: metadata, oldValue, newValue };
+    }
+    // metadata is not available for this expression, check if this expression is a part of the
+    // property interpolation by going from the current binding index left and look for a string that
+    // contains INTERPOLATION_DELIMITER, the layout in tView.data for this case will look like this:
+    // [..., 'id�Prefix � and � suffix', null, null, null, ...]
+    if (metadata === null) {
+        /** @type {?} */
+        let idx = bindingIndex - 1;
+        while (typeof tData[idx] !== 'string' && tData[idx + 1] === null) {
+            idx--;
+        }
+        /** @type {?} */
+        const meta = tData[idx];
+        if (typeof meta === 'string') {
+            /** @type {?} */
+            const matches = meta.match(new RegExp(INTERPOLATION_DELIMITER, 'g'));
+            // first interpolation delimiter separates property name from interpolation parts (in case of
+            // property interpolations), so we subtract one from total number of found delimiters
+            if (matches && (matches.length - 1) > bindingIndex - idx) {
+                return constructDetailsForInterpolation(lView, idx, bindingIndex, meta, newValue);
+            }
+        }
+    }
+    return { propName: undefined, oldValue, newValue };
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/render3/interfaces/node.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/** @enum {number} */
+const TNodeType = {
+    /**
+     * The TNode contains information about an {@link LContainer} for embedded views.
+     */
+    Container: 0,
+    /**
+     * The TNode contains information about an `<ng-content>` projection
+     */
+    Projection: 1,
+    /**
+     * The TNode contains information about an {@link LView}
+     */
+    View: 2,
+    /**
+     * The TNode contains information about a DOM element aka {@link RNode}.
+     */
+    Element: 3,
+    /**
+     * The TNode contains information about an `<ng-container>` element {@link RNode}.
+     */
+    ElementContainer: 4,
+    /**
+     * The TNode contains information about an ICU comment used in `i18n`.
+     */
+    IcuContainer: 5,
+};
+/** @enum {number} */
+const TNodeFlags = {
+    /** Bit #1 - This bit is set if the node is a host for any directive (including a component) */
+    isDirectiveHost: 1,
+    /**
+     * Bit #2 - This bit is set if the node is a host for a component.
+     *
+     * Setting this bit implies that the `isDirectiveHost` bit is set as well.
+     * */
+    isComponentHost: 2,
+    /** Bit #3 - This bit is set if the node has been projected */
+    isProjected: 4,
+    /** Bit #4 - This bit is set if any directive on this node has content queries */
+    hasContentQuery: 8,
+    /** Bit #5 - This bit is set if the node has any "class" inputs */
+    hasClassInput: 16,
+    /** Bit #6 - This bit is set if the node has any "style" inputs */
+    hasStyleInput: 32,
+    /** Bit #7 This bit is set if the node has been detached by i18n */
+    isDetached: 64,
+    /**
+     * Bit #8 - This bit is set if the node has directives with host bindings.
+     *
+     * This flags allows us to guard host-binding logic and invoke it only on nodes
+     * that actually have directives with host bindings.
+     */
+    hasHostBindings: 128,
+};
+/** @enum {number} */
+const TNodeProviderIndexes = {
+    /** The index of the first provider on this node is encoded on the least significant bits */
+    ProvidersStartIndexMask: 65535,
+    /** The count of view providers from the component on this node is encoded on the 16 most
+       significant bits */
+    CptViewProvidersCountShift: 16,
+    CptViewProvidersCountShifter: 65536,
+};
+/** @enum {number} */
+const AttributeMarker = {
+    /**
+     * An implicit marker which indicates that the value in the array are of `attributeKey`,
+     * `attributeValue` format.
+     *
+     * NOTE: This is implicit as it is the type when no marker is present in array. We indicate that
+     * it should not be present at runtime by the negative number.
+     */
+    ImplicitAttributes: -1,
+    /**
+     * Marker indicates that the following 3 values in the attributes array are:
+     * namespaceUri, attributeName, attributeValue
+     * in that order.
+     */
+    NamespaceURI: 0,
+    /**
+      * Signals class declaration.
+      *
+      * Each value following `Classes` designates a class name to include on the element.
+      * ## Example:
+      *
+      * Given:
+      * ```
+      * <div class="foo bar baz">...<d/vi>
+      * ```
+      *
+      * the generated code is:
+      * ```
+      * var _c1 = [AttributeMarker.Classes, 'foo', 'bar', 'baz'];
+      * ```
+      */
+    Classes: 1,
+    /**
+     * Signals style declaration.
+     *
+     * Each pair of values following `Styles` designates a style name and value to include on the
+     * element.
+     * ## Example:
+     *
+     * Given:
+     * ```
+     * <div style="width:100px; height:200px; color:red">...</div>
+     * ```
+     *
+     * the generated code is:
+     * ```
+     * var _c1 = [AttributeMarker.Styles, 'width', '100px', 'height'. '200px', 'color', 'red'];
+     * ```
+     */
+    Styles: 2,
+    /**
+     * Signals that the following attribute names were extracted from input or output bindings.
+     *
+     * For example, given the following HTML:
+     *
+     * ```
+     * <div moo="car" [foo]="exp" (bar)="doSth()">
+     * ```
+     *
+     * the generated code is:
+     *
+     * ```
+     * var _c1 = ['moo', 'car', AttributeMarker.Bindings, 'foo', 'bar'];
+     * ```
+     */
+    Bindings: 3,
+    /**
+     * Signals that the following attribute names were hoisted from an inline-template declaration.
+     *
+     * For example, given the following HTML:
+     *
+     * ```
+     * <div *ngFor="let value of values; trackBy:trackBy" dirA [dirB]="value">
+     * ```
+     *
+     * the generated code for the `template()` instruction would include:
+     *
+     * ```
+     * ['dirA', '', AttributeMarker.Bindings, 'dirB', AttributeMarker.Template, 'ngFor', 'ngForOf',
+     * 'ngForTrackBy', 'let-value']
+     * ```
+     *
+     * while the generated code for the `element()` instruction inside the template function would
+     * include:
+     *
+     * ```
+     * ['dirA', '', AttributeMarker.Bindings, 'dirB']
+     * ```
+     */
+    Template: 4,
+    /**
+     * Signals that the following attribute is `ngProjectAs` and its value is a parsed `CssSelector`.
+     *
+     * For example, given the following HTML:
+     *
+     * ```
+     * <h1 attr="value" ngProjectAs="[title]">
+     * ```
+     *
+     * the generated code for the `element()` instruction would include:
+     *
+     * ```
+     * ['attr', 'value', AttributeMarker.ProjectAs, ['', 'title', '']]
+     * ```
+     */
+    ProjectAs: 5,
+    /**
+     * Signals that the following attribute will be translated by runtime i18n
+     *
+     * For example, given the following HTML:
+     *
+     * ```
+     * <div moo="car" foo="value" i18n-foo [bar]="binding" i18n-bar>
+     * ```
+     *
+     * the generated code is:
+     *
+     * ```
+     * var _c1 = ['moo', 'car', AttributeMarker.I18n, 'foo', 'bar'];
+     */
+    I18n: 6,
+};
+/**
+ * Binding data (flyweight) for a particular node that is shared between all templates
+ * of a specific type.
+ *
+ * If a property is:
+ *    - PropertyAliases: that property's data was generated and this is it
+ *    - Null: that property's data was already generated and nothing was found.
+ *    - Undefined: that property's data has not yet been generated
+ *
+ * see: https://en.wikipedia.org/wiki/Flyweight_pattern for more on the Flyweight pattern
+ * @record
+ */
+function TNode() { }
+if (false) {
+    /**
+     * The type of the TNode. See TNodeType.
+     * @type {?}
+     */
+    TNode.prototype.type;
+    /**
+     * Index of the TNode in TView.data and corresponding native element in LView.
+     *
+     * This is necessary to get from any TNode to its corresponding native element when
+     * traversing the node tree.
+     *
+     * If index is -1, this is a dynamically created container node or embedded view node.
+     * @type {?}
+     */
+    TNode.prototype.index;
+    /**
+     * The index of the closest injector in this node's LView.
+     *
+     * If the index === -1, there is no injector on this node or any ancestor node in this view.
+     *
+     * If the index !== -1, it is the index of this node's injector OR the index of a parent injector
+     * in the same view. We pass the parent injector index down the node tree of a view so it's
+     * possible to find the parent injector without walking a potentially deep node tree. Injector
+     * indices are not set across view boundaries because there could be multiple component hosts.
+     *
+     * If tNode.injectorIndex === tNode.parent.injectorIndex, then the index belongs to a parent
+     * injector.
+     * @type {?}
+     */
+    TNode.prototype.injectorIndex;
+    /**
+     * Stores starting index of the directives.
+     * @type {?}
+     */
+    TNode.prototype.directiveStart;
+    /**
+     * Stores final exclusive index of the directives.
+     * @type {?}
+     */
+    TNode.prototype.directiveEnd;
+    /**
+     * Stores the last directive which had a styling instruction.
+     *
+     * Initial value of this is `-1` which means that no `hostBindings` styling instruction has
+     * executed. As `hostBindings` instructions execute they set the value to the index of the
+     * `DirectiveDef` which contained the last `hostBindings` styling instruction.
+     *
+     * Valid values are:
+     * - `-1` No `hostBindings` instruction has executed.
+     * - `directiveStart <= directiveStylingLast < directiveEnd`: Points to the `DirectiveDef` of the
+     *   last styling instruction which executed in the `hostBindings`.
+     *
+     * This data is needed so that styling instructions know which static styling data needs to be
+     * collected from the `DirectiveDef.hostAttrs`. A styling instruction needs to collect all data
+     * since last styling instruction.
+     * @type {?}
+     */
+    TNode.prototype.directiveStylingLast;
+    /**
+     * Stores indexes of property bindings. This field is only set in the ngDevMode and holds indexes
+     * of property bindings so TestBed can get bound property metadata for a given node.
+     * @type {?}
+     */
+    TNode.prototype.propertyBindings;
+    /**
+     * Stores if Node isComponent, isProjected, hasContentQuery, hasClassInput and hasStyleInput etc.
+     * @type {?}
+     */
+    TNode.prototype.flags;
+    /**
+     * This number stores two values using its bits:
+     *
+     * - the index of the first provider on that node (first 16 bits)
+     * - the count of view providers from the component on this node (last 16 bits)
+     * @type {?}
+     */
+    TNode.prototype.providerIndexes;
+    /**
+     * The tag name associated with this node.
+     * @type {?}
+     */
+    TNode.prototype.tagName;
+    /**
+     * Attributes associated with an element. We need to store attributes to support various use-cases
+     * (attribute injection, content projection with selectors, directives matching).
+     * Attributes are stored statically because reading them from the DOM would be way too slow for
+     * content projection and queries.
+     *
+     * Since attrs will always be calculated first, they will never need to be marked undefined by
+     * other instructions.
+     *
+     * For regular attributes a name of an attribute and its value alternate in the array.
+     * e.g. ['role', 'checkbox']
+     * This array can contain flags that will indicate "special attributes" (attributes with
+     * namespaces, attributes extracted from bindings and outputs).
+     * @type {?}
+     */
+    TNode.prototype.attrs;
+    /**
+     * Same as `TNode.attrs` but contains merged data across all directive host bindings.
+     *
+     * We need to keep `attrs` as unmerged so that it can be used for attribute selectors.
+     * We merge attrs here so that it can be used in a performant way for initial rendering.
+     *
+     * The `attrs` are merged in first pass in following order:
+     * - Component's `hostAttrs`
+     * - Directives' `hostAttrs`
+     * - Template `TNode.attrs` associated with the current `TNode`.
+     * @type {?}
+     */
+    TNode.prototype.mergedAttrs;
+    /**
+     * A set of local names under which a given element is exported in a template and
+     * visible to queries. An entry in this array can be created for different reasons:
+     * - an element itself is referenced, ex.: `<div #foo>`
+     * - a component is referenced, ex.: `<my-cmpt #foo>`
+     * - a directive is referenced, ex.: `<my-cmpt #foo="directiveExportAs">`.
+     *
+     * A given element might have different local names and those names can be associated
+     * with a directive. We store local names at even indexes while odd indexes are reserved
+     * for directive index in a view (or `-1` if there is no associated directive).
+     *
+     * Some examples:
+     * - `<div #foo>` => `["foo", -1]`
+     * - `<my-cmpt #foo>` => `["foo", myCmptIdx]`
+     * - `<my-cmpt #foo #bar="directiveExportAs">` => `["foo", myCmptIdx, "bar", directiveIdx]`
+     * - `<div #foo #bar="directiveExportAs">` => `["foo", -1, "bar", directiveIdx]`
+     * @type {?}
+     */
+    TNode.prototype.localNames;
+    /**
+     * Information about input properties that need to be set once from attribute data.
+     * @type {?}
+     */
+    TNode.prototype.initialInputs;
+    /**
+     * Input data for all directives on this node. `null` means that there are no directives with
+     * inputs on this node.
+     * @type {?}
+     */
+    TNode.prototype.inputs;
+    /**
+     * Output data for all directives on this node. `null` means that there are no directives with
+     * outputs on this node.
+     * @type {?}
+     */
+    TNode.prototype.outputs;
+    /**
+     * The TView or TViews attached to this node.
+     *
+     * If this TNode corresponds to an LContainer with inline views, the container will
+     * need to store separate static data for each of its view blocks (TView[]). Otherwise,
+     * nodes in inline views with the same index as nodes in their parent views will overwrite
+     * each other, as they are in the same template.
+     *
+     * Each index in this array corresponds to the static data for a certain
+     * view. So if you had V(0) and V(1) in a container, you might have:
+     *
+     * [
+     *   [{tagName: 'div', attrs: ...}, null],     // V(0) TView
+     *   [{tagName: 'button', attrs ...}, null]    // V(1) TView
+     *
+     * If this TNode corresponds to an LContainer with a template (e.g. structural
+     * directive), the template's TView will be stored here.
+     *
+     * If this TNode corresponds to an element, tViews will be null .
+     * @type {?}
+     */
+    TNode.prototype.tViews;
+    /**
+     * The next sibling node. Necessary so we can propagate through the root nodes of a view
+     * to insert them or remove them from the DOM.
+     * @type {?}
+     */
+    TNode.prototype.next;
+    /**
+     * The next projected sibling. Since in Angular content projection works on the node-by-node basis
+     * the act of projecting nodes might change nodes relationship at the insertion point (target
+     * view). At the same time we need to keep initial relationship between nodes as expressed in
+     * content view.
+     * @type {?}
+     */
+    TNode.prototype.projectionNext;
+    /**
+     * First child of the current node.
+     *
+     * For component nodes, the child will always be a ContentChild (in same view).
+     * For embedded view nodes, the child will be in their child view.
+     * @type {?}
+     */
+    TNode.prototype.child;
+    /**
+     * Parent node (in the same view only).
+     *
+     * We need a reference to a node's parent so we can append the node to its parent's native
+     * element at the appropriate time.
+     *
+     * If the parent would be in a different view (e.g. component host), this property will be null.
+     * It's important that we don't try to cross component boundaries when retrieving the parent
+     * because the parent will change (e.g. index, attrs) depending on where the component was
+     * used (and thus shouldn't be stored on TNode). In these cases, we retrieve the parent through
+     * LView.node instead (which will be instance-specific).
+     *
+     * If this is an inline view node (V), the parent will be its container.
+     * @type {?}
+     */
+    TNode.prototype.parent;
+    /**
+     * List of projected TNodes for a given component host element OR index into the said nodes.
+     *
+     * For easier discussion assume this example:
+     * `<parent>`'s view definition:
+     * ```
+     * <child id="c1">content1</child>
+     * <child id="c2"><span>content2</span></child>
+     * ```
+     * `<child>`'s view definition:
+     * ```
+     * <ng-content id="cont1"></ng-content>
+     * ```
+     *
+     * If `Array.isArray(projection)` then `TNode` is a host element:
+     * - `projection` stores the content nodes which are to be projected.
+     *    - The nodes represent categories defined by the selector: For example:
+     *      `<ng-content/><ng-content select="abc"/>` would represent the heads for `<ng-content/>`
+     *      and `<ng-content select="abc"/>` respectively.
+     *    - The nodes we store in `projection` are heads only, we used `.next` to get their
+     *      siblings.
+     *    - The nodes `.next` is sorted/rewritten as part of the projection setup.
+     *    - `projection` size is equal to the number of projections `<ng-content>`. The size of
+     *      `c1` will be `1` because `<child>` has only one `<ng-content>`.
+     * - we store `projection` with the host (`c1`, `c2`) rather than the `<ng-content>` (`cont1`)
+     *   because the same component (`<child>`) can be used in multiple locations (`c1`, `c2`) and as
+     *   a result have different set of nodes to project.
+     * - without `projection` it would be difficult to efficiently traverse nodes to be projected.
+     *
+     * If `typeof projection == 'number'` then `TNode` is a `<ng-content>` element:
+     * - `projection` is an index of the host's `projection`Nodes.
+     *   - This would return the first head node to project:
+     *     `getHost(currentTNode).projection[currentTNode.projection]`.
+     * - When projecting nodes the parent node retrieved may be a `<ng-content>` node, in which case
+     *   the process is recursive in nature.
+     *
+     * If `projection` is of type `RNode[][]` than we have a collection of native nodes passed as
+     * projectable nodes during dynamic component creation.
+     * @type {?}
+     */
+    TNode.prototype.projection;
+    /**
+     * A collection of all style static values for an element.
+     *
+     * This field will be populated if and when:
+     *
+     * - There are one or more initial styles on an element (e.g. `<div style="width:200px">`)
+     * @type {?}
+     */
+    TNode.prototype.styles;
+    /**
+     * A `KeyValueArray` version of residual `styles`.
+     *
+     * When there are styling instructions than each instruction stores the static styling
+     * which is of lower priority than itself. This means that there may be a higher priority styling
+     * than the instruction.
+     *
+     * Imagine:
+     * ```
+     * <div style="color: highest;" my-dir>
+     *
+     * \@Directive({
+     *   host: {
+     *     style: 'color: lowest; ',
+     *     '[styles.color]': 'exp' // ɵɵstyleProp('color', ctx.exp);
+     *   }
+     * })
+     * ```
+     *
+     * In the above case:
+     * - `color: lowest` is stored with `ɵɵstyleProp('color', ctx.exp);` instruction
+     * -  `color: highest` is the residual and is stored here.
+     *
+     * - `undefined': not initialized.
+     * - `null`: initialized but `styles` is `null`
+     * - `KeyValueArray`: parsed version of `styles`.
+     * @type {?}
+     */
+    TNode.prototype.residualStyles;
+    /**
+     * A collection of all class static values for an element.
+     *
+     * This field will be populated if and when:
+     *
+     * - There are one or more initial classes on an element (e.g. `<div class="one two three">`)
+     * @type {?}
+     */
+    TNode.prototype.classes;
+    /**
+     * A `KeyValueArray` version of residual `classes`.
+     *
+     * Same as `TNode.residualStyles` but for classes.
+     *
+     * - `undefined': not initialized.
+     * - `null`: initialized but `classes` is `null`
+     * - `KeyValueArray`: parsed version of `classes`.
+     * @type {?}
+     */
+    TNode.prototype.residualClasses;
+    /**
+     * Stores the head/tail index of the class bindings.
+     *
+     * - If no bindings, the head and tail will both be 0.
+     * - If there are template bindings, stores the head/tail of the class bindings in the template.
+     * - If no template bindings but there are host bindings, the head value will point to the last
+     *   host binding for "class" (not the head of the linked list), tail will be 0.
+     *
+     * See: `style_binding_list.ts` for details.
+     *
+     * This is used by `insertTStylingBinding` to know where the next styling binding should be
+     * inserted so that they can be sorted in priority order.
+     * @type {?}
+     */
+    TNode.prototype.classBindings;
+    /**
+     * Stores the head/tail index of the class bindings.
+     *
+     * - If no bindings, the head and tail will both be 0.
+     * - If there are template bindings, stores the head/tail of the style bindings in the template.
+     * - If no template bindings but there are host bindings, the head value will point to the last
+     *   host binding for "style" (not the head of the linked list), tail will be 0.
+     *
+     * See: `style_binding_list.ts` for details.
+     *
+     * This is used by `insertTStylingBinding` to know where the next styling binding should be
+     * inserted so that they can be sorted in priority order.
+     * @type {?}
+     */
+    TNode.prototype.styleBindings;
+}
+/**
+ * Static data for an element
+ * @record
+ */
+function TElementNode() { }
+if (false) {
+    /**
+     * Index in the data[] array
+     * @type {?}
+     */
+    TElementNode.prototype.index;
+    /** @type {?} */
+    TElementNode.prototype.child;
+    /**
+     * Element nodes will have parents unless they are the first node of a component or
+     * embedded view (which means their parent is in a different view and must be
+     * retrieved using viewData[HOST_NODE]).
+     * @type {?}
+     */
+    TElementNode.prototype.parent;
+    /** @type {?} */
+    TElementNode.prototype.tViews;
+    /**
+     * If this is a component TNode with projection, this will be an array of projected
+     * TNodes or native nodes (see TNode.projection for more info). If it's a regular element node or
+     * a component without projection, it will be null.
+     * @type {?}
+     */
+    TElementNode.prototype.projection;
+}
+/**
+ * Static data for a text node
+ * @record
+ */
+function TTextNode() { }
+if (false) {
+    /**
+     * Index in the data[] array
+     * @type {?}
+     */
+    TTextNode.prototype.index;
+    /** @type {?} */
+    TTextNode.prototype.child;
+    /**
+     * Text nodes will have parents unless they are the first node of a component or
+     * embedded view (which means their parent is in a different view and must be
+     * retrieved using LView.node).
+     * @type {?}
+     */
+    TTextNode.prototype.parent;
+    /** @type {?} */
+    TTextNode.prototype.tViews;
+    /** @type {?} */
+    TTextNode.prototype.projection;
+}
+/**
+ * Static data for an LContainer
+ * @record
+ */
+function TContainerNode() { }
+if (false) {
+    /**
+     * Index in the data[] array.
+     *
+     * If it's -1, this is a dynamically created container node that isn't stored in
+     * data[] (e.g. when you inject ViewContainerRef) .
+     * @type {?}
+     */
+    TContainerNode.prototype.index;
+    /** @type {?} */
+    TContainerNode.prototype.child;
+    /**
+     * Container nodes will have parents unless:
+     *
+     * - They are the first node of a component or embedded view
+     * - They are dynamically created
+     * @type {?}
+     */
+    TContainerNode.prototype.parent;
+    /** @type {?} */
+    TContainerNode.prototype.tViews;
+    /** @type {?} */
+    TContainerNode.prototype.projection;
+}
+/**
+ * Static data for an <ng-container>
+ * @record
+ */
+function TElementContainerNode() { }
+if (false) {
+    /**
+     * Index in the LView[] array.
+     * @type {?}
+     */
+    TElementContainerNode.prototype.index;
+    /** @type {?} */
+    TElementContainerNode.prototype.child;
+    /** @type {?} */
+    TElementContainerNode.prototype.parent;
+    /** @type {?} */
+    TElementContainerNode.prototype.tViews;
+    /** @type {?} */
+    TElementContainerNode.prototype.projection;
+}
+/**
+ * Static data for an ICU expression
+ * @record
+ */
+function TIcuContainerNode() { }
+if (false) {
+    /**
+     * Index in the LView[] array.
+     * @type {?}
+     */
+    TIcuContainerNode.prototype.index;
+    /** @type {?} */
+    TIcuContainerNode.prototype.child;
+    /** @type {?} */
+    TIcuContainerNode.prototype.parent;
+    /** @type {?} */
+    TIcuContainerNode.prototype.tViews;
+    /** @type {?} */
+    TIcuContainerNode.prototype.projection;
+    /**
+     * Indicates the current active case for an ICU expression.
+     * It is null when there is no active case.
+     * @type {?}
+     */
+    TIcuContainerNode.prototype.activeCaseIndex;
+}
+/**
+ * Static data for a view
+ * @record
+ */
+function TViewNode() { }
+if (false) {
+    /**
+     * If -1, it's a dynamically created view. Otherwise, it is the view block ID.
+     * @type {?}
+     */
+    TViewNode.prototype.index;
+    /** @type {?} */
+    TViewNode.prototype.child;
+    /** @type {?} */
+    TViewNode.prototype.parent;
+    /** @type {?} */
+    TViewNode.prototype.tViews;
+    /** @type {?} */
+    TViewNode.prototype.projection;
+}
+/**
+ * Static data for an LProjectionNode
+ * @record
+ */
+function TProjectionNode() { }
+if (false) {
+    /**
+     * Index in the data[] array
+     * @type {?}
+     */
+    TProjectionNode.prototype.child;
+    /**
+     * Projection nodes will have parents unless they are the first node of a component
+     * or embedded view (which means their parent is in a different view and must be
+     * retrieved using LView.node).
+     * @type {?}
+     */
+    TProjectionNode.prototype.parent;
+    /** @type {?} */
+    TProjectionNode.prototype.tViews;
+    /**
+     * Index of the projection node. (See TNode.projection for more info.)
+     * @type {?}
+     */
+    TProjectionNode.prototype.projection;
+}
+// Note: This hack is necessary so we don't erroneously get a circular dependency
+// failure based on types.
+/** @type {?} */
+const unusedValueExportToPlacateAjd$4 = 1;
+/**
+ * Returns `true` if the `TNode` has a directive which has `\@Input()` for `class` binding.
+ *
+ * ```
+ * <div my-dir [class]="exp"></div>
+ * ```
+ * and
+ * ```
+ * \@Directive({
+ * })
+ * class MyDirective {
+ * \@Input()
+ *   class: string;
+ * }
+ * ```
+ *
+ * In the above case it is necessary to write the reconciled styling information into the
+ * directive's input.
+ *
+ * @param {?} tNode
+ * @return {?}
+ */
+function hasClassInput(tNode) {
+    return (tNode.flags & 16 /* hasClassInput */) !== 0;
+}
+/**
+ * Returns `true` if the `TNode` has a directive which has `\@Input()` for `style` binding.
+ *
+ * ```
+ * <div my-dir [style]="exp"></div>
+ * ```
+ * and
+ * ```
+ * \@Directive({
+ * })
+ * class MyDirective {
+ * \@Input()
+ *   class: string;
+ * }
+ * ```
+ *
+ * In the above case it is necessary to write the reconciled styling information into the
+ * directive's input.
+ *
+ * @param {?} tNode
+ * @return {?}
+ */
+function hasStyleInput(tNode) {
+    return (tNode.flags & 32 /* hasStyleInput */) !== 0;
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/render3/interfaces/projection.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/** @enum {number} */
+const SelectorFlags = {
+    /** Indicates this is the beginning of a new negative selector */
+    NOT: 1,
+    /** Mode for matching attributes */
+    ATTRIBUTE: 2,
+    /** Mode for matching tag names */
+    ELEMENT: 4,
+    /** Mode for matching class names */
+    CLASS: 8,
+};
+// Note: This hack is necessary so we don't erroneously get a circular dependency
+// failure based on types.
+/** @type {?} */
+const unusedValueExportToPlacateAjd$5 = 1;
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/render3/styling/class_differ.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/**
+ * Returns an index of `classToSearch` in `className` taking token boundaries into account.
+ *
+ * `classIndexOf('AB A', 'A', 0)` will be 3 (not 0 since `AB!==A`)
+ *
+ * @param {?} className A string containing classes (whitespace separated)
+ * @param {?} classToSearch A class name to locate
+ * @param {?} startingIndex Starting location of search
+ * @return {?} an index of the located class (or -1 if not found)
+ */
+function classIndexOf(className, classToSearch, startingIndex) {
+    ngDevMode && assertNotEqual(classToSearch, '', 'can not look for "" string.');
+    /** @type {?} */
+    let end = className.length;
+    while (true) {
+        /** @type {?} */
+        const foundIndex = className.indexOf(classToSearch, startingIndex);
+        if (foundIndex === -1)
+            return foundIndex;
+        if (foundIndex === 0 || className.charCodeAt(foundIndex - 1) <= 32 /* SPACE */) {
+            // Ensure that it has leading whitespace
+            /** @type {?} */
+            const length = classToSearch.length;
+            if (foundIndex + length === end ||
+                className.charCodeAt(foundIndex + length) <= 32 /* SPACE */) {
+                // Ensure that it has trailing whitespace
+                return foundIndex;
+            }
+        }
+        // False positive, keep searching from where we left off.
+        startingIndex = foundIndex + 1;
+    }
+}
+
+/**
+ * @fileoverview added by tsickle
+ * Generated from: packages/core/src/render3/node_selector_matcher.ts
+ * @suppress {checkTypes,constantProperty,extraRequire,missingOverride,missingReturn,unusedPrivateMembers,uselessCode} checked by tsc
+ */
+/** @type {?} */
+const unusedValueToPlacateAjd = unusedValueExportToPlacateAjd$4 + unusedValueExportToPlacateAjd$5;
+/** @type {?} */
+const NG_TEMPLATE_SELECTOR = 'ng-template';
+/**
+ * Search the `TAttributes` to see if it contains `cssClassToMatch` (case insensitive)
+ *
+ * @param {?} attrs `TAttributes` to search through.
+ * @param {?} cssClassToMatch class to match (lowercase)
+ * @param {?} isProjectionMode Whether or not class matching should look into the attribute `class` in
+ *    addition to the `AttributeMarker.Classes`.
+ * @return {?}
+ */
+function isCssClassMatching(attrs, cssClassToMatch, isProjectionMode) {
+    // TODO(misko): The fact that this function needs to know about `isProjectionMode` seems suspect.
+    // It is strange to me that sometimes the class information comes in form of `class` attribute
+    // and sometimes in form of `AttributeMarker.Classes`. Some investigation is needed to determine
+    // if that is the right behavior.
+    ngDevMode &&
+        assertEqual(cssClassToMatch, cssClassToMatch.toLowerCase(), 'Class name expected to be lowercase.');
+    /** @type {?} */
+    let i = 0;
+    while (i < attrs.length) {
+        /** @type {?} */
+        let item = attrs[i++];
+        if (isProjectionMode && item === 'class') {
+            item = (/** @type {?} */ (attrs[i]));
+            if (classIndexOf(item.toLowerCase(), cssClassToMatch, 0) !== -1) {
+                return true;
+            }
+        }
+        else if (item === 1 /* Classes */) {
+            // We found the classes section. Start searching for the class.
+            while (i < attrs.length && typeof (item = attrs[i++]) == 'string') {
+                // while we have strings
+                if (item.toLowerCase() === cssClassToMatch)
+                    return true;
+            }
+            return false;
+        }
+    }
+    return false;
+}
+/**
+ * Function that checks whether a given tNode matches tag-based selector and has a valid type.
+ *
+ * Matching can be performed in 2 modes: projection mode (when we project nodes) and regular
+ * directive matching mode:
+ * - in the "directive matching" mode we do _not_ take TContainer's tagName into account if it is
+ * different from NG_TEMPLATE_SELECTOR (value different from NG_TEMPLATE_SELECTOR indicates that a
+ * tag name was extracted from * syntax so we would match the same directive twice);
+ * - in the "projection" mode, we use a tag name potentially extracted from the * syntax processing
+ * (applicable to TNodeType.Container only).
+ * @param {?} tNode
+ * @param {?} currentSelector
+ * @param {?} isProjectionMode
+ * @return {?}
+ */
+function hasTagAndTypeMatch(tNode, currentSelector, isProjectionMode) {
+    /** @type {?} */
+    const tagNameToCompare = tNode.type === 0 /* Container */ && !isProjectionMode ?
+        NG_TEMPLATE_SELECTOR :
+        tNode.tagName;
+    return currentSelector === tagNameToCompare;
+}
+/**
+ * A utility function to match an Ivy node static data against a simple CSS selector
+ *
+ * @param {?} tNode
+ * @param {?} selector The selector to try matching against the node.
+ * @param {?} isProjectionMode if `true` we are matching for content projection, otherwise we are doing
+ * directive matching.
+ * @return {?} true if node matches the selector.
+ */
+function isNodeMatchingSelector(tNode, selector, isProjectionMode) {
+    ngDevMode && assertDefined(selector[0], 'Selector should have a tag name');
+    /** @type {?} */
+    let mode = 4 /* ELEMENT */;
+    /** @type {?} */
+    const nodeAttrs = tNode.attrs || [];
+    // Find the index of first attribute that has no value, only a name.
+    /** @type {?} */
+    const nameOnlyMarkerIdx = getNameOnlyMarkerIndex(nodeAttrs);
+    // When processing ":not" selectors, we skip to the next ":not" if the
+    // current one doesn't match
+    /** @type {?} */
+    let skipToNextSelector = false;
+    for (let i = 0; i < selector.length; i++) {
+        /** @type {?} */
+        const current = selector[i];
+        if (typeof current === 'number') {
+            // If we finish processing a :not selector and it hasn't failed, return false
+            if (!skipToNextSelector && !isPositive(mode) && !isPositive(current)) {
+                return false;
+            }
+            // If we are skipping to the next :not() and this mode flag is positive,
+            // it's a part of the current :not() selector, and we should keep skipping
+            if (skipToNextSelector && isPositive(current))
+                continue;
+            skipToNextSelector = false;
+            mode = ((/** @type {?} */ (current))) | (mode & 1 /* NOT */);
+            continue;
+        }
+        if (skipToNextSelector)
+            continue;
+        if (mode & 4 /* ELEMENT */) {
+            mode = 2 /* ATTRIBUTE */ | mode & 1 /* NOT */;
+            if (current !== '' && !hasTagAndTypeMatch(tNode, current, isProjectionMode) ||
+                current === '' && selector.length === 1) {
+                if (isPositive(mode))
+                    return false;
+                skipToNextSelector = true;
+            }
+        }
+        else {
+            /** @type {?} */
+            const selectorAttrValue = mode & 8 /* CLASS */ ? current : selector[++i];
+            // special case for matching against classes when a tNode has been instantiated with
+            // class and style values as separate attribute values (e.g. ['title', CLASS, 'foo'])
+            if ((mode & 8 /* CLASS */) && tNode.attrs !== null) {
+                if (!isCssClassMatching(tNode.attrs, (/** @type {?} */ (selectorAttrValue)), isProjectionMode)) {
+                    if (isPositive(mode))
+                        return false;
+                    skipToNextSelector = true;
+                }
+                continue;
+            }
+            /** @type {?} */
+            const isInlineTemplate = tNode.type == 0 /* Container */ && tNode.tagName !== NG_TEMPLATE_SELECTOR;
+            /** @type {?} */
+            const attrName = (mode & 8 /* CLASS */) ? 'class' : current;
+            /** @type {?} */
+            const attrIndexInNode = findAttrIndexInNode(attrName, nodeAttrs, isInlineTemplate, isProjectionMode);
+            if (attrIndexInNode === -1) {
+                if (isPositive(mode))
+                    return false;
+                skipToNextSelector = true;
+                continue;
+            }
+            if (selectorAttrValue !== '') {
+                /** @type {?} */
+                let nodeAttrValue;
+                if (attrIndexInNode > nameOnlyMarkerIdx) {
+                    nodeAttrValue = '';
+                }
+                else {
+                    ngDevMode && assertNotEqual(nodeAttrs[attrIndexInNode], 0 /* NamespaceURI */, 'We do not match directives on namespaced attributes');
+                    // we lowercase the attribute value to be able to match
+                    // selectors without case-sensitivity
+                    // (selectors are already in lowercase when generated)
+                    nodeAttrValue = ((/** @type {?} */ (nodeAttrs[attrIndexInNode + 1]))).toLowerCase();
+                }
+                /** @type {?} */
+                const compareAgainstClassName = mode & 8 /* CLASS */ ? nodeAttrValue : null;
+                if (compareAgainstClassName &&
+                    classIndexOf(compareAgainstClassName, (/** @type {?} */ (selectorAttrValue)), 0) !== -1 ||
+                    mode & 2 /* ATTRIBUTE */ && selectorAttrValue !== nodeAttrValue) {
+                    if (isPositive(mode))
+                        return false;
+                    skipToNextSelector = true;
+                }
+            }
+        }
+    }
+    return isPositive(mode) || skipToNextSelector;
+}
+/**
+ * @param {?} mode
+ * @return {?}
+ */
+function isPositive(mode) {
+    return (mode & 1 /* NOT */) === 0;
+}
+/**
+ * Examines the attribute's definition array for a node to find the index of the
+ * attribute that matches the given `name`.
+ *
+ * NOTE: This will not match namespaced attributes.
+ *
+ * Attribute matching depends upon `isInlineTemplate` and `isProjectionMode`.
+ * The following table summarizes which types of attributes we attempt to match:
+ *
+ * ===========================================================================================================
+ * Modes                   | Normal Attributes | Bindings Attributes | Template Attributes | I18n
+ * Attributes
+ * ===========================================================================================================
+ * Inline + Projection     | YES               | YES                 | NO                  | YES
+ * -----------------------------------------------------------------------------------------------------------
+ * Inline + Directive      | NO                | NO                  | YES                 | NO
+ * -----------------------------------------------------------------------------------------------------------
+ * Non-inline + Projection | YES               | YES                 | NO                  | YES
+ * -----------------------------------------------------------------------------------------------------------
+ * Non-inline + Directive  | YES               | YES                 | NO                  | YES
+ * ===========================================================================================================
+ *
+ * @param {?} name the name of the attribute to find
+ * @param {?} attrs the attribute array to examine
+ * @param {?} isInlineTemplate true if the node being matched is an inline template (e.g. `*ngFor`)
+ * rather than a manually expanded template node (e.g `<ng-template>`).
+ * @param {?} isProjectionMode true if we are matching against content projection otherwise we are
+ * matching against directives.
+ * @return {?}
+ */
+function findAttrIndexInNode(name, attrs, isInlineTemplate, isProjectionMode) {
+    if (attrs === null)
+        return -1;
+    /** @type {?} */
+    let i = 0;
+    if (isProjectionMode || !isInlineTemplate) {
+        /** @type {?} */
+        let bindingsMode = false;
+        while (i < attrs.length) {
+            /** @type {?} */
+            const maybeAttrName = attrs[i];
+            if (maybeAttrName === name) {
+                return i;
+            }
+            else if (maybeAttrName === 3 /* Bindings */ || maybeAttrName === 6 /* I18n */) {
+                bindingsMode = true;
+            }
+            else if (maybeAttrName === 1 /* Classes */ || maybeAttrName === 2 /* Styles */) {
+                /** @type {?} */
+                let value = attrs[++i];
+                // We should skip classes here because we have a separate mechanism for
+                // matching classes in projection mode.
+                while (typeof value === 'string') {
+                    value = attrs[++i];
+                }
+                continue;
+            }
+            else if (maybeAttrName === 4 /* Template */) {
+                // We do not care about Template attributes in this scenario.
+                break;
+            }
+            else if (maybeAttrName === 0 /* NamespaceURI */) {
+                // Skip the whole namespaced attribute and value. This is by design.
+                i += 4;
+                continue;
+            }
+            // In binding mode there are only names, rather than name-value pairs.
+            i += bindingsMode ? 1 : 2;
+        }
+        // We did not match the attribute
+        return -1;
+    }
+    else {
+        return matchTemplateAttribute(attrs, name);
+    }
+}
+/**
+ * @param {?} tNode
+ * @param {?} selector
+ * @param {?=} isProjectionMode
+ * @return {?}
+ */
+function isNodeMatchingSelectorList(tNode, selector, isProjectionMode = false) {
+    for (let i = 0; i < selector.length; i++) {
+        if (isNodeMatchingSelector(tNode, selector[i], isProjectionMode)) {
+            return true;
+        }
+    }
+    return false;
+}
+/**
+ * @param {?} tNode
+ * @return {?}
+ */
+function getProjectAsAttrValue(tNode) {
+    /** @type {?} */
+    const nodeAttrs = tNode.attrs;
+    if (nodeAttrs != null) {
+        /** @type {?} */
+        const ngProjectAsAttrIdx = nodeAttrs.indexOf(5 /* ProjectAs */);
+        // only check for ngProjectAs in attribute names, don't accidentally match attribute's value
+        // (attribute names are stored at even indexes)
+        if ((ngProjectAsAttrIdx & 1) === 0) {
+            return (/** @type {?} */ (nodeAttrs[ngProjectAsAttrIdx + 1]));
+        }
+    }
+    return null;
+}
+/**
+ * @param {?} nodeAttrs
+ * @return {?}
+ */
+function getNameOnlyMarkerIndex(nodeAttrs) {
+    for (let i = 0; i < nodeAttrs.length; i++) {
+        /** @type {?} */
+        const nodeAttr = nodeAttrs[i];
+        if (isNameOnlyAttributeMarker(nodeAttr)) {
+            return i;
+        }
+    }
+    return nodeAttrs.length;
+}
+/**
+ * @param {?} attrs
+ * @param {?} name
+ * @return {?}
+ */
+function matchTemplateAttribute(attrs, name) {
+    /** @type {?} */
+    let i = attrs.indexOf(4 /* Template */);
+    if (i > -1) {
+        i++;
+        while (i < attrs.length) {
+            if (attrs[i] === name)
+                return i;
+            i++;
+        }
+    }
+    return -1;
+}
+/**
+ * Checks whether a selector is inside a CssSelectorList
+ * @param {?} selector Selector to be checked.
+ * @param {?} list List in which to look for the selector.
+ * @return {?}
+ */
+function isSelectorInSelectorList(selector, list) {
+    selectorListLoop: for (let i = 0; i < list.length; i++) {
+        /** @type {?} */
+        const currentSelectorInList = list[i];
+        if (selector.length !== currentSelectorInList.length) {
+            continue;
+        }
+        for (let j = 0; j < selector.length; j++) {
+            if (selector[j] !== currentSelectorInList[j]) {
+                continue selectorListLoop;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+/**
+ * @param {?} isNegativeMode
+ * @param {?} chunk
+ * @return {?}
+ */
+function maybeWrapInNotSelector(isNegativeMode, chunk) {
+    return isNegativeMode ? ':not(' + chunk.trim() + ')' : chunk;
+}
+/**
+ * @param {?} selector
+ * @return {?}
+ */
+function stringifyCSSSelector(selector) {
+    /** @type {?} */
+    let result = (/** @type {?} */ (selector[0]));
+    /** @type {?} */
+    let i = 1;
+    /** @type {?} */
+    let mode = 2 /* ATTRIBUTE */;
+    /** @type {?} */
+    let currentChunk = '';
+    /** @type {?} */
+    let isNegativeMode = false;
+    while (i < selector.length) {
+        /** @type {?} */
+        let valueOrMarker = selector[i];
+        if (typeof valueOrMarker === 'string') {
+            if (mode & 2 /* ATTRIBUTE */) {
+                /** @type {?} */
+                const attrValue = (/** @type {?} */ (selector[++i]));
+                currentChunk +=
+                    '[' + valueOrMarker + (attrValue.length > 0 ? '="' + attrValue + '"' : '') + ']';
+            }
+            else if (mode & 8 /* CLASS */) {
+                currentChunk += '.' + valueOrMarker;
+            }
+            else if (mode & 4 /* ELEMENT */) {
+                currentChunk += ' ' + valueOrMarker;
+            }
+        }
+        else {
+            //
+            // Append current chunk to the final result in case we come across SelectorFlag, which
+            // indicates that the previous section of a selector is over. We need to accumulate content
+            // between flags to make sure we wrap the chunk later in :not() selector if needed, e.g.
+            // ```
+            //  ['', Flags.CLASS, '.classA', Flags.CLASS | Flags.NOT, '.classB', '.classC']
+            // ```
+            // should be transformed to `.classA :not(.classB .classC)`.
+            //
+            // Note: for negative selector part, we accumulate content between flags until we find the
+            // next negative flag. This is needed to support a case where `:not()` rule contains more th

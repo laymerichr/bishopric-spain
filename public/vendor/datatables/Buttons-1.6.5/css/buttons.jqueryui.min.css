@@ -1,0 +1,106 @@
+AsAttrVal, slotValue)) {
+                return i; // first matching selector "captures" a given node
+            }
+        }
+        return wildcardNgContentIndex;
+    }
+    /**
+     * Instruction to distribute projectable nodes among <ng-content> occurrences in a given template.
+     * It takes all the selectors from the entire component's template and decides where
+     * each projected node belongs (it re-distributes nodes among "buckets" where each "bucket" is
+     * backed by a selector).
+     *
+     * This function requires CSS selectors to be provided in 2 forms: parsed (by a compiler) and text,
+     * un-parsed form.
+     *
+     * The parsed form is needed for efficient matching of a node against a given CSS selector.
+     * The un-parsed, textual form is needed for support of the ngProjectAs attribute.
+     *
+     * Having a CSS selector in 2 different formats is not ideal, but alternatives have even more
+     * drawbacks:
+     * - having only a textual form would require runtime parsing of CSS selectors;
+     * - we can't have only a parsed as we can't re-construct textual form from it (as entered by a
+     * template author).
+     *
+     * @param projectionSlots? A collection of projection slots. A projection slot can be based
+     *        on a parsed CSS selectors or set to the wildcard selector ("*") in order to match
+     *        all nodes which do not match any selector. If not specified, a single wildcard
+     *        selector projection slot will be defined.
+     *
+     * @codeGenApi
+     */
+    function ɵɵprojectionDef(projectionSlots) {
+        var componentNode = getLView()[DECLARATION_COMPONENT_VIEW][T_HOST];
+        if (!componentNode.projection) {
+            // If no explicit projection slots are defined, fall back to a single
+            // projection slot with the wildcard selector.
+            var numProjectionSlots = projectionSlots ? projectionSlots.length : 1;
+            var projectionHeads = componentNode.projection =
+                newArray(numProjectionSlots, null);
+            var tails = projectionHeads.slice();
+            var componentChild = componentNode.child;
+            while (componentChild !== null) {
+                var slotIndex = projectionSlots ? matchingProjectionSlotIndex(componentChild, projectionSlots) : 0;
+                if (slotIndex !== null) {
+                    if (tails[slotIndex]) {
+                        tails[slotIndex].projectionNext = componentChild;
+                    }
+                    else {
+                        projectionHeads[slotIndex] = componentChild;
+                    }
+                    tails[slotIndex] = componentChild;
+                }
+                componentChild = componentChild.next;
+            }
+        }
+    }
+    var delayProjection = false;
+    function setDelayProjection(value) {
+        delayProjection = value;
+    }
+    /**
+     * Inserts previously re-distributed projected nodes. This instruction must be preceded by a call
+     * to the projectionDef instruction.
+     *
+     * @param nodeIndex
+     * @param selectorIndex:
+     *        - 0 when the selector is `*` (or unspecified as this is the default value),
+     *        - 1 based index of the selector from the {@link projectionDef}
+     *
+     * @codeGenApi
+    */
+    function ɵɵprojection(nodeIndex, selectorIndex, attrs) {
+        if (selectorIndex === void 0) { selectorIndex = 0; }
+        var lView = getLView();
+        var tView = getTView();
+        var tProjectionNode = getOrCreateTNode(tView, lView[T_HOST], nodeIndex, 1 /* Projection */, null, attrs || null);
+        // We can't use viewData[HOST_NODE] because projection nodes can be nested in embedded views.
+        if (tProjectionNode.projection === null)
+            tProjectionNode.projection = selectorIndex;
+        // `<ng-content>` has no content
+        setIsNotParent();
+        // We might need to delay the projection of nodes if they are in the middle of an i18n block
+        if (!delayProjection) {
+            // re-distribution of projectable nodes is stored on a component's view level
+            applyProjection(tView, lView, tProjectionNode);
+        }
+    }
+
+    /**
+     *
+     * Update an interpolated property on an element with a lone bound value
+     *
+     * Used when the value passed to a property has 1 interpolated value in it, an no additional text
+     * surrounds that interpolated value:
+     *
+     * ```html
+     * <div title="{{v0}}"></div>
+     * ```
+     *
+     * Its compiled representation is::
+     *
+     * ```ts
+     * ɵɵpropertyInterpolate('title', v0);
+     * ```
+     *
+     * If the property name also exist

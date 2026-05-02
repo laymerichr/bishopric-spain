@@ -1,0 +1,28 @@
+g('!', data, closed); };
+    switch (value.type) {
+        case TagType.ELEMENT:
+            // close element tag
+            if (value.closed) {
+                return element(value, true) + (value.tmpl ? template(value.tmpl, true) : '');
+            }
+            // open element tag that also initiates a template
+            if (value.tmpl) {
+                return template(value.tmpl) + element(value) +
+                    (value.isVoid ? template(value.tmpl, true) : '');
+            }
+            return element(value);
+        case TagType.TEMPLATE:
+            return template(value, value.closed);
+        case TagType.PROJECTION:
+            return projection(value, value.closed);
+        default:
+            return value;
+    }
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/lice

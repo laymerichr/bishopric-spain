@@ -1,0 +1,110 @@
+ we need to add a new listener.
+                    var lastListenerFn = existingListener.__ngLastListenerFn__ || existingListener;
+                    lastListenerFn.__ngNextListenerFn__ = listenerFn;
+                    existingListener.__ngLastListenerFn__ = listenerFn;
+                    processOutputs = false;
+                }
+                else {
+                    // The first argument of `listen` function in Procedural Renderer is:
+                    // - either a target name (as a string) in case of global target (window, document, body)
+                    // - or element reference (in all other cases)
+                    listenerFn = wrapListener(tNode, lView, listenerFn, false /** preventDefault */);
+                    var cleanupFn = renderer.listen(resolved.name || target, eventName, listenerFn);
+                    ngDevMode && ngDevMode.rendererAddEventListener++;
+                    lCleanup.push(listenerFn, cleanupFn);
+                    tCleanup && tCleanup.push(eventName, idxOrTargetGetter, lCleanupIndex, lCleanupIndex + 1);
+                }
+            }
+            else {
+                listenerFn = wrapListener(tNode, lView, listenerFn, true /** preventDefault */);
+                target.addEventListener(eventName, listenerFn, useCapture);
+                ngDevMode && ngDevMode.rendererAddEventListener++;
+                lCleanup.push(listenerFn);
+                tCleanup && tCleanup.push(eventName, idxOrTargetGetter, lCleanupIndex, useCapture);
+            }
+        }
+        // subscribe to directive outputs
+        var outputs = tNode.outputs;
+        var props;
+        if (processOutputs && outputs !== null && (props = outputs[eventName])) {
+            var propsLength = props.length;
+            if (propsLength) {
+                for (var i = 0; i < propsLength; i += 2) {
+                    var index = props[i];
+                    ngDevMode && assertDataInRange(lView, index);
+                    var minifiedName = props[i + 1];
+                    var directiveInstance = lView[index];
+                    var output = directiveInstance[minifiedName];
+                    if (ngDevMode && !isObservable(output)) {
+                        throw new Error("@Output " + minifiedName + " not initialized in '" + directiveInstance.constructor.name + "'.");
+                    }
+                    var subscription = output.subscribe(listenerFn);
+                    var idx = lCleanup.length;
+                    lCleanup.push(listenerFn, subscription);
+                    tCleanup && tCleanup.push(eventName, tNode.index, idx, -(idx + 1));
+                }
+            }
+        }
+    }
+    function executeListenerWithErrorHandling(lView, listenerFn, e) {
+        try {
+            // Only explicitly returning false from a listener should preventDefault
+            return listenerFn(e) !== false;
+        }
+        catch (error) {
+            handleError(lView, error);
+            return false;
+        }
+    }
+    /**
+     * Wraps an event listener with a function that marks ancestors dirty and prevents default behavior,
+     * if applicable.
+     *
+     * @param tNode The TNode associated with this listener
+     * @param lView The LView that contains this listener
+     * @param listenerFn The listener function to call
+     * @param wrapWithPreventDefault Whether or not to prevent default behavior
+     * (the procedural renderer does this already, so in those cases, we should skip)
+     */
+    function wrapListener(tNode, lView, listenerFn, wrapWithPreventDefault) {
+        // Note: we are performing most of the work in the listener function itself
+        // to optimize listener registration.
+        return function wrapListenerIn_markDirtyAndPreventDefault(e) {
+            // Ivy uses `Function` as a special token that allows us to unwrap the function
+            // so that it can be invoked programmatically by `DebugNode.triggerEventHandler`.
+            if (e === Function) {
+                return listenerFn;
+            }
+            // In order to be backwards compatible with View Engine, events on component host nodes
+            // must also mark the component view itself dirty (i.e. the view that it owns).
+            var startView = tNode.flags & 2 /* isComponentHost */ ?
+                getComponentLViewByIndex(tNode.index, lView) :
+                lView;
+            // See interfaces/view.ts for more on LViewFlags.ManualOnPush
+            if ((lView[FLAGS] & 32 /* ManualOnPush */) === 0) {
+                markViewDirty(startView);
+            }
+            var result = executeListenerWithErrorHandling(lView, listenerFn, e);
+            // A just-invoked listener function might have coalesced listeners so we need to check for
+            // their presence and invoke as needed.
+            var nextListenerFn = wrapListenerIn_markDirtyAndPreventDefault.__ngNextListenerFn__;
+            while (nextListenerFn) {
+                // We should prevent default if any of the listeners explicitly return false
+                result = executeListenerWithErrorHandling(lView, nextListenerFn, e) && result;
+                nextListenerFn = nextListenerFn.__ngNextListenerFn__;
+            }
+            if (wrapWithPreventDefault && result === false) {
+                e.preventDefault();
+                // Necessary for legacy browsers that don't support preventDefault (e.g. IE)
+                e.returnValue = false;
+            }
+            return result;
+        };
+    }
+
+    /**
+     * @license
+     * Copyright Google Inc. All Rights Reserved.
+     *
+     * Use of this source code is governed by an MIT-style license that can be
+     * found in the LICENSE 

@@ -1,0 +1,417 @@
+, started with a `setInterval`, a `setTimeout`
+ * or using RxJS operators like `interval`);
+ * - the `isStable` Observable runs outside of the Angular zone.
+ *
+ * Let's imagine that you start a recurrent task
+ * (here incrementing a counter, using RxJS `interval`),
+ * and at the same time subscribe to `isStable`.
+ *
+ * ```
+ * constructor(appRef: ApplicationRef) {
+ *   appRef.isStable.pipe(
+ *      filter(stable => stable)
+ *   ).subscribe(() => console.log('App is stable now');
+ *   interval(1000).subscribe(counter => console.log(counter));
+ * }
+ * ```
+ * In this example, `isStable` will never emit `true`,
+ * and the trace "App is stable now" will never get logged.
+ *
+ * If you want to execute something when the app is stable,
+ * you have to wait for the application to be stable
+ * before starting your polling process.
+ *
+ * ```
+ * constructor(appRef: ApplicationRef) {
+ *   appRef.isStable.pipe(
+ *     first(stable => stable),
+ *     tap(stable => console.log('App is stable now')),
+ *     switchMap(() => interval(1000))
+ *   ).subscribe(counter => console.log(counter));
+ * }
+ * ```
+ * In this example, the trace "App is stable now" will be logged
+ * and then the counter starts incrementing every second.
+ *
+ * Note also that this Observable runs outside of the Angular zone,
+ * which means that the code in the subscription
+ * to this Observable will not trigger the change detection.
+ *
+ * Let's imagine that instead of logging the counter value,
+ * you update a field of your component
+ * and display it in its template.
+ *
+ * ```
+ * constructor(appRef: ApplicationRef) {
+ *   appRef.isStable.pipe(
+ *     first(stable => stable),
+ *     switchMap(() => interval(1000))
+ *   ).subscribe(counter => this.value = counter);
+ * }
+ * ```
+ * As the `isStable` Observable runs outside the zone,
+ * the `value` field will be updated properly,
+ * but the template will not be refreshed!
+ *
+ * You'll have to manually trigger the change detection to update the template.
+ *
+ * ```
+ * constructor(appRef: ApplicationRef, cd: ChangeDetectorRef) {
+ *   appRef.isStable.pipe(
+ *     first(stable => stable),
+ *     switchMap(() => interval(1000))
+ *   ).subscribe(counter => {
+ *     this.value = counter;
+ *     cd.detectChanges();
+ *   });
+ * }
+ * ```
+ *
+ * Or make the subscription callback run inside the zone.
+ *
+ * ```
+ * constructor(appRef: ApplicationRef, zone: NgZone) {
+ *   appRef.isStable.pipe(
+ *     first(stable => stable),
+ *     switchMap(() => interval(1000))
+ *   ).subscribe(counter => zone.run(() => this.value = counter));
+ * }
+ * ```
+ *
+ * @publicApi
+ */
+var ApplicationRef = /** @class */ (function () {
+    /** @internal */
+    function ApplicationRef(_zone, _console, _injector, _exceptionHandler, _componentFactoryResolver, _initStatus) {
+        var _this = this;
+        this._zone = _zone;
+        this._console = _console;
+        this._injector = _injector;
+        this._exceptionHandler = _exceptionHandler;
+        this._componentFactoryResolver = _componentFactoryResolver;
+        this._initStatus = _initStatus;
+        /** @internal */
+        this._bootstrapListeners = [];
+        this._views = [];
+        this._runningTick = false;
+        this._enforceNoNewChanges = false;
+        this._stable = true;
+        /**
+         * Get a list of component types registered to this application.
+         * This list is populated even before the component is created.
+         */
+        this.componentTypes = [];
+        /**
+         * Get a list of components registered to this application.
+         */
+        this.components = [];
+        this._enforceNoNewChanges = isDevMode();
+        this._zone.onMicrotaskEmpty.subscribe({ next: function () { _this._zone.run(function () { _this.tick(); }); } });
+        var isCurrentlyStable = new Observable(function (observer) {
+            _this._stable = _this._zone.isStable && !_this._zone.hasPendingMacrotasks &&
+                !_this._zone.hasPendingMicrotasks;
+            _this._zone.runOutsideAngular(function () {
+                observer.next(_this._stable);
+                observer.complete();
+            });
+        });
+        var isStable = new Observable(function (observer) {
+            // Create the subscription to onStable outside the Angular Zone so that
+            // the callback is run outside the Angular Zone.
+            var stableSub;
+            _this._zone.runOutsideAngular(function () {
+                stableSub = _this._zone.onStable.subscribe(function () {
+                    NgZone.assertNotInAngularZone();
+                    // Check whether there are no pending macro/micro tasks in the next tick
+                    // to allow for NgZone to update the state.
+                    scheduleMicroTask(function () {
+                        if (!_this._stable && !_this._zone.hasPendingMacrotasks &&
+                            !_this._zone.hasPendingMicrotasks) {
+                            _this._stable = true;
+                            observer.next(true);
+                        }
+                    });
+                });
+            });
+            var unstableSub = _this._zone.onUnstable.subscribe(function () {
+                NgZone.assertInAngularZone();
+                if (_this._stable) {
+                    _this._stable = false;
+                    _this._zone.runOutsideAngular(function () { observer.next(false); });
+                }
+            });
+            return function () {
+                stableSub.unsubscribe();
+                unstableSub.unsubscribe();
+            };
+        });
+        this.isStable =
+            merge$1(isCurrentlyStable, isStable.pipe(share()));
+    }
+    /**
+     * Bootstrap a new component at the root level of the application.
+     *
+     * @usageNotes
+     * ### Bootstrap process
+     *
+     * When bootstrapping a new root component into an application, Angular mounts the
+     * specified application component onto DOM elements identified by the componentType's
+     * selector and kicks off automatic change detection to finish initializing the component.
+     *
+     * Optionally, a component can be mounted onto a DOM element that does not match the
+     * componentType's selector.
+     *
+     * ### Example
+     * {@example core/ts/platform/platform.ts region='longform'}
+     */
+    ApplicationRef.prototype.bootstrap = function (componentOrFactory, rootSelectorOrNode) {
+        var _this = this;
+        if (!this._initStatus.done) {
+            throw new Error('Cannot bootstrap as there are still asynchronous initializers running. Bootstrap components in the `ngDoBootstrap` method of the root module.');
+        }
+        var componentFactory;
+        if (componentOrFactory instanceof ComponentFactory) {
+            componentFactory = componentOrFactory;
+        }
+        else {
+            componentFactory =
+                this._componentFactoryResolver.resolveComponentFactory(componentOrFactory);
+        }
+        this.componentTypes.push(componentFactory.componentType);
+        // Create a factory associated with the current module if it's not bound to some other
+        var ngModule = isBoundToModule(componentFactory) ? undefined : this._injector.get(NgModuleRef);
+        var selectorOrNode = rootSelectorOrNode || componentFactory.selector;
+        var compRef = componentFactory.create(Injector.NULL, [], selectorOrNode, ngModule);
+        compRef.onDestroy(function () { _this._unloadComponent(compRef); });
+        var testability = compRef.injector.get(Testability, null);
+        if (testability) {
+            compRef.injector.get(TestabilityRegistry)
+                .registerApplication(compRef.location.nativeElement, testability);
+        }
+        this._loadComponent(compRef);
+        if (isDevMode()) {
+            this._console.log("Angular is running in the development mode. Call enableProdMode() to enable the production mode.");
+        }
+        return compRef;
+    };
+    /**
+     * Invoke this method to explicitly process change detection and its side-effects.
+     *
+     * In development mode, `tick()` also performs a second change detection cycle to ensure that no
+     * further changes are detected. If additional changes are picked up during this second cycle,
+     * bindings in the app have side-effects that cannot be resolved in a single change detection
+     * pass.
+     * In this case, Angular throws an error, since an Angular application can only have one change
+     * detection pass during which all change detection must complete.
+     */
+    ApplicationRef.prototype.tick = function () {
+        var e_1, _a, e_2, _b;
+        var _this = this;
+        if (this._runningTick) {
+            throw new Error('ApplicationRef.tick is called recursively');
+        }
+        try {
+            this._runningTick = true;
+            try {
+                for (var _c = __values(this._views), _d = _c.next(); !_d.done; _d = _c.next()) {
+                    var view = _d.value;
+                    view.detectChanges();
+                }
+            }
+            catch (e_1_1) { e_1 = { error: e_1_1 }; }
+            finally {
+                try {
+                    if (_d && !_d.done && (_a = _c.return)) _a.call(_c);
+                }
+                finally { if (e_1) throw e_1.error; }
+            }
+            if (this._enforceNoNewChanges) {
+                try {
+                    for (var _e = __values(this._views), _f = _e.next(); !_f.done; _f = _e.next()) {
+                        var view = _f.value;
+                        view.checkNoChanges();
+                    }
+                }
+                catch (e_2_1) { e_2 = { error: e_2_1 }; }
+                finally {
+                    try {
+                        if (_f && !_f.done && (_b = _e.return)) _b.call(_e);
+                    }
+                    finally { if (e_2) throw e_2.error; }
+                }
+            }
+        }
+        catch (e) {
+            // Attention: Don't rethrow as it could cancel subscriptions to Observables!
+            this._zone.runOutsideAngular(function () { return _this._exceptionHandler.handleError(e); });
+        }
+        finally {
+            this._runningTick = false;
+        }
+    };
+    /**
+     * Attaches a view so that it will be dirty checked.
+     * The view will be automatically detached when it is destroyed.
+     * This will throw if the view is already attached to a ViewContainer.
+     */
+    ApplicationRef.prototype.attachView = function (viewRef) {
+        var view = viewRef;
+        this._views.push(view);
+        view.attachToAppRef(this);
+    };
+    /**
+     * Detaches a view from dirty checking again.
+     */
+    ApplicationRef.prototype.detachView = function (viewRef) {
+        var view = viewRef;
+        remove(this._views, view);
+        view.detachFromAppRef();
+    };
+    ApplicationRef.prototype._loadComponent = function (componentRef) {
+        this.attachView(componentRef.hostView);
+        this.tick();
+        this.components.push(componentRef);
+        // Get the listeners lazily to prevent DI cycles.
+        var listeners = this._injector.get(APP_BOOTSTRAP_LISTENER, []).concat(this._bootstrapListeners);
+        listeners.forEach(function (listener) { return listener(componentRef); });
+    };
+    ApplicationRef.prototype._unloadComponent = function (componentRef) {
+        this.detachView(componentRef.hostView);
+        remove(this.components, componentRef);
+    };
+    /** @internal */
+    ApplicationRef.prototype.ngOnDestroy = function () {
+        // TODO(alxhub): Dispose of the NgZone.
+        this._views.slice().forEach(function (view) { return view.destroy(); });
+    };
+    Object.defineProperty(ApplicationRef.prototype, "viewCount", {
+        /**
+         * Returns the number of attached views.
+         */
+        get: function () { return this._views.length; },
+        enumerable: true,
+        configurable: true
+    });
+    ApplicationRef = __decorate([
+        Injectable(),
+        __metadata("design:paramtypes", [NgZone, Console, Injector,
+            ErrorHandler,
+            ComponentFactoryResolver,
+            ApplicationInitStatus])
+    ], ApplicationRef);
+    return ApplicationRef;
+}());
+function remove(list, el) {
+    var index = list.indexOf(el);
+    if (index > -1) {
+        list.splice(index, 1);
+    }
+}
+function _mergeArrays(parts) {
+    var result = [];
+    parts.forEach(function (part) { return part && result.push.apply(result, __spread(part)); });
+    return result;
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+/**
+ * Used to load ng module factories.
+ *
+ * @publicApi
+ * @deprecated the `string` form of `loadChildren` is deprecated, and `NgModuleFactoryLoader` is
+ * part of its implementation. See `LoadChildren` for more details.
+ */
+var NgModuleFactoryLoader = /** @class */ (function () {
+    function NgModuleFactoryLoader() {
+    }
+    return NgModuleFactoryLoader;
+}());
+function getModuleFactory__PRE_R3__(id) {
+    var factory = getRegisteredNgModuleType(id);
+    if (!factory)
+        throw noModuleError(id);
+    return factory;
+}
+function getModuleFactory__POST_R3__(id) {
+    var type = getRegisteredNgModuleType(id);
+    if (!type)
+        throw noModuleError(id);
+    return new NgModuleFactory$1(type);
+}
+/**
+ * Returns the NgModuleFactory with the given id, if it exists and has been loaded.
+ * Factories for modules that do not specify an `id` cannot be retrieved. Throws if the module
+ * cannot be found.
+ * @publicApi
+ */
+var getModuleFactory = getModuleFactory__PRE_R3__;
+function noModuleError(id) {
+    return new Error("No module with ID " + id + " loaded");
+}
+
+/**
+ * @license
+ * Copyright Google Inc. All Rights Reserved.
+ *
+ * Use of this source code is governed by an MIT-style license that can be
+ * found in the LICENSE file at https://angular.io/license
+ */
+var _SEPARATOR = '#';
+var FACTORY_CLASS_SUFFIX = 'NgFactory';
+/**
+ * Configuration for SystemJsNgModuleLoader.
+ * token.
+ *
+ * @publicApi
+ * @deprecated the `string` form of `loadChildren` is deprecated, and `SystemJsNgModuleLoaderConfig`
+ * is part of its implementation. See `LoadChildren` for more details.
+ */
+var SystemJsNgModuleLoaderConfig = /** @class */ (function () {
+    function SystemJsNgModuleLoaderConfig() {
+    }
+    return SystemJsNgModuleLoaderConfig;
+}());
+var DEFAULT_CONFIG = {
+    factoryPathPrefix: '',
+    factoryPathSuffix: '.ngfactory',
+};
+/**
+ * NgModuleFactoryLoader that uses SystemJS to load NgModuleFactory
+ * @publicApi
+ * @deprecated the `string` form of `loadChildren` is deprecated, and `SystemJsNgModuleLoader` is
+ * part of its implementation. See `LoadChildren` for more details.
+ */
+var SystemJsNgModuleLoader = /** @class */ (function () {
+    function SystemJsNgModuleLoader(_compiler, config) {
+        this._compiler = _compiler;
+        this._config = config || DEFAULT_CONFIG;
+    }
+    SystemJsNgModuleLoader.prototype.load = function (path) {
+        var legacyOfflineMode = !ivyEnabled && this._compiler instanceof Compiler;
+        return legacyOfflineMode ? this.loadFactory(path) : this.loadAndCompile(path);
+    };
+    SystemJsNgModuleLoader.prototype.loadAndCompile = function (path) {
+        var _this = this;
+        var _a = __read(path.split(_SEPARATOR), 2), module = _a[0], exportName = _a[1]

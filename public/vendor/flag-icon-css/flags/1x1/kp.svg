@@ -1,0 +1,34 @@
+tateBuilder();
+
+    this.suiteStarted = function (result) {
+      stateBuilder.suiteStarted(result);
+    };
+
+    this.suiteDone = function (result) {
+      stateBuilder.suiteDone(result);
+
+      if (result.status === 'failed') {
+        failures.push(failureDom(result));
+      }
+      addDeprecationWarnings(result);
+    };
+
+    this.specStarted = function (result) {
+      stateBuilder.specStarted(result);
+    };
+
+    var failures = [];
+    this.specDone = function (result) {
+      stateBuilder.specDone(result);
+
+      if (noExpectations(result)) {
+        var noSpecMsg = "Spec '" + result.fullName + "' has no expectations.";
+        if (result.status === 'failed') {
+          console.error(noSpecMsg);
+        } else {
+          console.warn(noSpecMsg);
+        }
+      }
+
+      if (!symbols) {
+        symbols = find('.jasmine-symbol-summary'
